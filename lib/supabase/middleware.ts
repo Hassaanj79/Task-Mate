@@ -41,7 +41,8 @@ export async function updateSession(request: NextRequest) {
   const isPublic =
     isAuthPage ||
     pathname.startsWith("/auth") ||
-    pathname.startsWith("/invite");
+    pathname.startsWith("/invite") ||
+    pathname.startsWith("/download");
 
   // Not signed in and hitting a protected route -> send to login.
   if (!user && !isPublic) {
