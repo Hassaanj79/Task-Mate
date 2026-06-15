@@ -274,6 +274,8 @@ export function TaskPanel() {
                   editable={writable}
                   placeholder="Add a description…"
                   onChange={saveDescription}
+                  orgId={orgId}
+                  taskId={task.id}
                 />
               </div>
 
