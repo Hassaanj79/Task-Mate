@@ -1,0 +1,76 @@
+appId: com.taskmate.desktop
+productName: Task Mate
+copyright: Copyright © Task Mate
+
+directories:
+  output: dist
+  buildResources: build
+
+files:
+  - main.js
+  - preload.js
+  - config.js
+  - build/**/*
+
+# Publish target for auto-update + website download links.
+# GitHub Releases is the simplest host; swap to "generic" to host installers
+# on your own site (set url to where you upload dist/ files).
+publish:
+  provider: github
+  owner: Hassaanj79
+  repo: task-mate
+# publish:
+#   provider: generic
+#   url: https://yourdomain.com/downloads
+
+mac:
+  category: public.app-category.productivity
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+    - target: zip   # zip target is required for auto-update on macOS
+      arch: [arm64, x64]
+  icon: build/icon.icns
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  # Code signing + notarization (needed so macOS won't block the download).
+  # Set env: CSC_LINK, CSC_KEY_PASSWORD, APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+
+dmg:
+  contents:
+    - x: 130
+      y: 220
+    - x: 410
+      y: 220
+      type: link
+      path: /Applications
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  # icon.ico auto-generated from build/icon.png by electron-builder.
+  # Sign with: CSC_LINK + CSC_KEY_PASSWORD (code-signing cert) to avoid SmartScreen.
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Task Mate
+
+linux:
+  target:
+    - AppImage
+    - deb
+  category: Office
+  icon: build/icon.png
+
+# Register taskmate:// protocol so OAuth deep links return to the app.
+protocols:
+  - name: Task Mate
+    schemes:
+      - taskmate
