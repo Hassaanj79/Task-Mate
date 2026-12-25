@@ -5,6 +5,7 @@ import { Circle } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { DueDateBadge } from "@/components/task/task-bits";
 import { ProjectIcon } from "@/components/project/project-icon";
+import { taskHref } from "@/lib/links";
 import { actionLabel } from "@/lib/activity-text";
 import { initials, displayName, relativeTime } from "@/lib/format";
 import type { Profile } from "@/lib/database.types";
@@ -25,6 +26,7 @@ type Activity = {
   action: string;
   created_at: string;
   actor: Profile | null;
+  taskId: string | null;
   taskTitle: string;
   projectId: string | null;
 };
@@ -59,7 +61,7 @@ export function DashboardPanels({
             {upcoming.map((t, i) => (
               <Link
                 key={t.id}
-                href={`/${orgSlug}/projects/${t.projectId}/board`}
+                href={taskHref(orgSlug, t.projectId, t.id)}
                 className={`flex items-center gap-2.5 rounded-md px-1.5 py-2.5 transition hover:bg-accent ${
                   i < upcoming.length - 1 ? "border-b" : ""
                 }`}
@@ -106,9 +108,16 @@ export function DashboardPanels({
                       {displayName(a.actor).split(" ")[0]}
                     </span>{" "}
                     {actionLabel(a.action)}{" "}
-                    <span className="font-medium text-foreground">
-                      {a.taskTitle}
-                    </span>
+                    {a.projectId && a.taskId ? (
+                      <Link
+                        href={taskHref(orgSlug, a.projectId, a.taskId)}
+                        className="font-medium text-foreground hover:underline"
+                      >
+                        {a.taskTitle}
+                      </Link>
+                    ) : (
+                      <span className="font-medium text-foreground">{a.taskTitle}</span>
+                    )}
                   </p>
                   <p className="text-[11px] text-muted-foreground">
                     {relativeTime(a.created_at)}

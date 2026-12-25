@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import { getTemplate } from "@/lib/templates";
 import { POSITION_STEP } from "@/lib/constants";
+import { guessCategory } from "@/lib/status";
 
 export async function createProject(
   orgId: string,
@@ -60,6 +61,7 @@ export async function createProject(
         name: s.name,
         color: s.color,
         position: i,
+        category: guessCategory(s.name),
       })),
     )
     .select("id, position");

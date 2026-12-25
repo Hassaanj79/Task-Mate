@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
+import { addDays, dayKey, isOverdue } from "@/lib/dates";
 
 type Client = SupabaseClient<Database>;
 
@@ -17,7 +18,7 @@ type Snapshot = {
   org_id: string;
   project_id: string;
   status_id: string | null;
-  assignee_id: string | null;
+  assignee_ids: string[];
   priority: string;
   due_date: string | null;
   created_by: string;
@@ -35,6 +36,10 @@ type Rule = {
 
 type ConditionRule = { field: string; op: string; value?: string };
 
+// Automations run on the server, so "today" is the UTC day, as in the
+// scheduled job.
+const utcToday = () => new Date().toISOString().slice(0, 10);
+
 function matchTrigger(
   trigger: Rule["trigger"],
   snap: Snapshot,
@@ -47,7 +52,11 @@ function matchTrigger(
     case "priority_changed":
       return !c.to || snap.priority === c.to;
     case "assignee_changed":
-      return !c.to || snap.assignee_id === c.to;
+      if (!c.to) return true;
+      // Adding or removing one person: only the person added counts.
+      if (eventConfig && "assignee_id" in eventConfig)
+        return eventConfig.assignee_id === c.to;
+      return snap.assignee_ids.includes(String(c.to));
     case "label_added":
       return !c.label_id || eventConfig?.label_id === c.label_id;
     case "task_created":
@@ -69,10 +78,10 @@ function evalOne(r: ConditionRule, snap: Snapshot): boolean {
       if (r.op === "is_empty") return snap.status_id == null;
       return true;
     case "assignee":
-      if (r.op === "is") return snap.assignee_id === v;
-      if (r.op === "is_not") return snap.assignee_id !== v;
-      if (r.op === "is_set") return snap.assignee_id != null;
-      if (r.op === "is_empty") return snap.assignee_id == null;
+      if (r.op === "is") return snap.assignee_ids.includes(v ?? "");
+      if (r.op === "is_not") return !snap.assignee_ids.includes(v ?? "");
+      if (r.op === "is_set") return snap.assignee_ids.length > 0;
+      if (r.op === "is_empty") return snap.assignee_ids.length === 0;
       return true;
     case "priority":
       if (r.op === "is") return snap.priority === v;
@@ -86,11 +95,11 @@ function evalOne(r: ConditionRule, snap: Snapshot): boolean {
       if (r.op === "is_set") return snap.due_date != null;
       if (r.op === "is_empty") return snap.due_date == null;
       if (r.op === "overdue")
-        return snap.due_date != null && new Date(snap.due_date) < new Date();
+        return snap.due_date != null && isOverdue(snap.due_date, utcToday());
       if (r.op === "due_within") {
         if (!snap.due_date) return false;
         const days = Number(v ?? 0);
-        return new Date(snap.due_date) <= new Date(Date.now() + days * 86400000);
+        return dayKey(snap.due_date) <= addDays(utcToday(), days);
       }
       return true;
     default:
@@ -120,22 +129,22 @@ export async function emitEvent(
     const { data: task } = await supabase
       .from("tasks")
       .select(
-        "id, org_id, project_id, status_id, assignee_id, priority, due_date, created_by",
+        "id, org_id, project_id, status_id, priority, due_date, created_by",
       )
       .eq("id", args.taskId)
       .maybeSingle();
     if (!task) return;
 
-    const { data: links } = await supabase
-      .from("task_labels")
-      .select("label_id")
-      .eq("task_id", args.taskId);
+    const [{ data: links }, { data: assignees }] = await Promise.all([
+      supabase.from("task_labels").select("label_id").eq("task_id", args.taskId),
+      supabase.from("task_assignees").select("user_id").eq("task_id", args.taskId),
+    ]);
 
     const snap: Snapshot = {
       org_id: task.org_id,
       project_id: task.project_id,
       status_id: task.status_id,
-      assignee_id: task.assignee_id,
+      assignee_ids: (assignees ?? []).map((a) => a.user_id),
       priority: task.priority,
       due_date: task.due_date,
       created_by: task.created_by,

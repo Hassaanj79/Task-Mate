@@ -9,6 +9,7 @@ import { Topbar } from "@/components/app/topbar";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { fetchOrgActivity, fetchNotifications } from "@/lib/queries";
 import { markNotificationsRead } from "@/lib/actions/notifications";
+import { taskHref } from "@/lib/links";
 import { actionLabel } from "@/lib/activity-text";
 import { initials, displayName, relativeTime } from "@/lib/format";
 import { useQueryClient } from "@tanstack/react-query";
@@ -51,6 +52,7 @@ export function InboxView({
     actor: n.actor,
     action: n.type === "mention" ? "mentioned you in" : (n.body ?? "updated"),
     title: n.task?.title ?? "a task",
+    taskId: n.task?.id ?? null,
     projectId: n.task?.project_id ?? null,
     created_at: n.created_at,
     body: n.type === "mention" ? n.body : null,
@@ -61,6 +63,7 @@ export function InboxView({
     actor: e.actor,
     action: actionLabel(e.action),
     title: e.task?.title ?? "a task",
+    taskId: e.task?.id ?? null,
     projectId: e.task?.project_id ?? null,
     created_at: e.created_at,
     body: null as string | null,
@@ -116,7 +119,7 @@ export function InboxView({
                 key={e.id}
                 onClick={() =>
                   e.projectId &&
-                  router.push(`/${orgSlug}/projects/${e.projectId}/board`)
+                  router.push(taskHref(orgSlug, e.projectId, e.taskId))
                 }
                 className="flex w-full items-start gap-3 rounded-[var(--radius)] px-3 py-3 text-left transition hover:bg-accent"
               >

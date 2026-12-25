@@ -14,7 +14,7 @@ export default async function ArchivePage({
   const [{ data: tasks }, { data: projects }] = await Promise.all([
     supabase
       .from("tasks")
-      .select("id, title, archived_at, project_id, projects(name)")
+      .select("id, title, archived_at, parent_id, project_id, projects(name)")
       .eq("org_id", org.id)
       .not("archived_at", "is", null)
       .order("archived_at", { ascending: false }),
@@ -26,7 +26,13 @@ export default async function ArchivePage({
       .order("archived_at", { ascending: false }),
   ]);
 
-  const taskItems: ArchivedItem[] = (tasks ?? []).map((t) => ({
+  // Subtasks archived along with their parent come back with it, so only the
+  // parent is listed.
+  const archivedIds = new Set((tasks ?? []).map((t) => t.id));
+  const topLevel = (tasks ?? []).filter(
+    (t) => !t.parent_id || !archivedIds.has(t.parent_id),
+  );
+  const taskItems: ArchivedItem[] = topLevel.map((t) => ({
     id: t.id,
     kind: "task",
     title: t.title,

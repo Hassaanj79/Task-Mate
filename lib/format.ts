@@ -1,4 +1,5 @@
-import { formatDistanceToNow, format, isPast, isToday, isTomorrow } from "date-fns";
+import { formatDistanceToNow, format, isToday, isTomorrow } from "date-fns";
+import { isOverdue, toLocalDay } from "@/lib/dates";
 
 export function initials(name?: string | null, email?: string | null) {
   const source = name?.trim() || email?.split("@")[0] || "?";
@@ -13,12 +14,12 @@ export function relativeTime(iso: string) {
 
 export function dueDateLabel(iso: string | null) {
   if (!iso) return null;
-  const d = new Date(iso);
+  const d = toLocalDay(iso);
   if (isToday(d)) return { text: "Today", overdue: false, soon: true };
   if (isTomorrow(d)) return { text: "Tomorrow", overdue: false, soon: true };
   return {
     text: format(d, "MMM d"),
-    overdue: isPast(d),
+    overdue: isOverdue(iso),
     soon: false,
   };
 }

@@ -19,16 +19,25 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   createStatus,
   renameStatus,
   setStatusColor,
+  setStatusCategory,
   deleteStatus,
   reorderStatuses,
 } from "@/lib/actions/statuses";
 import { qk } from "@/lib/queries";
 import { STATUS_COLORS } from "@/lib/constants";
 import { toast } from "sonner";
-import type { TaskStatus } from "@/lib/database.types";
+import { STATUS_CATEGORIES } from "@/lib/status";
+import type { StatusCategory, TaskStatus } from "@/lib/database.types";
 
 export function ManageColumns({
   open,
@@ -92,6 +101,14 @@ export function ManageColumns({
     });
   }
 
+  function recategorize(id: string, category: StatusCategory) {
+    start(async () => {
+      const res = await setStatusCategory(id, category);
+      if (res.error) toast.error(res.error);
+      else refresh();
+    });
+  }
+
   function remove(id: string) {
     start(async () => {
       const res = await deleteStatus(id);
@@ -119,11 +136,12 @@ export function ManageColumns({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[460px]">
+      <DialogContent className="sm:max-w-[540px]">
         <DialogHeader>
           <DialogTitle>Manage columns</DialogTitle>
           <DialogDescription>
-            Rename, recolor, reorder, or remove the board&apos;s columns.
+            Rename, recolor, reorder, or remove columns. Tasks in a Done column
+            count as complete.
           </DialogDescription>
         </DialogHeader>
 
@@ -139,6 +157,21 @@ export function ManageColumns({
                 }}
                 className="h-8 flex-1"
               />
+              <Select
+                value={s.category}
+                onValueChange={(v) => recategorize(s.id, v as StatusCategory)}
+              >
+                <SelectTrigger className="h-8 w-24" aria-label={`Type of ${s.name}`}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {STATUS_CATEGORIES.map((c) => (
+                    <SelectItem key={c.value} value={c.value}>
+                      {c.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <Button
                 variant="ghost"
                 size="icon"

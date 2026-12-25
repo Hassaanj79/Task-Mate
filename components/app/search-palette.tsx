@@ -15,6 +15,7 @@ import {
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { ProjectIcon } from "@/components/project/project-icon";
 import { createClient } from "@/lib/supabase/client";
+import { taskHref } from "@/lib/links";
 import { useShell } from "@/components/app/shell-context";
 
 export function SearchPalette() {
@@ -42,6 +43,7 @@ export function SearchPalette() {
         .from("tasks")
         .select("id, title, project_id")
         .eq("org_id", activeOrg.id)
+        .is("archived_at", null)
         .ilike("title", `%${query}%`)
         .limit(6);
       return data ?? [];
@@ -100,7 +102,7 @@ export function SearchPalette() {
               <CommandItem
                 key={t.id}
                 value={`task-${t.id}`}
-                onSelect={() => go(`/${activeSlug}/projects/${t.project_id}/board`)}
+                onSelect={() => go(taskHref(activeSlug, t.project_id, t.id))}
               >
                 <CheckSquare className="size-4 text-muted-foreground" />
                 <span className="truncate">{t.title}</span>

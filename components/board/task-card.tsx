@@ -9,7 +9,6 @@ import {
   Archive,
   Trash2,
   MessageSquare,
-  UserPlus,
   Check,
   AlignLeft,
   Loader2,
@@ -20,7 +19,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -44,11 +42,18 @@ import {
   PriorityFlag,
   DueDateBadge,
   LabelChip,
-  AssigneeAvatar,
+  SubtaskProgress,
   TaskTypeIcon,
 } from "@/components/task/task-bits";
+import { AssigneePicker } from "@/components/task/assignee-picker";
 import { useProject } from "@/components/project/project-context";
-import { archiveTask, restoreTask, deleteTask, updateTaskFields } from "@/lib/actions/tasks";
+import {
+  archiveTask,
+  restoreTask,
+  deleteTask,
+  setTaskAssignee,
+  updateTaskFields,
+} from "@/lib/actions/tasks";
 import { qk } from "@/lib/queries";
 import { canWrite } from "@/lib/rbac";
 import { PRIORITIES, TASK_TYPES, priorityMeta, taskTypeMeta } from "@/lib/constants";
@@ -80,11 +85,13 @@ export function TaskCard({
   task,
   labels,
   members,
+  doneIds,
   overlay = false,
 }: {
   task: TaskWithLabels;
   labels: Label[];
   members: Profile[];
+  doneIds: Set<string>;
   overlay?: boolean;
 }) {
   const { role, projectId, orgId, setOpenTaskId } = useProject();
@@ -94,7 +101,10 @@ export function TaskCard({
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: task.id, data: { type: "task", task } });
 
-  const assignee = members.find((m) => m.id === task.assignee_id) ?? null;
+  const done = task.status_id !== null && doneIds.has(task.status_id);
+  const subtasksDone = task.subtask_status_ids.filter(
+    (id) => id !== null && doneIds.has(id),
+  ).length;
   const taskLabels = task.label_ids
     .map((id) => labels.find((l) => l.id === id))
     .filter(Boolean) as Label[];
@@ -106,6 +116,12 @@ export function TaskCard({
 
   async function patch(fields: Parameters<typeof updateTaskFields>[2]) {
     const res = await updateTaskFields(task.id, orgId, fields);
+    if (res.error) toast.error(res.error);
+    else refresh();
+  }
+
+  async function toggleAssignee(userId: string, attach: boolean) {
+    const res = await setTaskAssignee(task.id, orgId, userId, attach);
     if (res.error) toast.error(res.error);
     else refresh();
   }
@@ -267,7 +283,8 @@ export function TaskCard({
           ) : (
             <PriorityFlag priority={task.priority} />
           )}
-          <DueDateBadge due={task.due_date} />
+          <DueDateBadge due={task.due_date} done={done} />
+          <SubtaskProgress done={subtasksDone} total={task.subtask_status_ids.length} />
           {task.comment_count > 0 && (
             <span className="flex items-center gap-1 text-xs text-muted-foreground">
               <MessageSquare className="size-3.5" />
@@ -275,17 +292,14 @@ export function TaskCard({
             </span>
           )}
         </div>
-        {writable && !overlay ? (
-          <Stop>
-            <AssigneePicker
-              value={task.assignee_id}
-              members={members}
-              onPick={(id) => patch({ assignee_id: id })}
-            />
-          </Stop>
-        ) : (
-          <AssigneeAvatar profile={assignee} />
-        )}
+        <Stop>
+          <AssigneePicker
+            value={task.assignee_ids}
+            members={members}
+            onToggle={toggleAssignee}
+            disabled={!writable || overlay}
+          />
+        </Stop>
       </div>
     </div>
   );
@@ -351,59 +365,6 @@ function PriorityPicker({
             {value === p.value && <Check className="size-4" />}
           </DropdownMenuItem>
         ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-function AssigneePicker({
-  value,
-  members,
-  onPick,
-}: {
-  value: string | null;
-  members: Profile[];
-  onPick: (id: string | null) => void;
-}) {
-  const assignee = members.find((m) => m.id === value) ?? null;
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          title={assignee ? `Assignee: ${assignee.full_name ?? assignee.email}` : "Assign"}
-          className="flex items-center rounded-full transition hover:opacity-80"
-        >
-          {assignee ? (
-            <AssigneeAvatar profile={assignee} />
-          ) : (
-            <span className="flex size-5 items-center justify-center rounded-full border border-dashed text-muted-foreground">
-              <UserPlus className="size-3" />
-            </span>
-          )}
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuLabel>Assignee</DropdownMenuLabel>
-        <DropdownMenuItem onClick={() => onPick(null)}>
-          <span className="flex size-5 items-center justify-center rounded-full border border-dashed text-muted-foreground">
-            <UserPlus className="size-3" />
-          </span>
-          <span className="grow">Unassigned</span>
-          {value === null && <Check className="size-4" />}
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        {members.map((m) => (
-          <DropdownMenuItem key={m.id} onClick={() => onPick(m.id)}>
-            <AssigneeAvatar profile={m} />
-            <span className="grow truncate">{m.full_name ?? m.email}</span>
-            {value === m.id && <Check className="size-4" />}
-          </DropdownMenuItem>
-        ))}
-        {members.length === 0 && (
-          <p className="px-2 py-1.5 text-xs text-muted-foreground">
-            No members yet.
-          </p>
-        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -4,7 +4,19 @@ import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import { POSITION_STEP } from "@/lib/constants";
 import { emitEvent } from "@/lib/automation/engine";
+import { dayKey } from "@/lib/dates";
 import type { TaskPriority, TaskType } from "@/lib/database.types";
+
+const EDITABLE_FIELDS = new Set([
+  "title",
+  "description",
+  "type",
+  "priority",
+  "assignee_id",
+  "start_date",
+  "due_date",
+  "status_id",
+]);
 
 async function logActivity(
   supabase: Awaited<ReturnType<typeof createClient>>,
@@ -35,15 +47,17 @@ export async function createTask(input: {
   const title = input.title.trim();
   if (!title) return { error: "Title is required." };
 
-  // Place at the bottom of the target column.
+  // Place at the bottom of the target column (or of the parent's subtasks).
   let position = POSITION_STEP;
-  if (input.statusId) {
-    const { data: last } = await supabase
-      .from("tasks")
-      .select("position")
-      .eq("project_id", input.projectId)
-      .eq("status_id", input.statusId)
-      .is("parent_id", null)
+  if (input.parentId || input.statusId) {
+    const siblings = supabase.from("tasks").select("position");
+    const { data: last } = await (input.parentId
+      ? siblings.eq("parent_id", input.parentId)
+      : siblings
+          .eq("project_id", input.projectId)
+          .eq("status_id", input.statusId!)
+          .is("parent_id", null)
+    )
       .order("position", { ascending: false })
       .limit(1)
       .maybeSingle();
@@ -73,18 +87,37 @@ export async function createTask(input: {
 export async function updateTaskFields(
   taskId: string,
   orgId: string,
-  patch: {
+  input: {
     title?: string;
     description?: unknown;
     type?: TaskType;
     priority?: TaskPriority;
     assignee_id?: string | null;
+    start_date?: string | null;
     due_date?: string | null;
     status_id?: string | null;
   },
 ) {
   const user = await requireUser();
   const supabase = await createClient();
+
+  // Server actions are callable with any payload: only accept known fields.
+  const patch = Object.fromEntries(
+    Object.entries(input).filter(([k]) => EDITABLE_FIELDS.has(k)),
+  ) as typeof input;
+  if (Object.keys(patch).length === 0) return { error: "Nothing to update." };
+
+  if (patch.start_date || patch.due_date) {
+    const { data: current } = await supabase
+      .from("tasks")
+      .select("start_date, due_date")
+      .eq("id", taskId)
+      .maybeSingle();
+    const start = "start_date" in patch ? patch.start_date : current?.start_date;
+    const due = "due_date" in patch ? patch.due_date : current?.due_date;
+    if (start && due && dayKey(start) > dayKey(due))
+      return { error: "The start date can't be after the due date." };
+  }
 
   const { error } = await supabase
     .from("tasks")
@@ -105,6 +138,41 @@ export async function updateTaskFields(
   if ("due_date" in patch)
     await emitEvent(supabase, { taskId, type: "due_changed", actorId: user.id });
 
+  return { error: null };
+}
+
+// Add or remove one assignee. The database keeps tasks.assignee_id (the first
+// assignee) in step.
+export async function setTaskAssignee(
+  taskId: string,
+  orgId: string,
+  userId: string,
+  attach: boolean,
+) {
+  const user = await requireUser();
+  const supabase = await createClient();
+  const { error } = attach
+    ? await supabase
+        .from("task_assignees")
+        .insert({ task_id: taskId, user_id: userId, org_id: orgId })
+    : await supabase
+        .from("task_assignees")
+        .delete()
+        .eq("task_id", taskId)
+        .eq("user_id", userId);
+  // 23505: someone else assigned them first — already the desired state.
+  if (error && error.code !== "23505") return { error: error.message };
+  if (error) return { error: null };
+
+  await logActivity(supabase, orgId, taskId, user.id, attach ? "assigned" : "unassigned", {
+    user_id: userId,
+  });
+  await emitEvent(supabase, {
+    taskId,
+    type: "assignee_changed",
+    actorId: user.id,
+    eventConfig: { assignee_id: attach ? userId : null },
+  });
   return { error: null };
 }
 

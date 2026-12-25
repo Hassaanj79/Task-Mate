@@ -8,6 +8,7 @@ import {
   Bookmark,
   TrendingUp,
   CircleCheck,
+  ListChecks,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -89,16 +90,36 @@ export function PriorityFlag({
   );
 }
 
-export function DueDateBadge({ due }: { due: string | null }) {
+export function SubtaskProgress({ done, total }: { done: number; total: number }) {
+  if (total === 0) return null;
+  return (
+    <span
+      title={`${done} of ${total} subtasks complete`}
+      className="flex items-center gap-1 text-xs text-muted-foreground"
+    >
+      <ListChecks className="size-3.5" />
+      {done}/{total}
+    </span>
+  );
+}
+
+// `done` drops the overdue/soon colouring: a finished task is never late.
+export function DueDateBadge({
+  due,
+  done = false,
+}: {
+  due: string | null;
+  done?: boolean;
+}) {
   const label = dueDateLabel(due);
   if (!label) return null;
   return (
     <span
       className={cn(
-        "flex items-center gap-1 rounded px-1.5 py-0.5 text-xs",
-        label.overdue
+        "flex items-center gap-1 whitespace-nowrap rounded px-1.5 py-0.5 text-xs",
+        !done && label.overdue
           ? "bg-destructive/10 text-destructive"
-          : label.soon
+          : !done && label.soon
             ? "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400"
             : "bg-muted text-muted-foreground",
       )}

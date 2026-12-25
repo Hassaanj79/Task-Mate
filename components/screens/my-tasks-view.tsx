@@ -5,12 +5,14 @@ import { CheckSquare, AlertCircle, Circle, CheckCircle2 } from "lucide-react";
 import { Topbar } from "@/components/app/topbar";
 import { PriorityFlag, DueDateBadge } from "@/components/task/task-bits";
 import { ProjectIcon } from "@/components/project/project-icon";
-import { isPast, isToday } from "date-fns";
+import { dayKey, isOverdue, todayKey } from "@/lib/dates";
+import { taskHref } from "@/lib/links";
 import type { TaskPriority } from "@/lib/database.types";
 
 export type MyTask = {
   id: string;
   title: string;
+  parentTitle: string | null;
   due_date: string | null;
   priority: TaskPriority;
   projectId: string;
@@ -30,6 +32,7 @@ export function MyTasksView({
   tasks: MyTask[];
 }) {
   const router = useRouter();
+  const today = todayKey();
 
   const groups: { id: string; label: string; rows: MyTask[]; danger?: boolean }[] = [
     {
@@ -37,19 +40,19 @@ export function MyTasksView({
       label: "Overdue",
       danger: true,
       rows: tasks.filter(
-        (t) => !t.done && t.due_date && isPast(new Date(t.due_date)) && !isToday(new Date(t.due_date)),
+        (t) => !t.done && t.due_date && isOverdue(t.due_date, today),
       ),
     },
     {
       id: "today",
       label: "Today",
-      rows: tasks.filter((t) => !t.done && t.due_date && isToday(new Date(t.due_date))),
+      rows: tasks.filter((t) => !t.done && t.due_date && dayKey(t.due_date) === today),
     },
     {
       id: "upcoming",
       label: "Upcoming",
       rows: tasks.filter(
-        (t) => !t.done && t.due_date && !isPast(new Date(t.due_date)) && !isToday(new Date(t.due_date)),
+        (t) => !t.done && t.due_date && dayKey(t.due_date) > today,
       ),
     },
     {
@@ -61,7 +64,7 @@ export function MyTasksView({
   ];
 
   function open(t: MyTask) {
-    router.push(`/${orgSlug}/projects/${t.projectId}/board`);
+    router.push(taskHref(orgSlug, t.projectId, t.id));
   }
 
   return (
@@ -120,6 +123,11 @@ export function MyTasksView({
                         }`}
                       >
                         {t.title}
+                        {t.parentTitle && (
+                          <span className="ml-2 text-xs font-normal text-muted-foreground">
+                            in {t.parentTitle}
+                          </span>
+                        )}
                       </span>
                       <span className="flex items-center gap-1.5 text-[11.5px] font-semibold text-muted-foreground">
                         <ProjectIcon
@@ -129,7 +137,7 @@ export function MyTasksView({
                         />
                         {t.projectName}
                       </span>
-                      {t.due_date && <DueDateBadge due={t.due_date} />}
+                      {t.due_date && <DueDateBadge due={t.due_date} done={t.done} />}
                       <PriorityFlag priority={t.priority} />
                     </button>
                   ))}

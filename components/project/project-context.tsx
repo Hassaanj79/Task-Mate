@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
 import { qk } from "@/lib/queries";
@@ -49,7 +50,23 @@ export function ProjectProvider({
   currentUserId: string;
   children: React.ReactNode;
 }) {
-  const [openTaskId, setOpenTaskId] = useState<string | null>(null);
+  // The open task lives in the URL (?task=…) so it can be linked and shared,
+  // and the back button closes it.
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const openTaskId = searchParams.get("task");
+  const setOpenTaskId = useCallback(
+    (id: string | null) => {
+      const params = new URLSearchParams(window.location.search);
+      if (id) params.set("task", id);
+      else params.delete("task");
+      const query = params.toString();
+      const url = query ? `${pathname}?${query}` : pathname;
+      if (id) window.history.pushState(null, "", url);
+      else window.history.replaceState(null, "", url);
+    },
+    [pathname],
+  );
   const [addTick, setAddTick] = useState(0);
   const queryClient = useQueryClient();
 

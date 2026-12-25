@@ -4,6 +4,7 @@
 export type OrgRole = "owner" | "admin" | "member" | "guest";
 export type TaskPriority = "none" | "low" | "medium" | "high" | "urgent";
 export type TaskType = "task" | "bug" | "feature" | "story" | "improvement";
+export type StatusCategory = "todo" | "active" | "done";
 export type InviteStatus = "pending" | "accepted" | "revoked";
 
 // Tiptap document JSON (loosely typed)
@@ -86,6 +87,7 @@ export type TaskStatus = {
   name: string;
   color: string | null;
   position: number;
+  category: StatusCategory;
 }
 
 export type Label = {
@@ -105,13 +107,22 @@ export type Task = {
   description: RichText;
   type: TaskType;
   priority: TaskPriority;
+  /** Primary (first) assignee; the full set is in task_assignees. */
   assignee_id: string | null;
+  start_date: string | null;
   due_date: string | null;
   position: number;
   archived_at: string | null;
   created_by: string;
   created_at: string;
   updated_at: string;
+}
+
+export type TaskAssignee = {
+  task_id: string;
+  user_id: string;
+  org_id: string;
+  assigned_at: string;
 }
 
 export type TaskLabel = {
@@ -251,7 +262,7 @@ export type Database = {
       };
       task_statuses: {
         Row: Row<TaskStatus>;
-        Insert: Insert<TaskStatus, "id" | "color" | "position">;
+        Insert: Insert<TaskStatus, "id" | "color" | "position" | "category">;
         Update: Update<TaskStatus>;
       };
       labels: {
@@ -270,6 +281,7 @@ export type Database = {
           | "type"
           | "priority"
           | "assignee_id"
+          | "start_date"
           | "due_date"
           | "position"
           | "archived_at"
@@ -277,6 +289,11 @@ export type Database = {
           | "updated_at"
         >;
         Update: Update<Task>;
+      };
+      task_assignees: {
+        Row: Row<TaskAssignee>;
+        Insert: Insert<TaskAssignee, "assigned_at">;
+        Update: Update<TaskAssignee>;
       };
       task_labels: {
         Row: Row<TaskLabel>;

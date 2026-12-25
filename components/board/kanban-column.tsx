@@ -46,6 +46,7 @@ export function KanbanColumn({
   tasks,
   labels,
   members,
+  doneIds,
   adding,
   onStartAdd,
   onCloseAdd,
@@ -57,6 +58,7 @@ export function KanbanColumn({
   tasks: TaskWithLabels[];
   labels: Label[];
   members: Profile[];
+  doneIds: Set<string>;
   adding: boolean;
   onStartAdd: (statusId: string) => void;
   onCloseAdd: () => void;
@@ -223,7 +225,7 @@ export function KanbanColumn({
           strategy={verticalListSortingStrategy}
         >
           {tasks.map((t) => (
-            <TaskCard key={t.id} task={t} labels={labels} members={members} />
+            <TaskCard key={t.id} task={t} labels={labels} members={members} doneIds={doneIds} />
           ))}
         </SortableContext>
 

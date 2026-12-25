@@ -31,7 +31,7 @@ import {
 import {
   PriorityFlag,
   DueDateBadge,
-  AssigneeAvatar,
+  AvatarStack,
 } from "@/components/task/task-bits";
 import { useProject } from "@/components/project/project-context";
 import { QuickAddTask } from "@/components/board/quick-add-task";
@@ -41,9 +41,16 @@ import {
   qk,
   type TaskWithLabels,
 } from "@/lib/queries";
+import { doneStatusIds } from "@/lib/status";
 import { PRIORITY_RANK } from "@/lib/constants";
 import { displayName } from "@/lib/format";
-import type { TaskStatus } from "@/lib/database.types";
+import type { Profile, TaskStatus } from "@/lib/database.types";
+
+function assigneesOf(task: TaskWithLabels, members: Profile[]): Profile[] {
+  return task.assignee_ids
+    .map((id) => members.find((m) => m.id === id))
+    .filter((m): m is Profile => Boolean(m));
+}
 
 export function ListView({
   initialStatuses,
@@ -74,6 +81,8 @@ export function ListView({
     initialData: initialTasks,
   });
 
+  const doneIds = useMemo(() => doneStatusIds(statuses), [statuses]);
+
   const statusName = useMemo(() => {
     const m = new Map<string, TaskStatus>();
     statuses.forEach((s) => m.set(s.id, s));
@@ -84,7 +93,11 @@ export function ListView({
     return tasks.filter((t) => {
       if (statusFilter !== "all" && t.status_id !== statusFilter) return false;
       if (assigneeFilter !== "all") {
-        if (assigneeFilter === "none" ? t.assignee_id : t.assignee_id !== assigneeFilter)
+        if (
+          assigneeFilter === "none"
+            ? t.assignee_ids.length > 0
+            : !t.assignee_ids.includes(assigneeFilter)
+        )
           return false;
       }
       return true;
@@ -129,15 +142,15 @@ export function ListView({
       {
         id: "assignee",
         accessorFn: (t) =>
-          displayName(members.find((m) => m.id === t.assignee_id)),
+          assigneesOf(t, members).map((m) => displayName(m)).join(", "),
         header: ({ column }) => <SortHeader column={column} label="Assignee" />,
         cell: ({ row }) => {
-          const a = members.find((m) => m.id === row.original.assignee_id);
-          if (!a) return <span className="text-muted-foreground">—</span>;
+          const people = assigneesOf(row.original, members);
+          if (people.length === 0) return <span className="text-muted-foreground">—</span>;
           return (
             <span className="flex items-center gap-2 text-sm">
-              <AssigneeAvatar profile={a} />
-              {displayName(a)}
+              <AvatarStack profiles={people} max={3} />
+              {people.length === 1 && displayName(people[0])}
             </span>
           );
         },
@@ -148,13 +161,16 @@ export function ListView({
         header: ({ column }) => <SortHeader column={column} label="Due" />,
         cell: ({ row }) =>
           row.original.due_date ? (
-            <DueDateBadge due={row.original.due_date} />
+            <DueDateBadge
+              due={row.original.due_date}
+              done={doneIds.has(row.original.status_id ?? "")}
+            />
           ) : (
             <span className="text-muted-foreground">—</span>
           ),
       },
     ],
-    [statusName, members],
+    [statusName, members, doneIds],
   );
 
   const table = useReactTable({
