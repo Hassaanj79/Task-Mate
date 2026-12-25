@@ -18,6 +18,7 @@ const EDITABLE_FIELDS = new Set([
   "due_date",
   "status_id",
   "estimate_minutes",
+  "sprint_id",
 ]);
 
 async function logActivity(
@@ -50,6 +51,7 @@ export async function createTask(input: {
     label_id?: string;
     start_date?: string;
     due_date?: string;
+    sprint_id?: string;
     field?: { id: string; value: string | boolean };
   };
 }) {
@@ -75,7 +77,7 @@ export async function createTask(input: {
     if (last) position = Number(last.position) + POSITION_STEP;
   }
 
-  const { priority, assignee_id, label_id, start_date, due_date, field } = input.preset ?? {};
+  const { priority, assignee_id, label_id, start_date, due_date, sprint_id, field } = input.preset ?? {};
   const { data, error } = await supabase
     .from("tasks")
     .insert({
@@ -83,6 +85,7 @@ export async function createTask(input: {
       ...(assignee_id && { assignee_id }),
       ...(start_date && { start_date: dayKey(start_date) }),
       ...(due_date && { due_date: dayToTimestamp(due_date) }),
+      ...(sprint_id && { sprint_id }),
       org_id: input.orgId,
       project_id: input.projectId,
       status_id: input.statusId,
@@ -130,6 +133,7 @@ export async function updateTaskFields(
     due_date?: string | null;
     status_id?: string | null;
     estimate_minutes?: number | null;
+    sprint_id?: string | null;
   },
 ) {
   const user = await requireUser();

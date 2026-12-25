@@ -1,8 +1,9 @@
 import "server-only";
 import type { ApiContext } from "@/lib/api/auth";
 import { log, must, same } from "@/lib/api/service";
-import { fromDb, invalid } from "@/lib/api/errors";
+import { ApiError, fromDb, invalid } from "@/lib/api/errors";
 import type { UpdateTask } from "@/lib/api/schemas";
+import { findOpenSprint } from "@/lib/api/sprints";
 import { POSITION_STEP } from "@/lib/constants";
 import { chosenOptions, hasOptions, parseFieldInput } from "@/lib/fields";
 import type {
@@ -14,10 +15,11 @@ import type {
 } from "@/lib/database.types";
 
 // The parts of a task kept in their own tables since migration 0024:
-// checklist, dependencies, custom fields and repeating.
+// checklist, dependencies, custom fields and repeating. And its sprint, a column
+// that only exists since 0027.
 
 type DbError = { code?: string; message: string } | null;
-const notInstalled = (e: DbError) => ["PGRST205", "42P01"].includes(e?.code ?? "");
+const notInstalled = (e: DbError) => ["PGRST205", "PGRST200", "42P01"].includes(e?.code ?? "");
 
 /** Rows, or null when the migration hasn't been applied. */
 function optional<T>({ data, error }: { data: T[] | null; error: DbError }): T[] | null {
@@ -51,13 +53,14 @@ export async function loadDetails(ctx: ApiContext, task: { id: string; project_i
       )
       .eq(mine, task.id)
       .order("created_at");
-  const [extras, fields, checklist, waiting, blocking, rules] = await Promise.all([
+  const [extras, fields, checklist, waiting, blocking, rules, sprints] = await Promise.all([
     ctx.db.from("task_extras").select("*").eq("task_id", task.id),
     listFields(ctx, task.project_id),
     ctx.db.from("checklist_items").select("*").eq("task_id", task.id).order("position").order("created_at"),
     side("task_id", "depends_on_id"),
     side("depends_on_id", "task_id"),
     ctx.db.from("task_recurrences").select("*").eq("task_id", task.id),
+    ctx.db.from("tasks").select("sprint:sprints(id, name)").eq("id", task.id),
   ]);
   const extra = optional<TaskExtras>(extras)?.[0];
   if (!extra) return {};
@@ -68,7 +71,11 @@ export async function loadDetails(ctx: ApiContext, task: { id: string; project_i
         : [],
     );
   const rule = optional<TaskRecurrence>(rules)?.[0];
+  const inSprint = optional(
+    sprints as unknown as { data: { sprint: { id: string; name: string } | null }[]; error: DbError },
+  );
   return {
+    ...(inSprint && { sprint: inSprint[0]?.sprint ?? null }),
     estimate_minutes: extra.estimate_minutes,
     tracked_minutes: Math.round(extra.tracked_seconds / 60),
     checklist: (optional<ChecklistItem>(checklist) ?? []).map(({ title, done }) => ({ title, done })),
@@ -142,13 +149,14 @@ type Plan = {
   set: { field_id: string; value: FieldValue }[];
   clear: string[];
   repeat?: UpdateTask["repeat"];
+  sprintId?: string | null;
 };
 
 /** Works out what to change, refusing mistakes before anything is saved. */
 export async function planDetails(
   ctx: ApiContext,
   task: { id?: string; projectId: string; parentId: string | null },
-  input: Pick<UpdateTask, "checklist" | "waiting_on" | "custom_fields" | "repeat">,
+  input: Pick<UpdateTask, "checklist" | "waiting_on" | "custom_fields" | "repeat" | "sprint">,
 ): Promise<Plan> {
   const plan: Plan = { waitingAdd: [], waitingRemove: [], set: [], clear: [] };
 
@@ -210,6 +218,15 @@ export async function planDetails(
     }
   }
 
+  if (input.sprint !== undefined) {
+    if (task.parentId) throw invalid("sprint: a subtask is always in its task's sprint.");
+    const now = task.id
+      ? must(await ctx.db.from("tasks").select("sprint_id").eq("id", task.id).single()).sprint_id
+      : null;
+    const wanted = input.sprint === null ? null : await findOpenSprint(ctx, input.sprint);
+    if (wanted !== (now ?? null)) plan.sprintId = wanted;
+  }
+
   if (input.repeat !== undefined) {
     if (input.repeat && task.parentId) throw invalid("Subtasks can't repeat; repeat the parent task.");
     plan.repeat = input.repeat && {
@@ -238,6 +255,17 @@ export async function applyDetails(ctx: ApiContext, taskId: string, plan: Plan) 
         ),
     );
     await log(ctx, taskId, "added_dependency", { depends_on_ids: plan.waitingAdd });
+  }
+  if (plan.sprintId !== undefined) {
+    const saved = await ctx.db
+      .from("tasks")
+      .update({ sprint_id: plan.sprintId })
+      .eq("id", taskId)
+      .select("id");
+    check(saved);
+    if (!saved.data?.length)
+      throw new ApiError(403, "forbidden", "The key's owner can't edit this project.");
+    await log(ctx, taskId, "updated_sprint_id", { sprint_id: plan.sprintId });
   }
   if (plan.set.length > 0)
     check(await ctx.db.from("custom_field_values").upsert(plan.set.map((v) => ({ ...row, ...v }))));

@@ -4,7 +4,14 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import { axisTicks } from "@/lib/reports";
 import { cn } from "@/lib/utils";
 
-export type Series = { name: string; color: string; values: number[] };
+export type Series = {
+  name: string;
+  color: string;
+  /** null: no value there (yet). Only at the end of a line. */
+  values: (number | null)[];
+  /** A target to compare with, not data. */
+  reference?: boolean;
+};
 
 const HEIGHT = 200;
 const TOP = 10;
@@ -52,7 +59,7 @@ export function Plot({
   }, []);
 
   const count = titles.length;
-  const ticks = axisTicks(Math.max(0, ...series.flatMap((s) => s.values)), minStep);
+  const ticks = axisTicks(Math.max(0, ...series.flatMap((s) => s.values.map((v) => v ?? 0))), minStep);
   const max = ticks[ticks.length - 1];
   const plotWidth = Math.max(0, width - LEFT - RIGHT);
   const band = plotWidth / count;
@@ -62,6 +69,8 @@ export function Plot({
   const every = Math.max(1, Math.ceil(52 / Math.max(band, 1)));
   // The shown data can shrink while something is pointed at.
   const at = active !== null && active < count ? active : null;
+
+  const shown = at === null ? [] : series.filter((s) => s.values[at] !== null);
 
   function onKeyDown(e: React.KeyboardEvent) {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
@@ -123,7 +132,7 @@ export function Plot({
             )}
             {kind === "bar"
               ? series[0].values.map((v, i) => {
-                  if (v <= 0) return null;
+                  if (!v || v <= 0) return null;
                   const w = Math.min(24, Math.max(2, band - 2));
                   const h = Math.max(1, base - y(v));
                   const r = Math.min(4, w / 2, h);
@@ -139,10 +148,13 @@ export function Plot({
               : series.map((s) => (
                   <polyline
                     key={s.name}
-                    points={s.values.map((v, i) => `${x(i)},${y(v)}`).join(" ")}
+                    points={s.values
+                      .flatMap((v, i) => (v === null ? [] : [`${x(i)},${y(v)}`]))
+                      .join(" ")}
                     fill="none"
                     stroke={s.color}
-                    strokeWidth={2}
+                    strokeWidth={s.reference ? 1.5 : 2}
+                    strokeDasharray={s.reference ? "6 4" : undefined}
                     strokeLinejoin="round"
                     strokeLinecap="round"
                   />
@@ -150,11 +162,11 @@ export function Plot({
             {kind === "line" && at !== null && (
               <>
                 <line x1={x(at)} x2={x(at)} y1={TOP} y2={base} className="stroke-muted-foreground/60" />
-                {series.map((s) => (
+                {shown.map((s) => (
                   <circle
                     key={s.name}
                     cx={x(at)}
-                    cy={y(s.values[at])}
+                    cy={y(s.values[at] ?? 0)}
                     r={5}
                     fill={s.color}
                     className="stroke-card"
@@ -176,10 +188,10 @@ export function Plot({
             style={{ left: x(at) }}
           >
             <p className="mb-0.5 text-muted-foreground">{titles[at]}</p>
-            {series.map((s) => (
+            {shown.map((s) => (
               <p key={s.name} className="flex items-center gap-1.5">
                 <span className="h-0.5 w-3 rounded-full" style={{ backgroundColor: s.color }} />
-                <span className="font-semibold">{format(s.values[at])}</span>
+                <span className="font-semibold">{format(s.values[at] ?? 0)}</span>
                 <span className="text-muted-foreground">{s.name}</span>
               </p>
             ))}

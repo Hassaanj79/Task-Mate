@@ -140,7 +140,8 @@ export function RichTextEditor({
   }
 
   useEffect(() => {
-    editor?.setEditable(editable);
+    // Without `false` this counts as an edit, and opening a task would save it.
+    editor?.setEditable(editable, false);
   }, [editable, editor]);
 
   // On load, swap persisted storage paths for fresh signed URLs so images

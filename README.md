@@ -7,7 +7,9 @@ projects, each project has tasks shown in **Board** (Kanban, drag-and-drop), **L
 (grouped, inline and bulk editing), **Calendar** and **Timeline** (Gantt) views that can be
 filtered and saved, with members, roles, comments, labels, subtasks, attachments,
 activity history, and **real-time** updates. Tasks can also have custom fields, checklists,
-dependencies, time tracking, templates and repeat rules.
+dependencies, time tracking, templates and repeat rules. **Sprints** group tasks from any
+project into a stretch of time, **Workload** compares each person's planned work with their
+working hours, and **Reports** show what got done.
 
 ## Stack
 
@@ -84,6 +86,8 @@ Open **Supabase Studio → SQL Editor** and run, in order:
 > deleting a workspace fails, and the next copy of a repeating task sends no emails.
 > `0026_reports.sql` can be applied before or after too; until then the Reports page says
 > it isn't set up.
+> `0027_sprints_and_workload.sql` can be applied before or after too; until then the Sprints
+> and Workload pages say they aren't set up, and tasks show no sprint.
 
 (Or, with the Supabase CLI linked to your project: `supabase db push`.)
 
@@ -152,12 +156,13 @@ stops working when it's deleted or its creator is no longer an owner or admin.
 | GET, PATCH, DELETE | `/tasks/{id}` | DELETE archives |
 | GET, POST | `/tasks/{id}/comments`, `/tasks/{id}/time` | |
 | GET | `/report` | Tasks and tracked time over a period |
+| GET, POST | `/sprints` | |
 | GET | `/templates` | |
 | POST | `/templates/{id}/tasks` | Create a task from a template |
 
 Both are thin layers over `lib/api/service.ts`, so a change there reaches both. There are no
 webhooks or rate limits; poll with `updated_since`. `checklist`, `waiting_on`,
-`custom_fields`, `repeat` and `estimate_minutes` are ordinary fields of a task in POST and
+`custom_fields`, `repeat`, `sprint` and `estimate_minutes` are ordinary fields of a task in POST and
 PATCH; the first two replace the whole list.
 
 ## Roles (RBAC)
@@ -186,6 +191,7 @@ app/
     [orgSlug]/                     # active org in the URL
       page.tsx                     # dashboard (greeting, stats, project grid)
       settings/members | general
+      sprints/ | workload/ | reports/
       projects/[projectId]/board   # Kanban
       projects/[projectId]/list    # grouped list, bulk actions
       projects/[projectId]/calendar | timeline
@@ -216,4 +222,9 @@ middleware.ts                       # session refresh + route guard
   (`repeat_finished_task` in `0024`), so it works however the task was finished. The app
   then runs "task is created" automations and emails its people (`claim_repeats` in
   `0025`), except when a scheduled automation finished it.
+- A sprint belongs to the workspace and is current, upcoming or finished by its dates and
+  `completed_at`. Subtasks always follow their parent's sprint (triggers in `0027`).
+- Workload (`lib/workload.ts`) spreads each task's estimate, less the time tracked, evenly
+  over its assignees' working days from today or its start to its due date, or its sprint's
+  last day. It covers the projects the viewer can open.
 - Out of scope for v1 (clean seams left, not built): billing/Stripe.

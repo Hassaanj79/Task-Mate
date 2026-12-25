@@ -14,6 +14,7 @@ export const ACTION_TEXT: Record<string, string> = {
   updated_status_id: "changed the status of",
   added_type: "added a type to",
   updated_estimate_minutes: "changed the time estimate of",
+  updated_sprint_id: "changed the sprint of",
   updated_field: "changed a custom field of",
   updated_recurrence: "changed how often to repeat",
   repeated: "finished and repeated",

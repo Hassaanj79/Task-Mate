@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, ListFilter, Rows3, Search, X } from "lucide-react";
 import { useExtras, useFields } from "@/components/views/use-extras";
+import { useProject } from "@/components/project/project-context";
+import { useSprints } from "@/components/sprints/use-sprints";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -19,12 +21,14 @@ import { cn } from "@/lib/utils";
 import { displayName } from "@/lib/format";
 import { PRIORITIES } from "@/lib/constants";
 import {
+  CURRENT_SPRINT,
   DUE_FILTERS,
   DUE_LABEL,
   GROUPS,
   GROUP_LABEL,
   ME,
   NOBODY,
+  NO_SPRINT,
   clearFilters,
   fieldOf,
   filterCount,
@@ -61,6 +65,7 @@ export function ViewToolbar({
   const count = filterCount(view);
   const { fields } = useFields();
   const { available } = useExtras();
+  const { sprints, available: hasSprints } = useSprints(useProject().orgId);
   const facets = fields.filter(isFacet);
   const groupLabel =
     fieldOf(fields, view.group)?.name ??
@@ -156,6 +161,25 @@ export function ViewToolbar({
               />
             </Facet>
           )}
+          {hasSprints && (
+            <Facet title="Sprint">
+              <Toggles
+                value={view.sprints}
+                onChange={(next) => setView({ sprints: next })}
+                options={[
+                  { value: CURRENT_SPRINT, node: "Current sprint" },
+                  { value: NO_SPRINT, node: "No sprint" },
+                  // Finished ones only while they're chosen.
+                  ...sprints
+                    .filter((s) => !s.completed_at || view.sprints.includes(s.id))
+                    .map((s) => ({
+                      value: s.id,
+                      node: <span className="truncate">{s.name}</span>,
+                    })),
+                ]}
+              />
+            </Facet>
+          )}
           {facets.map((f) => (
             <Facet key={f.id} title={f.name}>
               <Toggles
@@ -191,7 +215,7 @@ export function ViewToolbar({
               value={view.group}
               onValueChange={(g) => setView({ group: g as GroupBy })}
             >
-              {GROUPS.map((g) => (
+              {GROUPS.filter((g) => g !== "sprint" || hasSprints).map((g) => (
                 <DropdownMenuRadioItem key={g} value={g}>
                   {GROUP_LABEL[g]}
                 </DropdownMenuRadioItem>

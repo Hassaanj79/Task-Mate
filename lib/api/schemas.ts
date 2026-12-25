@@ -31,6 +31,11 @@ const taskFields = {
     .describe("Names or ids of existing labels. Replaces the current list."),
   start_date: day.nullable(),
   due_date: day.nullable(),
+  sprint: z
+    .string()
+    .min(1)
+    .nullable()
+    .describe('Sprint name or id, or "current". null takes it out. Not for subtasks: they follow their task.'),
   estimate_minutes: z.number().int().min(1).max(600_000).nullable().describe("Expected work."),
   checklist: z
     .array(z.strictObject({ title: z.string().trim().min(1).max(500), done: z.boolean().optional() }))
@@ -88,6 +93,7 @@ export const listTasksInput = z.strictObject({
     .describe("open (anything not done), todo, active, done, a column id, or, with project_id, a column name."),
   assignee: z.string().min(1).optional().describe('Member id, email address, "me" or "none".'),
   label: z.string().min(1).optional().describe("Label name or id."),
+  sprint: z.string().min(1).optional().describe('Sprint name or id, "current" or "none".'),
   priority: z.enum(PRIORITY).optional(),
   due_from: day.optional().describe("Due on or after this day (YYYY-MM-DD)."),
   due_to: day.optional().describe("Due on or before this day (YYYY-MM-DD)."),
@@ -135,6 +141,13 @@ export const timeInput = z.strictObject({
   note: z.string().trim().max(500).optional(),
 });
 
+export const sprintInput = z.strictObject({
+  name: z.string().trim().min(1).max(80),
+  goal: z.string().trim().max(1000).optional(),
+  start_date: day,
+  end_date: day.describe("Last day (YYYY-MM-DD), at most 13 weeks after the first."),
+});
+
 export const reportInput = z.strictObject({
   from: day.optional().describe("First day (YYYY-MM-DD). Default: 30 days ending with `to`."),
   to: day.optional().describe("Last day (YYYY-MM-DD). Default: today."),
@@ -143,6 +156,7 @@ export const reportInput = z.strictObject({
   timezone: z.string().min(1).max(64).optional().describe("IANA name. Default: the key owner's."),
 });
 
+export type CreateSprint = z.infer<typeof sprintInput>;
 export type ReportInput = z.infer<typeof reportInput>;
 export type FromTemplate = z.infer<typeof fromTemplateInput>;
 export type LogTime = z.infer<typeof timeInput>;

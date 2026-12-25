@@ -1,12 +1,14 @@
 import { addDays, dayKey, isOverdue } from "@/lib/dates";
 import { PRIORITIES, PRIORITY_RANK } from "@/lib/constants";
 import { displayName } from "@/lib/format";
+import { sprintState } from "@/lib/sprints";
 import { chosenOptions, fieldSortKey, hasOptions } from "@/lib/fields";
 import type {
   CustomField,
   FieldValue,
   Label,
   Profile,
+  Sprint,
   TaskExtras,
   TaskPriority,
   TaskStatus,
@@ -19,7 +21,7 @@ import type { TaskWithLabels } from "@/lib/task-query";
 export const LAYOUTS = ["board", "list", "calendar", "timeline"] as const;
 export type Layout = (typeof LAYOUTS)[number];
 
-export const GROUPS = ["status", "assignee", "priority", "label", "due", "none"] as const;
+export const GROUPS = ["status", "assignee", "priority", "label", "due", "sprint", "none"] as const;
 /** A custom field, by id. */
 export type FieldKey = `cf:${string}`;
 const FIELD_KEY = /^cf:[0-9a-f-]{36}$/;
@@ -37,6 +39,7 @@ export const GROUP_LABEL: Record<(typeof GROUPS)[number], string> = {
   priority: "Priority",
   label: "Type",
   due: "Due date",
+  sprint: "Sprint",
   none: "None",
 };
 
@@ -55,6 +58,9 @@ export const DUE_LABEL: Record<DueFilter, string> = {
 /** Assignee filter values besides user ids. */
 export const ME = "me";
 export const NOBODY = "none";
+/** Sprint filter values besides sprint ids. */
+export const CURRENT_SPRINT = "current";
+export const NO_SPRINT = "none";
 
 export type ViewConfig = {
   search: string;
@@ -62,6 +68,7 @@ export type ViewConfig = {
   assignees: string[];
   priorities: TaskPriority[];
   labels: string[];
+  sprints: string[];
   due: DueFilter | null;
   hideDone: boolean;
   /** Only tasks waiting for another task. */
@@ -78,6 +85,7 @@ export const DEFAULT_VIEW: ViewConfig = {
   assignees: [],
   priorities: [],
   labels: [],
+  sprints: [],
   due: null,
   hideDone: false,
   waiting: false,
@@ -91,7 +99,7 @@ const oneOf = <T extends string>(list: readonly T[], v: unknown): T | null =>
 
 /** URL parameters owned by the view config. */
 const KEYS = [
-  "q", "status", "assignee", "priority", "type", "due", "done", "waiting", "fields", "group", "sort",
+  "q", "status", "assignee", "priority", "type", "sprint", "due", "done", "waiting", "fields", "group", "sort",
 ];
 
 /** "<field id>:<option>.<option>,<field id>:<option>" */
@@ -124,6 +132,7 @@ export function parseView(params: { get(key: string): string | null }): ViewConf
     assignees: list("assignee"),
     priorities: list("priority").filter((p): p is TaskPriority => p in PRIORITY_RANK),
     labels: list("type"),
+    sprints: list("sprint"),
     due: oneOf(DUE_FILTERS, params.get("due")),
     hideDone: params.get("done") === "hide",
     waiting: params.get("waiting") === "1",
@@ -143,6 +152,7 @@ export function writeView(params: URLSearchParams, view: ViewConfig): URLSearchP
   set("assignee", view.assignees.join(","));
   set("priority", view.priorities.join(","));
   set("type", view.labels.join(","));
+  set("sprint", view.sprints.join(","));
   set("due", view.due ?? "");
   set("done", view.hideDone ? "hide" : "");
   set("waiting", view.waiting ? "1" : "");
@@ -174,6 +184,7 @@ export function sameView(a: ViewConfig, b: ViewConfig): boolean {
         assignees: [...v.assignees].sort(),
         priorities: [...v.priorities].sort(),
         labels: [...v.labels].sort(),
+        sprints: [...v.sprints].sort(),
       }),
     );
   return norm(a) === norm(b);
@@ -186,6 +197,7 @@ export function filterCount(v: ViewConfig): number {
     v.assignees.length +
     v.priorities.length +
     v.labels.length +
+    v.sprints.length +
     (v.due ? 1 : 0) +
     (v.hideDone ? 1 : 0) +
     (v.waiting ? 1 : 0) +
@@ -207,6 +219,8 @@ export type ViewContext = {
   /** Empty while loading, and until migration 0024 is applied. */
   fields: CustomField[];
   extras: ReadonlyMap<string, TaskExtras>;
+  /** Empty until migration 0027 is applied. */
+  sprints: Sprint[];
 };
 
 function matchesField(f: CustomField, value: FieldValue | undefined, wanted: string[]): boolean {
@@ -217,11 +231,18 @@ function matchesField(f: CustomField, value: FieldValue | undefined, wanted: str
 export function filterTasks(
   tasks: TaskWithLabels[],
   v: ViewConfig,
-  ctx: Pick<ViewContext, "doneIds" | "currentUserId" | "today" | "fields" | "extras">,
+  ctx: Pick<ViewContext, "doneIds" | "currentUserId" | "today" | "fields" | "extras" | "sprints">,
 ): TaskWithLabels[] {
   const search = v.search.trim().toLowerCase();
   const people = new Set(v.assignees.map((a) => (a === ME ? ctx.currentUserId : a)));
   const weekEnd = addDays(ctx.today, 7);
+  const sprints = new Set(
+    v.sprints.flatMap((s) =>
+      s === CURRENT_SPRINT
+        ? ctx.sprints.filter((x) => sprintState(x, ctx.today) === "current").map((x) => x.id)
+        : [s],
+    ),
+  );
   // A field deleted since the view was saved filters nothing.
   const byField = ctx.fields.filter((f) => isFacet(f) && v.fields[f.id]?.length);
   return tasks.filter((t) => {
@@ -234,6 +255,7 @@ export function filterTasks(
     if (v.statuses.length && !v.statuses.includes(t.status_id ?? "")) return false;
     if (v.priorities.length && !v.priorities.includes(t.priority)) return false;
     if (v.labels.length && !t.label_ids.some((l) => v.labels.includes(l))) return false;
+    if (v.sprints.length && !sprints.has(t.sprint_id ?? NO_SPRINT)) return false;
     if (
       people.size &&
       !(people.has(NOBODY) && t.assignee_ids.length === 0) &&
@@ -304,6 +326,7 @@ export type NewTaskPreset = {
   label_id?: string;
   start_date?: string;
   due_date?: string;
+  sprint_id?: string;
   field?: { id: string; value: string | boolean };
 };
 
@@ -372,6 +395,15 @@ export function groupTasks(
         const ids = t.label_ids.filter((l) => known.has(l));
         return ids.length ? ids : [""];
       };
+      break;
+    }
+    case "sprint": {
+      groups = [...ctx.sprints]
+        .sort((a, b) => a.start_date.localeCompare(b.start_date))
+        .map((s) => make(s.id, s.name, null, s.completed_at ? null : { sprint_id: s.id }));
+      groups.push(make("", "No sprint", null, {}));
+      const known = new Set(ctx.sprints.map((s) => s.id));
+      keysOf = (t) => [t.sprint_id && known.has(t.sprint_id) ? t.sprint_id : ""];
       break;
     }
     case "due": {

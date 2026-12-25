@@ -21,7 +21,7 @@ export function fromDb(error: { code?: string; message: string }): ApiError {
   }
   if (error.code === "42501")
     return new ApiError(403, "forbidden", "The key's owner isn't allowed to do that.");
-  if (error.code === "PGRST205" || error.code === "PGRST202")
+  if (["PGRST205", "PGRST202", "42703"].includes(error.code ?? ""))
     return new ApiError(503, "not_configured", "This needs a database update that hasn't been applied yet.");
   // Raised by our own database functions, for people to read.
   if (error.code === "P0001") return invalid(`${error.message}.`);

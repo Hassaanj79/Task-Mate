@@ -14,6 +14,7 @@ export type BulkChange =
   | { kind: "due"; day: string | null }
   | { kind: "assignee"; userId: string; attach: boolean }
   | { kind: "label"; labelId: string; attach: boolean }
+  | { kind: "sprint"; sprintId: string | null }
   | { kind: "archive" }
   | { kind: "restore" };
 
@@ -153,6 +154,26 @@ export async function bulkUpdateTasks(
       meta = { label_id: change.labelId };
       if (change.attach)
         event = { type: "label_added", config: { label_id: change.labelId } };
+      break;
+    }
+
+    case "sprint": {
+      // Subtasks follow their parent.
+      let query = supabase
+        .from("tasks")
+        .update({ sprint_id: change.sprintId })
+        .eq("org_id", orgId)
+        .is("parent_id", null)
+        .in("id", ids);
+      if (change.sprintId === null) query = query.not("sprint_id", "is", null);
+      else if (UUID.test(change.sprintId))
+        query = query.or(`sprint_id.is.null,sprint_id.neq.${change.sprintId}`);
+      else return fail("Unknown sprint.");
+      const { data, error } = await query.select("id");
+      if (error) return fail(error.message);
+      changed = (data ?? []).map((t) => t.id);
+      action = "updated_sprint_id";
+      meta = { sprint_id: change.sprintId };
       break;
     }
 

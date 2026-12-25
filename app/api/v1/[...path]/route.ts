@@ -3,6 +3,7 @@ import { authenticate, type ApiContext } from "@/lib/api/auth";
 import { ApiError, invalid, notFound } from "@/lib/api/errors";
 import { openApiDocument } from "@/lib/api/openapi";
 import * as api from "@/lib/api/service";
+import { createSprint, listSprints } from "@/lib/api/sprints";
 import {
   commentInput,
   createTaskInput,
@@ -10,6 +11,7 @@ import {
   listTasksInput,
   pageInput,
   reportInput,
+  sprintInput,
   timeInput,
   updateTaskInput,
 } from "@/lib/api/schemas";
@@ -48,6 +50,10 @@ const ROUTES: Record<string, Partial<Record<string, Handler>>> = {
   projects: { GET: api.listProjects },
   "projects/:id": { GET: (ctx, _, id) => api.getProject(ctx, id) },
   report: { GET: async (ctx, req) => api.getReport(ctx, query(req, reportInput)) },
+  sprints: {
+    GET: listSprints,
+    POST: async (ctx, req) => createSprint(ctx, await body(req, sprintInput)),
+  },
   templates: { GET: api.listTemplates },
   "templates/:id/tasks": {
     POST: async (ctx, req, id) => api.createFromTemplate(ctx, id, await body(req, fromTemplateInput)),

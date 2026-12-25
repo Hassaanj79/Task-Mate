@@ -4,6 +4,7 @@ import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useProject } from "@/components/project/project-context";
+import { useSprints } from "@/components/sprints/use-sprints";
 import { useExtras, useFields } from "@/components/views/use-extras";
 import {
   fetchLabels,
@@ -81,11 +82,12 @@ export function useProjectView({ initialStatuses, initialTasks }: ProjectViewPro
 
   const { extras } = useExtras();
   const { fields } = useFields();
+  const { sprints } = useSprints(orgId);
 
   const doneIds = useMemo(() => doneStatusIds(statuses), [statuses]);
   const ctx: ViewContext = useMemo(
-    () => ({ statuses, members, labels, doneIds, currentUserId, today, fields, extras }),
-    [statuses, members, labels, doneIds, currentUserId, today, fields, extras],
+    () => ({ statuses, members, labels, doneIds, currentUserId, today, fields, extras, sprints }),
+    [statuses, members, labels, doneIds, currentUserId, today, fields, extras, sprints],
   );
   const filtered = useMemo(() => filterTasks(tasks, view, ctx), [tasks, view, ctx]);
 

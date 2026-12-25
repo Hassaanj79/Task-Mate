@@ -7,6 +7,7 @@ import {
   listTasksInput,
   pageInput,
   reportInput,
+  sprintInput,
   timeInput,
   updateTaskInput,
 } from "@/lib/api/schemas";
@@ -75,6 +76,7 @@ const schemas = {
       object({
         description: string,
         subtasks: { type: "array", items: object({ id: uuid, title: string }) },
+        sprint: nullable(object({ id: uuid, name: string })),
         estimate_minutes: nullable({ type: "integer" }),
         tracked_minutes: { type: "integer" },
         checklist: { type: "array", items: object({ title: string, done: { type: "boolean" } }) },
@@ -103,6 +105,18 @@ const schemas = {
     name: string,
     type: { enum: ["text", "number", "date", "checkbox", "url", "select", "multi_select"] },
     options: { type: "array", items: string },
+  }),
+  Sprint: object({
+    id: uuid,
+    name: string,
+    goal: nullable(string),
+    start_date: { type: "string", format: "date" },
+    end_date: { type: "string", format: "date" },
+    state: { enum: ["current", "upcoming", "finished"] },
+    tasks: count,
+    done: count,
+    estimate_minutes: count,
+    done_estimate_minutes: count,
   }),
   Template: object({
     id: uuid,
@@ -253,6 +267,16 @@ export function openApiDocument(origin: string) {
         get: op("getReport", "Tasks and tracked time over a period (at most 366 days)", ref("Report"), {
           parameters: queryParams(reportInput),
         }),
+      },
+      "/sprints": {
+        get: op("listSprints", "Sprints with their progress", list(ref("Sprint"))),
+        post: op(
+          "createSprint",
+          "Create a sprint",
+          ref("Sprint"),
+          { requestBody: jsonBody(sprintInput) },
+          "201",
+        ),
       },
       "/templates": { get: op("listTemplates", "Task templates", list(ref("Template"))) },
       "/templates/{id}/tasks": {

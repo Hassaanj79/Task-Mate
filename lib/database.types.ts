@@ -2,6 +2,7 @@
 // Regenerate with `supabase gen types typescript` if the schema changes.
 
 import type { Report } from "@/lib/reports";
+import type { PlanTask } from "@/lib/workload";
 
 export type OrgRole = "owner" | "admin" | "member" | "guest";
 export type TaskPriority = "none" | "low" | "medium" | "high" | "urgent";
@@ -134,6 +135,8 @@ export type Task = {
   estimate_minutes?: number | null;
   /** Kept by the database. Missing until migration 0026 is applied. */
   completed_at?: string | null;
+  /** Missing until migration 0027 is applied. */
+  sprint_id?: string | null;
   position: number;
   archived_at: string | null;
   created_by: string;
@@ -328,6 +331,29 @@ export type TaskRecurrence = {
   from_completion: boolean;
   until: string | null;
   month_day: number | null;
+}
+
+export type Sprint = {
+  id: string;
+  org_id: string;
+  name: string;
+  goal: string | null;
+  start_date: string;
+  end_date: string;
+  completed_at: string | null;
+  /** Set when it was finished, before unfinished tasks moved on. */
+  result: SprintCounts | null;
+  created_by: string | null;
+  created_at: string;
+}
+export type SprintCounts = { tasks: number; done: number; minutes: number; done_minutes: number };
+
+export type WorkCapacity = {
+  org_id: string;
+  user_id: string;
+  minutes_per_day: number;
+  /** 1 = Monday … 7 = Sunday. */
+  weekdays: number[];
 }
 
 /** What cards and lists show about a task besides its own columns. */
@@ -528,6 +554,16 @@ export type Database = {
         >;
         Update: Update<TaskRecurrence>;
       };
+      sprints: {
+        Row: Row<Sprint>;
+        Insert: Insert<Sprint, "id" | "goal" | "completed_at" | "result" | "created_by" | "created_at">;
+        Update: Update<Sprint>;
+      };
+      work_capacity: {
+        Row: Row<WorkCapacity>;
+        Insert: Insert<WorkCapacity, never>;
+        Update: Update<WorkCapacity>;
+      };
       automations: {
         Row: Row<Automation>;
         Insert: Insert<
@@ -573,6 +609,12 @@ export type Database = {
           p_person: string | null;
         };
         Returns: Report;
+      };
+      complete_sprint: { Args: { p_sprint: string; p_next: string | null }; Returns: number };
+      planning_tasks: { Args: { p_org: string; p_sprint: string | null }; Returns: PlanTask[] };
+      sprint_totals: {
+        Args: { p_org: string };
+        Returns: ({ sprint_id: string } & SprintCounts)[];
       };
       claim_repeats: { Args: { p_tasks: string[] }; Returns: string[] };
       save_task_template: {

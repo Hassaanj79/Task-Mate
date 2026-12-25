@@ -35,6 +35,7 @@ import { Dependencies } from "@/components/task/dependencies";
 import { FieldInput } from "@/components/task/field-input";
 import { RepeatPicker } from "@/components/task/repeat-picker";
 import { SaveTemplateButton } from "@/components/task/save-template";
+import { SprintPicker } from "@/components/sprints/sprint-picker";
 import { TimeTracking } from "@/components/task/time-tracking";
 import { useExtras, useFields, warnIfWaiting } from "@/components/views/use-extras";
 import { FollowButton } from "@/components/task/follow-button";
@@ -352,6 +353,14 @@ export function TaskPanel() {
                   selectedIds={task.label_ids}
                   disabled={!writable}
                   onChange={() => invalidateAll(task.id)}
+                />
+
+                <SprintPicker
+                  orgId={orgId}
+                  value={task.sprint_id ?? null}
+                  inherited={task.parent_id !== null}
+                  disabled={!writable}
+                  onChange={(sprint_id) => patch(task.id, { sprint_id })}
                 />
 
                 {!task.parent_id && (

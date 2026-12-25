@@ -11,6 +11,7 @@ import type {
   ReportInput,
   UpdateTask,
 } from "@/lib/api/schemas";
+import { findSprints } from "@/lib/api/sprints";
 import { applyDetails, listFields, loadDetails, planDetails } from "@/lib/api/task-details";
 import { emitEvent, type TriggerType } from "@/lib/automation/engine";
 import { POSITION_STEP } from "@/lib/constants";
@@ -319,6 +320,10 @@ export async function listTasks(ctx: ApiContext, input: ListTasks) {
   const labelId = label ? (await findLabels(ctx, [label]))[0] : null;
   if (labelId) columns += ", by_label:task_labels!inner(label_id)";
 
+  const noSprint = input.sprint !== undefined && same(input.sprint, "none");
+  const sprints =
+    input.sprint && !noSprint ? (await findSprints(ctx, input.sprint)).map((s) => s.id) : null;
+
   let query = ctx.db
     .from("tasks")
     .select(columns, { count: "exact" })
@@ -334,6 +339,8 @@ export async function listTasks(ctx: ApiContext, input: ListTasks) {
   if (assignee === "none") query = query.is("assignee_id", null);
   if (assigneeId) query = query.eq("by_assignee.user_id", assigneeId);
   if (labelId) query = query.eq("by_label.label_id", labelId);
+  if (noSprint) query = query.is("sprint_id", null);
+  if (sprints) query = query.in("sprint_id", sprints);
   if (input.priority) query = query.eq("priority", input.priority);
   if (input.due_from) query = query.gte("due_date", `${input.due_from}T00:00:00Z`);
   if (input.due_to) query = query.lte("due_date", `${input.due_to}T23:59:59.999Z`);

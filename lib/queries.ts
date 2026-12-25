@@ -7,6 +7,7 @@ import {
   type TaskWithLabels,
 } from "@/lib/task-query";
 import type { Range, Report } from "@/lib/reports";
+import type { PlanTask } from "@/lib/workload";
 import type {
   Attachment,
   ChecklistItem,
@@ -15,11 +16,14 @@ import type {
   Label,
   Profile,
   SavedView,
+  Sprint,
+  SprintCounts,
   TaskExtras,
   TaskRecurrence,
   TaskStatus,
   TaskTemplate,
   TimeEntry,
+  WorkCapacity,
 } from "@/lib/database.types";
 
 // Query key factories.
@@ -41,6 +45,11 @@ export const qk = {
   fields: (projectId: string) => ["fields", projectId] as const,
   templates: (projectId: string) => ["templates", projectId] as const,
   timer: ["timer"] as const,
+  sprints: (orgId: string) => ["sprints", orgId] as const,
+  sprintTotals: (orgId: string) => ["planning", orgId, "totals"] as const,
+  /** sprintId null: every open task. */
+  planning: (orgId: string, sprintId: string | null) => ["planning", orgId, "tasks", sprintId] as const,
+  capacity: (orgId: string) => ["capacity", orgId] as const,
   report: (orgId: string, filter: object) => ["report", orgId, filter] as const,
   taskLabels: (projectId: string) => ["task_labels", projectId] as const,
 };
@@ -422,4 +431,42 @@ export function fetchTimeRows(
       error: { message: string } | null;
     }>;
   });
+}
+
+// ---- Sprints and workload (migration 0027): null until it is applied ----
+
+export async function fetchSprints(orgId: string): Promise<Sprint[] | null> {
+  return rowsOrNull(
+    await createClient()
+      .from("sprints")
+      .select("*")
+      .eq("org_id", orgId)
+      .order("start_date")
+      .order("created_at"),
+  );
+}
+
+export async function fetchSprintTotals(orgId: string): Promise<Map<string, SprintCounts>> {
+  const { data, error } = await createClient().rpc("sprint_totals", { p_org: orgId });
+  if (error && !notInstalled(error)) throw error;
+  return new Map((data ?? []).map(({ sprint_id, ...counts }) => [sprint_id, counts]));
+}
+
+export async function fetchPlanning(
+  orgId: string,
+  sprintId: string | null,
+): Promise<PlanTask[] | null> {
+  const { data, error } = await createClient().rpc("planning_tasks", {
+    p_org: orgId,
+    p_sprint: sprintId,
+  });
+  if (notInstalled(error)) return null;
+  if (error) throw error;
+  return data;
+}
+
+export async function fetchCapacity(orgId: string): Promise<WorkCapacity[]> {
+  return (
+    rowsOrNull(await createClient().from("work_capacity").select("*").eq("org_id", orgId)) ?? []
+  );
 }

@@ -7,6 +7,7 @@ import {
   CalendarDays,
   CircleDot,
   Flag,
+  IterationCw,
   Loader2,
   Tag,
   UserPlus,
@@ -26,6 +27,7 @@ import { DateMenu, PriorityMenu, StatusMenu } from "@/components/task/field-menu
 import { Dot } from "@/components/views/view-toolbar";
 import { useProject } from "@/components/project/project-context";
 import { bulkUpdateTasks, type BulkChange } from "@/lib/actions/bulk";
+import { useSprints } from "@/components/sprints/use-sprints";
 import { displayName } from "@/lib/format";
 import type { TaskWithLabels } from "@/lib/queries";
 import type { Label, TaskStatus } from "@/lib/database.types";
@@ -48,6 +50,7 @@ export function BulkBar({
 }) {
   const { orgId, members } = useProject();
   const queryClient = useQueryClient();
+  const { sprints, available: hasSprints } = useSprints(orgId);
   const [busy, setBusy] = useState(false);
 
   async function apply(ids: string[], change: BulkChange) {
@@ -64,7 +67,7 @@ export function BulkBar({
         error = "Couldn't reach the server.";
       }
     }
-    for (const key of ["tasks", "task", "activity"])
+    for (const key of ["tasks", "task", "activity", "planning"])
       queryClient.invalidateQueries({ queryKey: [key] });
     return { changed, conflicts, error };
   }
@@ -169,6 +172,28 @@ export function BulkBar({
               hasAll={(id) => selected.every((t) => t.label_ids.includes(id))}
               onPick={(labelId, attach) => run({ kind: "label", labelId, attach })}
             />
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+      {hasSprints && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            {trigger(<IterationCw className="size-4" />, "Sprint")}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="max-h-80 w-60">
+            {sprints
+              .filter((s) => !s.completed_at)
+              .map((s) => (
+                <DropdownMenuItem
+                  key={s.id}
+                  onSelect={() => run({ kind: "sprint", sprintId: s.id })}
+                >
+                  <span className="truncate">{s.name}</span>
+                </DropdownMenuItem>
+              ))}
+            <DropdownMenuItem onSelect={() => run({ kind: "sprint", sprintId: null })}>
+              No sprint
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       )}

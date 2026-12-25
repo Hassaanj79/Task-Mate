@@ -5,6 +5,7 @@ import { z } from "zod";
 import { authenticate, type ApiContext } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/errors";
 import * as api from "@/lib/api/service";
+import { createSprint, listSprints } from "@/lib/api/sprints";
 import {
   commentInput,
   createTaskInput,
@@ -12,6 +13,7 @@ import {
   id,
   listTasksInput,
   reportInput,
+  sprintInput,
   timeInput,
   updateTaskInput,
 } from "@/lib/api/schemas";
@@ -95,7 +97,7 @@ function buildServer(ctx: ApiContext) {
       return data[0] ? api.getTask(ctx, data[0].id) : { task: null, message: "No open tasks left." };
     },
   );
-  tool("read", "get_task", "One task with its description, subtasks, checklist, custom fields and the tasks it waits for.", task, (a) =>
+  tool("read", "get_task", "One task with its description, subtasks, checklist, custom fields, sprint and the tasks it waits for.", task, (a) =>
     api.getTask(ctx, a.task_id),
   );
   tool("read", "list_comments", "Comments on a task, oldest first.", {
@@ -116,6 +118,13 @@ function buildServer(ctx: ApiContext) {
     reportInput.shape,
     (a) => api.getReport(ctx, a),
   );
+  tool(
+    "read",
+    "list_sprints",
+    "Sprints with their dates, state (current, upcoming or finished) and progress. list_tasks with sprint gives a sprint's tasks.",
+    {},
+    () => listSprints(ctx),
+  );
   tool("read", "list_templates", "Task templates. project_id null means any project.", {}, () =>
     api.listTemplates(ctx),
   );
@@ -126,6 +135,13 @@ function buildServer(ctx: ApiContext) {
     "Create a task, with its checklist and subtasks, from a template.",
     { template_id: id, ...fromTemplateInput.shape },
     ({ template_id, ...input }) => api.createFromTemplate(ctx, template_id, input),
+  );
+  tool(
+    "write",
+    "create_sprint",
+    "Create a sprint. Put tasks in it with update_task.",
+    sprintInput.shape,
+    (a) => createSprint(ctx, a),
   );
   tool(
     "write",
