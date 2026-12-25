@@ -88,6 +88,7 @@ export async function POST(request: Request) {
         if (a.priority) row.priority = a.priority;
         if (a.type) row.type = a.type;
         if (a.assignee_id) row.assignee_id = a.assignee_id;
+        if (a.start_date) row.start_date = a.start_date;
         if (a.due_date) row.due_date = a.due_date;
         if (typeof a.description === "string") row.description = plainToDoc(a.description);
 
@@ -106,7 +107,7 @@ export async function POST(request: Request) {
         const taskId = String(a.task_id ?? "");
         if (!taskId) return NextResponse.json({ error: "task_id required" }, { status: 400 });
         const patch: Record<string, unknown> = {};
-        for (const k of ["title", "priority", "type", "status_id", "assignee_id", "due_date"] as const)
+        for (const k of ["title", "priority", "type", "status_id", "assignee_id", "start_date", "due_date"] as const)
           if (k in a) patch[k] = a[k];
         if (typeof a.description === "string") patch.description = plainToDoc(a.description);
         if (Object.keys(patch).length === 0)

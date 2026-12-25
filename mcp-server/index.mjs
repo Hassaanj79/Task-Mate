@@ -42,6 +42,7 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
 });
 
 let ME = null; // { id, email }
+let HAS_ASSIGNEES = false; // task_assignees exists (migration 0020 applied)
 let ORG = null; // { id, slug, name } | null
 
 async function init() {
@@ -54,6 +55,9 @@ async function init() {
     process.exit(1);
   }
   ME = { id: data.user.id, email: data.user.email };
+
+  const probe = await supabase.from("task_assignees").select("task_id").limit(1);
+  HAS_ASSIGNEES = !probe.error;
 
   // Resolve the active workspace (RLS lets the user read their own orgs).
   const { data: orgs } = await supabase
@@ -122,17 +126,31 @@ function docToPlain(doc) {
   return out.join("").replace(/\n{2,}/g, "\n").trim();
 }
 
+// Start a task query; `mine` limits it to tasks I'm one of the assignees of.
+function selectTasks(mine) {
+  if (!HAS_ASSIGNEES) {
+    const q = supabase.from("tasks").select("*");
+    return mine ? q.eq("assignee_id", ME.id) : q;
+  }
+  const q = supabase
+    .from("tasks")
+    .select(`*, task_assignees${mine ? "!inner" : ""}(user_id)`);
+  return mine ? q.eq("task_assignees.user_id", ME.id) : q;
+}
+
 async function statusMap(projectId) {
   const { data } = await supabase
     .from("task_statuses")
-    .select("id, name, position")
+    .select("*") // "category" only exists from migration 0020 on
     .eq("project_id", projectId)
     .order("position", { ascending: true });
-  return data || [];
+  return (data || []).map(({ id, name, position, category }) => ({ id, name, position, category }));
 }
+// Before migration 0020 columns have no category; fall back to the name.
+const isDoneStatus = (s) => (s.category ? s.category === "done" : DONE_RE.test(s.name));
 const isDone = (statuses, statusId) => {
   const s = statuses.find((x) => x.id === statusId);
-  return s ? DONE_RE.test(s.name) : false;
+  return s ? isDoneStatus(s) : false;
 };
 
 function shapeTask(t, statuses) {
@@ -145,7 +163,9 @@ function shapeTask(t, statuses) {
     status: s ? s.name : null,
     status_id: t.status_id,
     assignee_id: t.assignee_id,
-    assigned_to_me: t.assignee_id === ME.id,
+    assigned_to_me: t.task_assignees
+      ? t.task_assignees.some((a) => a.user_id === ME.id)
+      : t.assignee_id === ME.id,
     due_date: t.due_date,
     project_id: t.project_id,
     description: docToPlain(t.description),
@@ -207,14 +227,11 @@ server.tool(
     limit: z.number().int().min(1).max(200).optional(),
   },
   async ({ project_id, only_mine, include_completed, limit }) => {
-    let q = supabase
-      .from("tasks")
-      .select("*")
+    let q = selectTasks(only_mine)
       .is("parent_id", null)
       .is("archived_at", null);
     if (project_id) q = q.eq("project_id", project_id);
     else if (ORG) q = q.eq("org_id", ORG.id);
-    if (only_mine) q = q.eq("assignee_id", ME.id);
     const { data, error } = await q;
     if (error) return err(error.message);
 
@@ -240,14 +257,11 @@ server.tool(
   },
   async ({ project_id, only_mine }) => {
     const mine = only_mine !== false;
-    let q = supabase
-      .from("tasks")
-      .select("*")
+    let q = selectTasks(mine)
       .is("parent_id", null)
       .is("archived_at", null);
     if (project_id) q = q.eq("project_id", project_id);
     else if (ORG) q = q.eq("org_id", ORG.id);
-    if (mine) q = q.eq("assignee_id", ME.id);
     const { data, error } = await q;
     if (error) return err(error.message);
 
@@ -399,7 +413,7 @@ server.tool(
     if (!t) return err("Task not found (or no access).");
     const statuses = await statusMap(t.project_id);
     const done =
-      statuses.find((s) => DONE_RE.test(s.name)) ||
+      statuses.find(isDoneStatus) ||
       statuses[statuses.length - 1]; // fall back to last column
     if (!done) return err("No statuses in this project to move to.");
     if (API_URL) {
@@ -555,15 +569,12 @@ server.tool(
   { only_mine: z.boolean().optional().describe("Default true") },
   async ({ only_mine }) => {
     const mine = only_mine !== false;
-    let q = supabase
-      .from("tasks")
-      .select("*")
+    let q = selectTasks(mine)
       .is("parent_id", null)
       .is("archived_at", null)
       .not("due_date", "is", null)
-      .lt("due_date", new Date().toISOString());
+      .lt("due_date", new Date().toISOString().slice(0, 10)); // overdue from the next day
     if (ORG) q = q.eq("org_id", ORG.id);
-    if (mine) q = q.eq("assignee_id", ME.id);
     const { data, error } = await q;
     if (error) return err(error.message);
     const projectIds = [...new Set((data || []).map((t) => t.project_id))];

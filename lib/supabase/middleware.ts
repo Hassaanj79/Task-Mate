@@ -34,7 +34,7 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { pathname } = request.nextUrl;
+  const { pathname, search } = request.nextUrl;
 
   const isAuthPage =
     pathname.startsWith("/login") || pathname.startsWith("/signup");
@@ -42,13 +42,17 @@ export async function updateSession(request: NextRequest) {
     isAuthPage ||
     pathname.startsWith("/auth") ||
     pathname.startsWith("/invite") ||
-    pathname.startsWith("/download");
+    pathname.startsWith("/download") ||
+    // Token-authenticated: the route verifies the bearer token itself.
+    pathname === "/api/mcp";
 
   // Not signed in and hitting a protected route -> send to login.
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
-    url.searchParams.set("redirect", pathname);
+    url.search = "";
+    // Keep the query so a shared task link still opens the task after login.
+    url.searchParams.set("redirect", pathname + search);
     return NextResponse.redirect(url);
   }
 

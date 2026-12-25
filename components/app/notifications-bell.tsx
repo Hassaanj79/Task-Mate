@@ -14,6 +14,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { fetchNotifications } from "@/lib/queries";
 import { markNotificationsRead } from "@/lib/actions/notifications";
 import { initials, displayName, relativeTime } from "@/lib/format";
+import { taskHref } from "@/lib/links";
 import { useShell } from "@/components/app/shell-context";
 
 export function NotificationsBell() {
@@ -64,7 +65,7 @@ export function NotificationsBell() {
                   key={n.id}
                   href={
                     n.task
-                      ? `/${activeSlug}/projects/${n.task.project_id}/board`
+                      ? taskHref(activeSlug, n.task.project_id, n.task.id)
                       : `/${activeSlug}/inbox`
                   }
                   className="flex items-start gap-2.5 rounded-md px-2 py-2 transition hover:bg-accent"

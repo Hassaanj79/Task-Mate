@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import { STATUS_COLORS, LABEL_COLORS, POSITION_STEP } from "@/lib/constants";
+import { guessCategory } from "@/lib/status";
+import { dayKey, dayToTimestamp, todayKey } from "@/lib/dates";
 import type { TaskPriority } from "@/lib/database.types";
 
 export type ImportRow = {
@@ -49,8 +51,11 @@ function toTiptap(text?: string) {
 
 function parseDue(v?: string): string | null {
   if (!v?.trim()) return null;
-  const d = new Date(v.trim());
-  return isNaN(d.getTime()) ? null : d.toISOString();
+  const s = v.trim();
+  const d = new Date(s);
+  if (isNaN(d.getTime())) return null;
+  // Keep the day as written; other formats parse as server-local time.
+  return dayToTimestamp(/^\d{4}-\d{2}-\d{2}/.test(s) ? dayKey(s) : todayKey(d));
 }
 
 export type ImportDest =
@@ -126,6 +131,7 @@ export async function importTasks(
         name: name.trim(),
         color: STATUS_COLORS[statusPos % STATUS_COLORS.length],
         position: statusPos,
+        category: guessCategory(name),
       })
       .select("id")
       .single();

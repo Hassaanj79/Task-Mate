@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type JSONContent } from "@tiptap/react";
-import { Loader2, X, Archive } from "lucide-react";
+import { Loader2, X, Archive, ChevronRight, Link2 } from "lucide-react";
 import {
   Sheet,
   SheetContent,
@@ -27,23 +27,32 @@ import { CommentThread } from "@/components/task/comment-thread";
 import { AttachmentsList } from "@/components/task/attachments-list";
 import { ActivityFeed } from "@/components/task/activity-feed";
 import { SubtaskList } from "@/components/task/subtask-list";
-import { AssigneeAvatar, PriorityFlag } from "@/components/task/task-bits";
+import { PriorityFlag } from "@/components/task/task-bits";
+import { AssigneePicker } from "@/components/task/assignee-picker";
+import { DateField } from "@/components/task/date-field";
 import { useProject } from "@/components/project/project-context";
 import {
   fetchTask,
   fetchStatuses,
   qk,
 } from "@/lib/queries";
-import { updateTaskFields, archiveTask, restoreTask } from "@/lib/actions/tasks";
+import {
+  updateTaskFields,
+  setTaskAssignee,
+  archiveTask,
+  restoreTask,
+} from "@/lib/actions/tasks";
 import { PRIORITIES } from "@/lib/constants";
 import { canWrite } from "@/lib/rbac";
-import { displayName } from "@/lib/format";
+import { dayToTimestamp } from "@/lib/dates";
+import { taskHref } from "@/lib/links";
 import { toast } from "sonner";
 import type { TaskPriority } from "@/lib/database.types";
 
 export function TaskPanel() {
   const {
     orgId,
+    orgSlug,
     projectId,
     role,
     members,
@@ -55,7 +64,7 @@ export function TaskPanel() {
   const writable = canWrite(role);
   const open = openTaskId !== null;
 
-  const { data: task, isLoading } = useQuery({
+  const { data: task, isLoading, isError } = useQuery({
     queryKey: openTaskId ? qk.task(openTaskId) : ["task", "none"],
     queryFn: () => fetchTask(openTaskId!),
     enabled: open,
@@ -64,29 +73,67 @@ export function TaskPanel() {
     queryKey: qk.statuses(projectId),
     queryFn: () => fetchStatuses(projectId),
   });
+  const parentId = task?.parent_id ?? null;
+  const { data: parent } = useQuery({
+    queryKey: parentId ? qk.task(parentId) : ["task", "none"],
+    queryFn: () => fetchTask(parentId!),
+    enabled: parentId !== null,
+  });
 
-  // Debounce description saves so we don't write on every keystroke.
-  const descTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  function saveDescription(json: unknown) {
-    if (descTimer.current) clearTimeout(descTimer.current);
-    descTimer.current = setTimeout(() => patch({ description: json }), 800);
-  }
-  useEffect(() => () => {
-    if (descTimer.current) clearTimeout(descTimer.current);
-  }, []);
-
-  function invalidateAll() {
-    if (!openTaskId) return;
-    queryClient.invalidateQueries({ queryKey: qk.task(openTaskId) });
+  function invalidateAll(id: string) {
+    queryClient.invalidateQueries({ queryKey: qk.task(id) });
     queryClient.invalidateQueries({ queryKey: qk.tasks(projectId) });
-    queryClient.invalidateQueries({ queryKey: qk.activity(openTaskId) });
+    queryClient.invalidateQueries({ queryKey: qk.activity(id) });
+    // This task may be listed as a subtask of another.
+    queryClient.invalidateQueries({ queryKey: ["subtasks"] });
   }
 
-  async function patch(p: Parameters<typeof updateTaskFields>[2]) {
-    if (!openTaskId) return;
-    const res = await updateTaskFields(openTaskId, orgId, p);
+  async function patch(id: string, p: Parameters<typeof updateTaskFields>[2]) {
+    const res = await updateTaskFields(id, orgId, p);
     if (res.error) toast.error(res.error);
-    else invalidateAll();
+    invalidateAll(id);
+  }
+
+  async function toggleAssignee(id: string, userId: string, attach: boolean) {
+    const res = await setTaskAssignee(id, orgId, userId, attach);
+    if (res.error) toast.error(res.error);
+    invalidateAll(id);
+  }
+
+  // Debounce description saves so we don't write on every keystroke. The
+  // pending save keeps its own task id and is flushed, not dropped, when the
+  // panel moves to another task or closes.
+  const pendingDesc = useRef<{
+    timer: ReturnType<typeof setTimeout>;
+    save: () => void;
+  } | null>(null);
+  function flushDescription() {
+    if (!pendingDesc.current) return;
+    clearTimeout(pendingDesc.current.timer);
+    pendingDesc.current.save();
+  }
+  function saveDescription(id: string, json: unknown) {
+    if (pendingDesc.current) clearTimeout(pendingDesc.current.timer);
+    const save = () => {
+      pendingDesc.current = null;
+      void patch(id, { description: json });
+    };
+    pendingDesc.current = { save, timer: setTimeout(save, 800) };
+  }
+  useEffect(
+    () => () => flushDescription(),
+    [openTaskId],
+  );
+
+  async function copyLink(id: string) {
+    try {
+      await navigator.clipboard.writeText(
+        window.location.origin + taskHref(orgSlug, projectId, id),
+      );
+      toast.success("Link copied");
+    } catch {
+      toast.error("Couldn't copy the link.");
+    }
   }
 
   async function onArchive() {
@@ -97,22 +144,23 @@ export function TaskPanel() {
       toast.error(res.error);
       return;
     }
-    setOpenTaskId(null);
-    queryClient.invalidateQueries({ queryKey: qk.tasks(projectId) });
+    setOpenTaskId(task?.parent_id ?? null);
+    invalidateAll(id);
     toast("Task archived", {
       description: "Kept for 30 days in the archive.",
       action: {
         label: "Undo",
         onClick: async () => {
           await restoreTask(id);
-          queryClient.invalidateQueries({ queryKey: qk.tasks(projectId) });
+          invalidateAll(id);
         },
       },
     });
   }
 
-  const doneStatusId = statuses[statuses.length - 1]?.id ?? null;
-  const todoStatusId = statuses[0]?.id ?? null;
+  // A link can point at a deleted task, one we can't see, or (if edited by
+  // hand) a task of another project, whose columns wouldn't match.
+  const missing = !isLoading && (isError || !task || task.project_id !== projectId);
 
   return (
     <Sheet open={open} onOpenChange={(v) => !v && setOpenTaskId(null)}>
@@ -123,7 +171,16 @@ export function TaskPanel() {
       >
         {/* Always present so the dialog is labelled even while loading. */}
         <SheetTitle className="sr-only">Task details</SheetTitle>
-        {isLoading || !task ? (
+        {open && missing ? (
+          <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
+            <p className="font-medium">
+              {isError ? "Couldn't load this task." : "This task doesn't exist or you don't have access."}
+            </p>
+            <Button variant="outline" size="sm" onClick={() => setOpenTaskId(null)}>
+              Close
+            </Button>
+          </div>
+        ) : isLoading || !task ? (
           <div className="flex h-full items-center justify-center">
             <Loader2 className="size-5 animate-spin text-muted-foreground" />
           </div>
@@ -134,7 +191,7 @@ export function TaskPanel() {
                 <Select
                   value={task.status_id ?? undefined}
                   disabled={!writable}
-                  onValueChange={(v) => patch({ status_id: v })}
+                  onValueChange={(v) => patch(task.id, { status_id: v })}
                 >
                   <SelectTrigger className="h-8 w-auto gap-2 border-none shadow-none">
                     <SelectValue placeholder="No status" />
@@ -154,6 +211,16 @@ export function TaskPanel() {
                   </SelectContent>
                 </Select>
                 <div className="flex items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-8"
+                    onClick={() => copyLink(task.id)}
+                    title="Copy link"
+                    aria-label="Copy link"
+                  >
+                    <Link2 className="size-4" />
+                  </Button>
                   {writable && (
                     <Button
                       variant="ghost"
@@ -180,49 +247,47 @@ export function TaskPanel() {
             </SheetHeader>
 
             <div className="space-y-6 p-6">
+              <div>
+              {parent && (
+                <button
+                  type="button"
+                  onClick={() => setOpenTaskId(parent.id)}
+                  className="mb-2 flex max-w-full items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+                >
+                  <span className="truncate">{parent.title}</span>
+                  <ChevronRight className="size-3.5 shrink-0" />
+                  Subtask
+                </button>
+              )}
               {/* Title (uncontrolled, keyed per task; saves on blur) */}
               <Input
                 key={task.id}
                 defaultValue={task.title}
                 onBlur={(e) => {
                   const v = e.target.value.trim();
-                  if (v && v !== task.title) patch({ title: v });
+                  if (v && v !== task.title) patch(task.id, { title: v });
                 }}
                 disabled={!writable}
                 className="h-auto border-none px-0 text-lg font-semibold shadow-none focus-visible:ring-0 disabled:opacity-100"
               />
+              </div>
 
               {/* Properties */}
               <div className="grid grid-cols-[100px_1fr] items-center gap-y-3 text-sm">
-                <span className="text-muted-foreground">Assignee</span>
-                <Select
-                  value={task.assignee_id ?? "none"}
+                <span className="text-muted-foreground">Assignees</span>
+                <AssigneePicker
+                  value={task.assignee_ids}
+                  members={members}
                   disabled={!writable}
-                  onValueChange={(v) =>
-                    patch({ assignee_id: v === "none" ? null : v })
-                  }
-                >
-                  <SelectTrigger className="h-8 w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Unassigned</SelectItem>
-                    {members.map((m) => (
-                      <SelectItem key={m.id} value={m.id}>
-                        <span className="flex items-center gap-2">
-                          <AssigneeAvatar profile={m} />
-                          {displayName(m)}
-                        </span>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  showNames
+                  onToggle={(userId, attach) => toggleAssignee(task.id, userId, attach)}
+                />
 
                 <span className="text-muted-foreground">Priority</span>
                 <Select
                   value={task.priority}
                   disabled={!writable}
-                  onValueChange={(v) => patch({ priority: v as TaskPriority })}
+                  onValueChange={(v) => patch(task.id, { priority: v as TaskPriority })}
                 >
                   <SelectTrigger className="h-8 w-full">
                     <SelectValue />
@@ -238,17 +303,24 @@ export function TaskPanel() {
                   </SelectContent>
                 </Select>
 
-                <span className="text-muted-foreground">Due date</span>
-                <Input
-                  type="date"
+                <span className="text-muted-foreground">Start date</span>
+                <DateField
+                  key={`start-${task.id}`}
+                  aria-label="Start date"
+                  value={task.start_date}
                   disabled={!writable}
-                  value={task.due_date ? task.due_date.slice(0, 10) : ""}
-                  onChange={(e) =>
-                    patch({
-                      due_date: e.target.value
-                        ? new Date(e.target.value).toISOString()
-                        : null,
-                    })
+                  onCommit={(day) => patch(task.id, { start_date: day })}
+                  className="h-8 w-full"
+                />
+
+                <span className="text-muted-foreground">Due date</span>
+                <DateField
+                  key={`due-${task.id}`}
+                  aria-label="Due date"
+                  value={task.due_date}
+                  disabled={!writable}
+                  onCommit={(day) =>
+                    patch(task.id, { due_date: day ? dayToTimestamp(day) : null })
                   }
                   className="h-8 w-full"
                 />
@@ -259,7 +331,7 @@ export function TaskPanel() {
                   taskId={task.id}
                   selectedIds={task.label_ids}
                   disabled={!writable}
-                  onChange={invalidateAll}
+                  onChange={() => invalidateAll(task.id)}
                 />
               </div>
 
@@ -273,7 +345,7 @@ export function TaskPanel() {
                   value={task.description as JSONContent | null}
                   editable={writable}
                   placeholder="Add a description…"
-                  onChange={saveDescription}
+                  onChange={(json) => saveDescription(task.id, json)}
                   orgId={orgId}
                   taskId={task.id}
                 />
@@ -285,11 +357,9 @@ export function TaskPanel() {
               <div>
                 <h3 className="mb-2 text-sm font-medium">Subtasks</h3>
                 <SubtaskList
-                  orgId={orgId}
-                  projectId={projectId}
+                  key={task.id}
                   parentId={task.id}
-                  doneStatusId={doneStatusId}
-                  todoStatusId={todoStatusId}
+                  statuses={statuses}
                   canWrite={writable}
                 />
               </div>
@@ -305,6 +375,7 @@ export function TaskPanel() {
                 </TabsList>
                 <TabsContent value="comments" className="pt-4">
                   <CommentThread
+                    key={task.id}
                     orgId={orgId}
                     taskId={task.id}
                     currentUserId={currentUserId}

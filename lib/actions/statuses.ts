@@ -2,6 +2,8 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
+import { guessCategory } from "@/lib/status";
+import type { StatusCategory } from "@/lib/database.types";
 
 export async function createStatus(
   orgId: string,
@@ -28,6 +30,7 @@ export async function createStatus(
     name: trimmed,
     color,
     position: (last?.position ?? -1) + 1,
+    category: guessCategory(trimmed),
   });
   if (error) return { error: error.message };
   return { error: null };
@@ -66,6 +69,17 @@ export async function setStatusColor(id: string, color: string) {
   const { error } = await supabase
     .from("task_statuses")
     .update({ color })
+    .eq("id", id);
+  if (error) return { error: error.message };
+  return { error: null };
+}
+
+export async function setStatusCategory(id: string, category: StatusCategory) {
+  await requireUser();
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("task_statuses")
+    .update({ category })
     .eq("id", id);
   if (error) return { error: error.message };
   return { error: null };

@@ -58,6 +58,12 @@ Open **Supabase Studio → SQL Editor** and run, in order:
    creator-read policy (lets a signed-in user create a workspace from the app;
    avoids the RLS bootstrap where a brand-new org has no membership yet).
 
+4. Every remaining file in `supabase/migrations/`, in filename order.
+
+> Upgrading an existing database: apply `0019_security_fixes.sql` and
+> `0020_phase1_foundation.sql` **before** deploying the matching app version. Keep
+> **Confirm email** enabled under Authentication → Email.
+
 (Or, with the Supabase CLI linked to your project: `supabase db push`.)
 
 ### 4. Enable Realtime
@@ -122,5 +128,11 @@ middleware.ts                       # session refresh + route guard
 
 - Board ordering uses a fractional numeric `position` — dropping a card between two
   others sets `position = (prev + next) / 2`, so a drag never reindexes the column.
+- Each board column has a category (To do / Active / Done). "Complete" always means
+  "in a Done column", never "in the last column".
+- `task_assignees` holds everyone on a task; `tasks.assignee_id` is the first of them,
+  kept in step by triggers. Writing `assignee_id` directly replaces the whole set.
+- Start and due dates are calendar days. Use `lib/dates.ts`, not `new Date(value)`.
+- `?task=<id>` on a board or list URL opens that task (`lib/links.ts`).
 - Out of scope for v1 (clean seams left, not built): billing/Stripe, custom fields,
   automations, time tracking.

@@ -28,10 +28,9 @@ export default async function OrgLayout({
       .order("created_at", { ascending: true }),
     supabase
       .from("tasks")
-      .select("id", { count: "exact", head: true })
+      .select("id, task_assignees!inner(user_id)", { count: "exact", head: true })
       .eq("org_id", org.id)
-      .eq("assignee_id", user!.id)
-      .is("parent_id", null)
+      .eq("task_assignees.user_id", user!.id)
       .is("archived_at", null),
     supabase
       .from("notifications")

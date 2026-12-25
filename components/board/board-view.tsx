@@ -33,6 +33,7 @@ import { moveTask } from "@/lib/actions/tasks";
 import { reorderStatuses } from "@/lib/actions/statuses";
 import { POSITION_STEP, PRIORITIES } from "@/lib/constants";
 import { canWrite } from "@/lib/rbac";
+import { doneStatusIds } from "@/lib/status";
 import { displayName } from "@/lib/format";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
@@ -92,6 +93,8 @@ export function BoardView({
     queryFn: () => fetchLabels(orgId),
   });
 
+  const doneIds = useMemo(() => doneStatusIds(statuses), [statuses]);
+
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
   );
@@ -109,7 +112,11 @@ export function BoardView({
       if (search && !t.title.toLowerCase().includes(search.toLowerCase()))
         return false;
       if (assignee !== "all") {
-        if (assignee === "none" ? t.assignee_id : t.assignee_id !== assignee)
+        if (
+          assignee === "none"
+            ? t.assignee_ids.length > 0
+            : !t.assignee_ids.includes(assignee)
+        )
           return false;
       }
       if (priority !== "all" && t.priority !== priority) return false;
@@ -361,6 +368,7 @@ export function BoardView({
                 tasks={byStatus.map.get(status.id) ?? []}
                 labels={labels}
                 members={members}
+                doneIds={doneIds}
                 adding={addingStatusId === status.id}
                 onStartAdd={(id) => setAddingStatusId(id)}
                 onCloseAdd={() => setAddingStatusId(null)}
@@ -378,7 +386,7 @@ export function BoardView({
 
         <DragOverlay>
           {activeTask ? (
-            <TaskCard task={activeTask} labels={labels} members={members} overlay />
+            <TaskCard task={activeTask} labels={labels} members={members} doneIds={doneIds} overlay />
           ) : activeColumn ? (
             <div className="w-64 rounded-[var(--radius)] border bg-card p-2 shadow-lg">
               <div className="flex items-center gap-2 px-1.5 py-1">

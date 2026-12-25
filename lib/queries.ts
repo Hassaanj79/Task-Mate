@@ -1,10 +1,15 @@
 import { createClient } from "@/lib/supabase/client";
+import {
+  TASK_SELECT,
+  loadProjectTasks,
+  shapeTask,
+  type TaskWithLabels,
+} from "@/lib/task-query";
 import type {
   Attachment,
   Comment,
   Label,
   Profile,
-  Task,
   TaskStatus,
 } from "@/lib/database.types";
 
@@ -20,7 +25,7 @@ export const qk = {
   taskLabels: (projectId: string) => ["task_labels", projectId] as const,
 };
 
-export type TaskWithLabels = Task & { label_ids: string[]; comment_count: number };
+export type { TaskWithLabels };
 
 export async function fetchStatuses(projectId: string): Promise<TaskStatus[]> {
   const supabase = createClient();
@@ -34,73 +39,30 @@ export async function fetchStatuses(projectId: string): Promise<TaskStatus[]> {
 }
 
 export async function fetchTasks(projectId: string): Promise<TaskWithLabels[]> {
-  const supabase = createClient();
-  const [{ data: tasks, error }, { data: links }] = await Promise.all([
-    supabase
-      .from("tasks")
-      .select("*")
-      .eq("project_id", projectId)
-      .is("parent_id", null)
-      .is("archived_at", null)
-      .order("position", { ascending: true }),
-    supabase.from("task_labels").select("task_id, label_id"),
-  ]);
-  if (error) throw error;
-
-  const byTask = new Map<string, string[]>();
-  for (const l of links ?? []) {
-    const arr = byTask.get(l.task_id) ?? [];
-    arr.push(l.label_id);
-    byTask.set(l.task_id, arr);
-  }
-
-  // Comment counts for this project's tasks (one batched query).
-  const ids = (tasks ?? []).map((t) => t.id);
-  const counts = new Map<string, number>();
-  if (ids.length > 0) {
-    const { data: cmts } = await supabase
-      .from("comments")
-      .select("task_id")
-      .in("task_id", ids);
-    for (const c of cmts ?? [])
-      counts.set(c.task_id, (counts.get(c.task_id) ?? 0) + 1);
-  }
-
-  return (tasks ?? []).map((t) => ({
-    ...t,
-    label_ids: byTask.get(t.id) ?? [],
-    comment_count: counts.get(t.id) ?? 0,
-  }));
+  return loadProjectTasks(createClient(), projectId);
 }
 
 export async function fetchTask(taskId: string): Promise<TaskWithLabels | null> {
-  const supabase = createClient();
-  const [{ data: task, error }, { data: links }] = await Promise.all([
-    supabase.from("tasks").select("*").eq("id", taskId).maybeSingle(),
-    supabase.from("task_labels").select("label_id").eq("task_id", taskId),
-  ]);
+  const { data, error } = await createClient()
+    .from("tasks")
+    .select(TASK_SELECT)
+    .eq("id", taskId)
+    .maybeSingle();
+  // A mangled id in a pasted link is "not found", not a failure to retry.
+  if (error?.code === "22P02") return null;
   if (error) throw error;
-  if (!task) return null;
-  const { count } = await supabase
-    .from("comments")
-    .select("id", { count: "exact", head: true })
-    .eq("task_id", taskId);
-  return {
-    ...task,
-    label_ids: (links ?? []).map((l) => l.label_id),
-    comment_count: count ?? 0,
-  };
+  return data ? shapeTask(data) : null;
 }
 
-export async function fetchSubtasks(parentId: string): Promise<Task[]> {
-  const supabase = createClient();
-  const { data, error } = await supabase
+export async function fetchSubtasks(parentId: string): Promise<TaskWithLabels[]> {
+  const { data, error } = await createClient()
     .from("tasks")
-    .select("*")
+    .select(TASK_SELECT)
     .eq("parent_id", parentId)
+    .is("archived_at", null)
     .order("created_at", { ascending: true });
   if (error) throw error;
-  return data ?? [];
+  return (data ?? []).map(shapeTask);
 }
 
 export type CommentWithAuthor = Comment & { author: Profile | null };
