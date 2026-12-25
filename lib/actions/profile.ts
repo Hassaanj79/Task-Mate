@@ -42,3 +42,15 @@ export async function setAvatar(avatarUrl: string | null) {
   revalidatePath("/", "layout");
   return { error: null };
 }
+
+export async function setEmailNotifications(on: boolean) {
+  const user = await requireUser();
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("profiles")
+    .update({ email_notifications: on === true })
+    .eq("id", user.id);
+  if (error) return { error: error.message };
+  revalidatePath("/", "layout");
+  return { error: null };
+}

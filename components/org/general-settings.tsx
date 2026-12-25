@@ -191,7 +191,7 @@ export function GeneralSettings({
           </Field>
 
           <p className="text-xs text-muted-foreground">
-            Workspace URL: taskmate.app/{org.slug}
+            Workspace address: /{org.slug}
           </p>
         </Section>
 

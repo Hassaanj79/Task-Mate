@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Plus, LayoutGrid, List, Pencil } from "lucide-react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Plus, LayoutGrid, List, Pencil, CalendarDays, ChartGantt } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useProject } from "@/components/project/project-context";
 import { ProjectIcon } from "@/components/project/project-icon";
 import { ProjectDialog } from "@/components/project/project-dialog";
+import { SavedViews } from "@/components/views/saved-views";
+import { parseView, writeView } from "@/lib/view-config";
 import { canWrite } from "@/lib/rbac";
 import { useEffect, useState } from "react";
 
@@ -25,6 +27,7 @@ export function ProjectHeader({
   orgSlug: string;
 }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { role, orgId, requestAdd } = useProject();
   const base = `/${orgSlug}/projects/${projectId}`;
   const writable = canWrite(role);
@@ -48,13 +51,17 @@ export function ProjectHeader({
     return () => window.removeEventListener("keydown", onKey);
   }, [writable, requestAdd]);
 
+  // Switching layout keeps the filters, but leaves any saved view.
+  const query = writeView(new URLSearchParams(), parseView(searchParams)).toString();
+  const inSavedView = searchParams.has("view");
+
   const tab = (href: string, label: string, icon: React.ReactNode) => {
-    const active = pathname === href;
+    const active = pathname === href && !inSavedView;
     return (
       <Link
-        href={href}
+        href={query ? `${href}?${query}` : href}
         className={cn(
-          "flex items-center gap-1.5 border-b-2 px-1 pb-2 pt-1 text-sm font-medium transition-colors",
+          "flex shrink-0 items-center gap-1.5 border-b-2 px-1 pb-2 pt-1 text-sm font-medium transition-colors",
           active
             ? "border-foreground text-foreground"
             : "border-transparent text-muted-foreground hover:text-foreground",
@@ -112,9 +119,12 @@ export function ProjectHeader({
           }}
         />
       )}
-      <div className="mt-3 flex items-center gap-4">
+      <div className="mt-3 flex items-center gap-4 overflow-x-auto">
         {tab(`${base}/board`, "Board", <LayoutGrid className="size-4" />)}
         {tab(`${base}/list`, "List", <List className="size-4" />)}
+        {tab(`${base}/calendar`, "Calendar", <CalendarDays className="size-4" />)}
+        {tab(`${base}/timeline`, "Timeline", <ChartGantt className="size-4" />)}
+        <SavedViews base={base} />
       </div>
     </div>
   );

@@ -4,7 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import { POSITION_STEP } from "@/lib/constants";
 import { emitEvent } from "@/lib/automation/engine";
-import { dayKey } from "@/lib/dates";
+import { emailTaskChanges, emailTaskCreated, snapshotTasks } from "@/lib/email/task-emails";
+import { dayKey, dayToTimestamp } from "@/lib/dates";
 import type { TaskPriority, TaskType } from "@/lib/database.types";
 
 const EDITABLE_FIELDS = new Set([
@@ -41,6 +42,14 @@ export async function createTask(input: {
   statusId: string | null;
   title: string;
   parentId?: string | null;
+  /** Set when adding inside a group or on a calendar day. */
+  preset?: {
+    priority?: TaskPriority;
+    assignee_id?: string;
+    label_id?: string;
+    start_date?: string;
+    due_date?: string;
+  };
 }) {
   const user = await requireUser();
   const supabase = await createClient();
@@ -64,9 +73,14 @@ export async function createTask(input: {
     if (last) position = Number(last.position) + POSITION_STEP;
   }
 
+  const { priority, assignee_id, label_id, start_date, due_date } = input.preset ?? {};
   const { data, error } = await supabase
     .from("tasks")
     .insert({
+      ...(priority && { priority }),
+      ...(assignee_id && { assignee_id }),
+      ...(start_date && { start_date: dayKey(start_date) }),
+      ...(due_date && { due_date: dayToTimestamp(due_date) }),
       org_id: input.orgId,
       project_id: input.projectId,
       status_id: input.statusId,
@@ -79,8 +93,16 @@ export async function createTask(input: {
     .single();
 
   if (error || !data) return { error: error?.message ?? "Could not create task." };
+  if (label_id) {
+    // Before the event, so automations see it. The task exists either way.
+    const { error: labelError } = await supabase
+      .from("task_labels")
+      .insert({ task_id: data.id, label_id, org_id: input.orgId });
+    if (labelError) console.error("createTask: label not attached", labelError.message);
+  }
   await logActivity(supabase, input.orgId, data.id, user.id, "created");
   await emitEvent(supabase, { taskId: data.id, type: "task_created", actorId: user.id });
+  emailTaskCreated(supabase, user.id, data.id);
   return { error: null, id: data.id };
 }
 
@@ -119,6 +141,7 @@ export async function updateTaskFields(
       return { error: "The start date can't be after the due date." };
   }
 
+  const before = await snapshotTasks(supabase, [taskId]);
   const { error } = await supabase
     .from("tasks")
     .update(patch as never)
@@ -137,6 +160,7 @@ export async function updateTaskFields(
     await emitEvent(supabase, { taskId, type: "priority_changed", actorId: user.id });
   if ("due_date" in patch)
     await emitEvent(supabase, { taskId, type: "due_changed", actorId: user.id });
+  emailTaskChanges(supabase, user.id, before);
 
   return { error: null };
 }
@@ -151,6 +175,7 @@ export async function setTaskAssignee(
 ) {
   const user = await requireUser();
   const supabase = await createClient();
+  const before = await snapshotTasks(supabase, [taskId]);
   const { error } = attach
     ? await supabase
         .from("task_assignees")
@@ -173,6 +198,7 @@ export async function setTaskAssignee(
     actorId: user.id,
     eventConfig: { assignee_id: attach ? userId : null },
   });
+  emailTaskChanges(supabase, user.id, before);
   return { error: null };
 }
 
@@ -185,6 +211,7 @@ export async function moveTask(
 ) {
   const user = await requireUser();
   const supabase = await createClient();
+  const before = await snapshotTasks(supabase, [taskId]);
   const { error } = await supabase
     .from("tasks")
     .update({ status_id: statusId, position })
@@ -194,6 +221,7 @@ export async function moveTask(
     status_id: statusId,
   });
   await emitEvent(supabase, { taskId, type: "status_changed", actorId: user.id });
+  emailTaskChanges(supabase, user.id, before);
   return { error: null };
 }
 
@@ -201,6 +229,7 @@ export async function moveTask(
 export async function archiveTask(taskId: string) {
   const user = await requireUser();
   const supabase = await createClient();
+  const before = await snapshotTasks(supabase, [taskId]);
   const { data, error } = await supabase
     .from("tasks")
     .update({ archived_at: new Date().toISOString() })
@@ -210,17 +239,20 @@ export async function archiveTask(taskId: string) {
   if (error) return { error: error.message };
   if (data)
     await logActivity(supabase, data.org_id, taskId, user.id, "archived");
+  emailTaskChanges(supabase, user.id, before);
   return { error: null };
 }
 
 export async function restoreTask(taskId: string) {
-  await requireUser();
+  const user = await requireUser();
   const supabase = await createClient();
+  const before = await snapshotTasks(supabase, [taskId]);
   const { error } = await supabase
     .from("tasks")
     .update({ archived_at: null })
     .eq("id", taskId);
   if (error) return { error: error.message };
+  emailTaskChanges(supabase, user.id, before);
   return { error: null };
 }
 
@@ -241,6 +273,7 @@ export async function setTaskLabel(
 ) {
   const user = await requireUser();
   const supabase = await createClient();
+  const before = await snapshotTasks(supabase, [taskId]);
   if (attach) {
     const { error } = await supabase
       .from("task_labels")
@@ -260,6 +293,25 @@ export async function setTaskLabel(
       .eq("label_id", labelId);
     if (error) return { error: error.message };
   }
+  emailTaskChanges(supabase, user.id, before);
+  return { error: null };
+}
+
+/** Follow or unfollow a task: followers are emailed about its changes. */
+export async function setTaskFollowing(taskId: string, orgId: string, follow: boolean) {
+  const user = await requireUser();
+  const supabase = await createClient();
+  const { error } = follow
+    ? await supabase
+        .from("task_followers")
+        .insert({ task_id: taskId, user_id: user.id, org_id: orgId })
+    : await supabase
+        .from("task_followers")
+        .delete()
+        .eq("task_id", taskId)
+        .eq("user_id", user.id);
+  // 23505: already following.
+  if (error && error.code !== "23505") return { error: error.message };
   return { error: null };
 }
 

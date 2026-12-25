@@ -30,6 +30,7 @@ import { SubtaskList } from "@/components/task/subtask-list";
 import { PriorityFlag } from "@/components/task/task-bits";
 import { AssigneePicker } from "@/components/task/assignee-picker";
 import { DateField } from "@/components/task/date-field";
+import { FollowButton } from "@/components/task/follow-button";
 import { useProject } from "@/components/project/project-context";
 import {
   fetchTask,
@@ -211,6 +212,7 @@ export function TaskPanel() {
                   </SelectContent>
                 </Select>
                 <div className="flex items-center gap-1">
+                  <FollowButton taskId={task.id} orgId={orgId} userId={currentUserId} />
                   <Button
                     variant="ghost"
                     size="icon"

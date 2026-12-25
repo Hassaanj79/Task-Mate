@@ -10,6 +10,7 @@ import type {
   Comment,
   Label,
   Profile,
+  SavedView,
   TaskStatus,
 } from "@/lib/database.types";
 
@@ -22,6 +23,7 @@ export const qk = {
   subtasks: (taskId: string) => ["subtasks", taskId] as const,
   attachments: (taskId: string) => ["attachments", taskId] as const,
   activity: (taskId: string) => ["activity", taskId] as const,
+  views: (projectId: string) => ["views", projectId] as const,
   taskLabels: (projectId: string) => ["task_labels", projectId] as const,
 };
 
@@ -34,6 +36,18 @@ export async function fetchStatuses(projectId: string): Promise<TaskStatus[]> {
     .select("*")
     .eq("project_id", projectId)
     .order("position", { ascending: true });
+  if (error) throw error;
+  return data ?? [];
+}
+
+/** null when the saved_views table isn't there yet (0021 not applied). */
+export async function fetchViews(projectId: string): Promise<SavedView[] | null> {
+  const { data, error } = await createClient()
+    .from("saved_views")
+    .select("*")
+    .eq("project_id", projectId)
+    .order("created_at", { ascending: true });
+  if (error?.code === "PGRST205" || error?.code === "42P01") return null;
   if (error) throw error;
   return data ?? [];
 }
@@ -63,6 +77,16 @@ export async function fetchSubtasks(parentId: string): Promise<TaskWithLabels[]>
     .order("created_at", { ascending: true });
   if (error) throw error;
   return (data ?? []).map(shapeTask);
+}
+
+/** Ids of the people following a task. */
+export async function fetchFollowers(taskId: string): Promise<string[]> {
+  const { data, error } = await createClient()
+    .from("task_followers")
+    .select("user_id")
+    .eq("task_id", taskId);
+  if (error) throw error;
+  return (data ?? []).map((f) => f.user_id);
 }
 
 export type CommentWithAuthor = Comment & { author: Profile | null };

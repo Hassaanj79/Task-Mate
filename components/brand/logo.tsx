@@ -1,60 +1,52 @@
 import { cn } from "@/lib/utils";
+import { BRAND, PRODUCT } from "@/lib/brand";
 
-// The Task Mate mark: a rounded check in a coral squircle.
-export function LogoMark({
-  className,
-  size,
-}: {
-  className?: string;
-  size?: number;
-}) {
+// The GetRepair mark, from the company logo. The "G" follows the text colour
+// so it stays visible in dark mode.
+export function LogoMark({ className }: { className?: string }) {
   return (
     <svg
-      viewBox="0 0 100 100"
-      width={size}
-      height={size}
-      className={className}
+      viewBox="-3 -124 1100 1100"
+      className={cn("shrink-0 text-foreground", className)}
       role="img"
-      aria-label="Task Mate"
+      aria-label={BRAND}
     >
-      <rect x="6" y="6" width="88" height="88" rx="27" fill="var(--primary)" />
       <path
-        d="M31 53.5 L44.5 67 L71.5 35.5"
-        fill="none"
-        stroke="var(--primary-foreground)"
-        strokeWidth="11.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        fill="currentColor"
+        d="M 396.5 13.2 C 378 14.2, 342 19.6, 324.5 24.1 C 317.9 25.8, 308.9 28.1, 304.5 29.2 C 297.1 31.1, 287.9 34.4, 264 43.8 C 185.4 74.5, 112.1 136.9, 67.2 211.2 C 19.8 289.5, 1 378, 11.8 471.6 C 14.8 497.2, 28.9 551.6, 36.5 567 C 37.7 569.5, 39.1 572.6, 39.5 574 C 48.5 604.9, 96.4 675.8, 130.8 709.2 C 162.3 739.7, 225.6 782.2, 251.8 790.5 C 253.1 790.9, 257.6 792.8, 261.8 794.7 C 271.4 799.1, 288.9 805.5, 300 808.7 C 304.7 810, 313.6 812.7, 319.8 814.6 C 351.6 824.5, 416.4 830.5, 453.6 827 C 472.2 825.2, 512.1 818.9, 520.5 816.4 C 524.9 815.1, 533.6 812.6, 539.8 810.9 C 546 809.2, 553.2 807, 555.8 805.8 C 558.4 804.7, 565.2 802.1, 571 800 C 611.9 785.4, 669.5 750.7, 707 718 C 711.1 714.4, 717.1 709.3, 720.3 706.7 C 732.6 696.3, 767.4 662.6, 784.6 644.5 C 794.4 634.1, 807.5 620.6, 813.5 614.5 C 819.6 608.5, 832.8 594.6, 842.9 583.7 C 862.9 562.1, 866.2 559.6, 870.6 562.5 C 873.3 564.2, 873.3 564.2, 872.6 573.9 C 871.4 593.4, 871.7 793.3, 873 796.1 C 875.5 801.5, 875.2 801.5, 929.4 801.5 C 984.5 801.4, 984.3 801.5, 986.9 795.3 C 989.2 789.6, 987.9 376.2, 985.6 372.3 C 981.2 365.1, 999.3 365.7, 765 365.9 C 527.6 366.2, 547.8 365.5, 544.4 373.6 C 541.9 379.5, 541.8 466.2, 544.3 470.7 C 548.5 478.4, 534.7 477.9, 693.6 477 C 792.5 476.5, 789 476.3, 789 482.3 C 789 487, 767.1 510.2, 701.9 574.5 C 657 618.8, 598.1 665.9, 580.6 671.6 C 579.5 672, 575.9 673.9, 572.6 676 C 561.6 682.7, 527.2 698.1, 517.9 700.5 C 514.4 701.4, 508.4 703.3, 504.5 704.6 C 465.9 718.2, 387.7 718.1, 342.5 704.4 C 314.8 696, 301.8 690.8, 285.5 681.8 C 261.7 668.6, 257.9 666.3, 247 658.4 C 141.7 581.6, 95.2 440.2, 138 326.8 C 140.2 320.9, 142 315.6, 142 315 C 142 312.7, 153.5 289.1, 160.5 277 C 164.5 270.1, 168.8 262.7, 170.1 260.5 C 196.8 214.4, 265.6 161.1, 323 142 C 351.5 132.5, 353.6 132, 377.7 129 C 459.6 118.5, 531.9 134.7, 592 176.8 C 629.7 203.2, 643.4 216.2, 666.2 247.1 C 681.7 268, 676.8 266.8, 744 266.6 C 814.2 266.3, 810.8 268.5, 793 234.9 C 737 129.3, 648.5 59.1, 530 26.1 C 490.8 15.2, 443.6 10.6, 396.5 13.2"
+      />
+      <path
+        fill="#DE4E34"
+        d="M 942.9 103.5 C 937.8 105.1, 933.3 109.4, 930 116 C 928.9 118.2, 926.2 122.8, 924 126.1 C 921.8 129.5, 920 132.7, 920 133.2 C 920 133.8, 918 137.2, 915.5 140.9 C 913 144.6, 911 148.1, 911 148.6 C 911 149.2, 909.6 151.8, 907.8 154.6 C 904.5 159.6, 897.9 171.2, 892.8 181 C 888.6 188.8, 888.9 203.7, 893.4 211.5 C 895 214.2, 898.3 220, 900.6 224.2 C 915 249.8, 913.2 246.8, 926.5 269.3 C 936 285.3, 932.7 284.4, 985.5 284.8 C 1034.3 285.2, 1041.5 284.8, 1046.2 281.7 C 1050.5 278.7, 1060.3 263.9, 1070.3 245 C 1072.5 240.9, 1074.9 236.8, 1075.6 236 C 1076.3 235.2, 1078.4 231.6, 1080.3 228 C 1082.2 224.4, 1085.1 219, 1086.8 216 C 1090.7 208.9, 1092.4 200.3, 1091.7 191.5 C 1090.8 181.4, 1089.6 178.5, 1078.1 159.2 C 1074.5 153.2, 1068.4 142.4, 1063 132.5 C 1054.7 117.4, 1046.8 106.1, 1043.1 104.3 C 1038.1 101.8, 950.5 101.1, 942.9 103.5"
       />
     </svg>
   );
 }
 
-// Mark + wordmark lockup. `Mate` is coral.
+// Mark plus the product name on two lines.
 export function Logo({
   className,
   markClassName,
   textClassName,
-  showText = true,
 }: {
   className?: string;
   markClassName?: string;
   textClassName?: string;
-  showText?: boolean;
 }) {
   return (
     <span className={cn("flex items-center gap-2.5", className)}>
       <LogoMark className={cn("size-7", markClassName)} />
-      {showText && (
-        <span
-          className={cn(
-            "text-lg font-bold tracking-tight text-foreground",
-            textClassName,
-          )}
-        >
-          Task<span className="text-primary"> Mate</span>
+      <span
+        className={cn(
+          "flex flex-col text-lg font-bold leading-[1.05] tracking-tight text-foreground",
+          textClassName,
+        )}
+      >
+        {BRAND}
+        <span className="text-[0.62em] font-semibold tracking-normal text-muted-foreground">
+          {PRODUCT}
         </span>
-      )}
+      </span>
     </span>
   );
 }

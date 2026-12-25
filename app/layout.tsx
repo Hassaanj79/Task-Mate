@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/providers";
+import { APP_NAME, BRAND } from "@/lib/brand";
 import { Toaster } from "@/components/ui/sonner";
 
 const inter = Inter({
@@ -15,8 +16,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Task Mate",
-  description: "Friendly multi-tenant task management for teams.",
+  title: APP_NAME,
+  description: `Where the ${BRAND} team plans and tracks its work.`,
 };
 
 export default function RootLayout({

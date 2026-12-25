@@ -4,24 +4,40 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
+import { ROLE_LABEL } from "@/lib/rbac";
+import { displayName } from "@/lib/format";
+import { siteUrl } from "@/lib/site-url";
+import { sendEmail, type SendResult } from "@/lib/email/send";
+import { workspaceInviteEmail } from "@/lib/email/templates";
 import type { OrgRole } from "@/lib/database.types";
 
 const ASSIGNABLE: OrgRole[] = ["admin", "member", "guest"];
 
+const INVITE_DAYS = 14;
+
+// Also used to send an invitation again: same link, new expiry.
 export async function inviteMember(
   orgId: string,
   orgSlug: string,
   formData: FormData,
-) {
-  await requireUser();
+): Promise<{ error: string | null; email?: SendResult; token?: string }> {
+  const user = await requireUser();
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const role = String(formData.get("role") ?? "member") as OrgRole;
   if (!email) return { error: "Email is required." };
   if (!ASSIGNABLE.includes(role)) return { error: "Invalid role." };
 
   const supabase = await createClient();
+  const { data: existing } = await supabase
+    .from("organization_members")
+    .select("id, profiles!inner(email)")
+    .eq("org_id", orgId)
+    .eq("profiles.email", email)
+    .limit(1);
+  if (existing?.length) return { error: "That person is already a member." };
+
   // upsert-style: replace any prior invite for this email in this org.
-  const { error } = await supabase
+  const { data: invite, error } = await supabase
     .from("invitations")
     .upsert(
       {
@@ -29,14 +45,32 @@ export async function inviteMember(
         email,
         role,
         status: "pending",
-        invited_by: (await requireUser()).id,
+        invited_by: user.id,
+        expires_at: new Date(Date.now() + INVITE_DAYS * 864e5).toISOString(),
       },
       { onConflict: "org_id,email" },
-    );
-
+    )
+    .select("token")
+    .single();
   if (error) return { error: error.message };
+
+  const [{ data: org }, { data: inviter }] = await Promise.all([
+    supabase.from("organizations").select("name").eq("id", orgId).single(),
+    supabase.from("profiles").select("*").eq("id", user.id).single(),
+  ]);
+  const sent = await sendEmail({
+    to: email,
+    ...workspaceInviteEmail({
+      inviter: displayName(inviter),
+      workspace: org?.name ?? "the workspace",
+      role: ROLE_LABEL[role],
+      url: `${await siteUrl()}/invite/${invite.token}`,
+      days: INVITE_DAYS,
+    }),
+  });
+
   revalidatePath(`/${orgSlug}/settings/members`);
-  return { error: null };
+  return { error: null, email: sent, token: invite.token };
 }
 
 export async function revokeInvite(inviteId: string, orgSlug: string) {

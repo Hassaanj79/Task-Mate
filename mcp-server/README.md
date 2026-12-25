@@ -1,4 +1,7 @@
-# Task Mate MCP server
+# Task Manager connector (older, runs locally)
+
+> The app now has a built-in MCP server that needs no installation or password: see
+> **Settings → Integrations**. This connector still works, but prefer the built-in one.
 
 Lets Claude (Desktop, Code, or any MCP client) read and manage your Task Mate
 tasks — list them, pick the next one by priority, update status/priority/

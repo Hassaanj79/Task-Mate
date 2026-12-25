@@ -12,6 +12,8 @@ export const ACTION_TEXT: Record<string, string> = {
   updated_due_date: "changed the due date of",
   updated_description: "edited",
   updated_status_id: "changed the status of",
+  added_type: "added a type to",
+  removed_type: "removed a type from",
 };
 
 export function actionLabel(action: string) {

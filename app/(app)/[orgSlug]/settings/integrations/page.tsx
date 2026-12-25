@@ -1,7 +1,14 @@
-import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { getActiveOrg } from "@/lib/auth";
+import { apiConfigured } from "@/lib/api/auth";
+import { canManageMembers } from "@/lib/rbac";
+import { siteUrl } from "@/lib/site-url";
+import { createClient } from "@/lib/supabase/server";
 import { SettingsLayout } from "@/components/settings/settings-layout";
-import { IntegrationsSettings } from "@/components/settings/integrations-settings";
+import {
+  IntegrationsSettings,
+  type ApiKeyRow,
+} from "@/components/settings/integrations-settings";
 
 export default async function IntegrationsPage({
   params,
@@ -9,22 +16,32 @@ export default async function IntegrationsPage({
   params: Promise<{ orgSlug: string }>;
 }) {
   const { orgSlug } = await params;
-  await getActiveOrg(orgSlug); // gate access to org members
+  const org = await getActiveOrg(orgSlug);
+  if (!canManageMembers(org.role)) redirect(`/${orgSlug}`);
 
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
-  const proto = h.get("x-forwarded-proto") ?? (host.includes("localhost") ? "http" : "https");
-  const appUrl =
-    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") || `${proto}://${host}`;
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("api_keys")
+    .select("id, name, prefix, can_write, created_at, last_used_at, creator:profiles(full_name, email)")
+    .eq("org_id", org.id)
+    .order("created_at", { ascending: false });
+  if (error) console.error("integrations: can't load API keys", error.message);
+
+  // What still has to be done on the server before keys work.
+  const missing = [
+    ...(error ? ["run the database migration 0022_api_keys_and_invite_only.sql"] : []),
+    ...(apiConfigured() ? [] : ["set SUPABASE_JWT_SECRET in the app's environment"]),
+  ];
 
   return (
     <SettingsLayout>
       <div className="mx-auto max-w-3xl px-8 py-8">
         <IntegrationsSettings
+          orgId={org.id}
           orgSlug={orgSlug}
-          supabaseUrl={process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""}
-          anonKey={process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? ""}
-          appUrl={appUrl}
+          appUrl={await siteUrl()}
+          keys={error ? null : ((data ?? []) as unknown as ApiKeyRow[])}
+          missing={missing}
         />
       </div>
     </SettingsLayout>
