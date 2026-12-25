@@ -17,6 +17,7 @@ import {
   timeInput,
   updateTaskInput,
 } from "@/lib/api/schemas";
+import { addCrmTools } from "@/lib/crm/mcp";
 import { APP_NAME } from "@/lib/brand";
 
 const task = { task_id: id };
@@ -28,7 +29,9 @@ function buildServer(ctx: ApiContext) {
       instructions:
         "Tasks live in projects; each project has its own columns (statuses). " +
         "Statuses, labels and people can be given by name or email. " +
-        "To work through tasks: get_next_task, do the work, add_comment, complete_task.",
+        "To work through tasks: get_next_task, do the work, add_comment, complete_task. " +
+        "The CRM holds companies, contacts, deals (in pipelines with stages) and activities " +
+        "(notes, calls, emails, meetings and follow-ups). Every CRM change is logged.",
     },
   );
 
@@ -181,6 +184,7 @@ function buildServer(ctx: ApiContext) {
     { ...task, ...commentInput.shape },
     ({ task_id, ...input }) => api.addComment(ctx, task_id, input),
   );
+  addCrmTools(tool, ctx);
   return server;
 }
 
@@ -192,7 +196,7 @@ export async function handleMcp(
 ): Promise<Response> {
   let ctx: ApiContext;
   try {
-    ctx = await authenticate(request, origin);
+    ctx = await authenticate(request, origin, "mcp");
   } catch (e) {
     const error = e instanceof ApiError ? e : new ApiError(500, "internal_error", "Something went wrong.");
     if (!(e instanceof ApiError)) console.error("mcp:", e);

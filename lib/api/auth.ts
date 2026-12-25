@@ -7,6 +7,8 @@ import { ApiError, fromDb } from "@/lib/api/errors";
 const PREFIX = "grtm_";
 const TOKEN_SECONDS = 300;
 
+type Via = "api" | "mcp";
+
 export type ApiContext = {
   /** Runs as the key's creator, so row-level security applies. */
   db: SupabaseClient<Database>;
@@ -31,7 +33,7 @@ export function apiConfigured(): boolean {
 
 // A short-lived Supabase session token for the key's creator. It never leaves
 // the server.
-function signToken(userId: string, secret: string): string {
+function signToken(userId: string, secret: string, via: Via, keyId: string): string {
   const encode = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
   const now = Math.floor(Date.now() / 1000);
   const body = `${encode({ alg: "HS256", typ: "JWT" })}.${encode({
@@ -40,6 +42,9 @@ function signToken(userId: string, secret: string): string {
     aud: "authenticated",
     iat: now,
     exp: now + TOKEN_SECONDS,
+    // For the CRM's change log (crm_via() in migration 0029).
+    via,
+    api_key: keyId,
   })}`;
   return `${body}.${createHmac("sha256", secret).update(body).digest("base64url")}`;
 }
@@ -55,7 +60,11 @@ function client(token?: string) {
   );
 }
 
-export async function authenticate(request: Request, origin: string): Promise<ApiContext> {
+export async function authenticate(
+  request: Request,
+  origin: string,
+  via: Via = "api",
+): Promise<ApiContext> {
   const bearer = /^Bearer\s+(\S+)$/i.exec(request.headers.get("authorization") ?? "")?.[1];
   const key = request.headers.get("x-api-key")?.trim() || bearer;
   if (!key)
@@ -73,7 +82,7 @@ export async function authenticate(request: Request, origin: string): Promise<Ap
   if (!found) throw unknown;
 
   return {
-    db: client(signToken(found.user_id, secret)),
+    db: client(signToken(found.user_id, secret, via, found.key_id)),
     orgId: found.org_id,
     userId: found.user_id,
     canWrite: found.can_write,

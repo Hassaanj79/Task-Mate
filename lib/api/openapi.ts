@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { APP_NAME } from "@/lib/brand";
+import { crmPaths, crmSchemas } from "@/lib/crm/openapi";
 import {
   commentInput,
   createTaskInput,
@@ -156,6 +157,7 @@ const schemas = {
     }),
   }),
   Comment: object({ id: uuid, text: string, author: nullable(ref("Person")), created_at: time }),
+  ...crmSchemas,
   Error: object({ error: object({ code: string, message: string }) }),
 };
 
@@ -197,6 +199,7 @@ export function openApiDocument(origin: string) {
       schemas,
     },
     paths: {
+      ...crmPaths({ op, jsonBody, queryParams }),
       "/me": {
         get: op(
           "getMe",

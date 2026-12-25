@@ -1,0 +1,207 @@
+import type { z } from "zod";
+import * as schema from "@/lib/crm/schemas";
+
+// The CRM's part of the OpenAPI document. Keep in step with lib/crm/routes.ts.
+
+const object = (properties: Record<string, unknown>) => ({ type: "object", properties });
+const list = (items: object) => ({ type: "array", items });
+const nullable = (s: object) => ({ anyOf: [s, { type: "null" }] });
+const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
+const string = { type: "string" };
+const text = nullable(string);
+const number = { type: "number" };
+const count = { type: "integer" };
+const uuid = { type: "string", format: "uuid" };
+const time = { type: "string", format: "date-time" };
+const day = nullable({ type: "string", format: "date" });
+const fields = { type: "object", additionalProperties: true };
+const link = nullable(object({ id: uuid, name: string }));
+const lifecycle = { enum: ["lead", "customer", "former", "other"] };
+const kind = { enum: ["open", "won", "lost"] };
+
+const common = { owner: nullable(ref("Person")), hubspot_id: text, created_at: time, updated_at: time };
+
+export const crmSchemas = {
+  CrmCompany: object({
+    id: uuid,
+    name: string,
+    ...Object.fromEntries(
+      ["domain", "phone", "address", "city", "state", "zip", "country", "industry", "description"].map(
+        (f) => [f, text],
+      ),
+    ),
+    lifecycle,
+    properties: fields,
+    getrepair: nullable(fields),
+    getrepair_org_id: text,
+    ...common,
+    url: string,
+  }),
+  CrmContact: object({
+    id: uuid,
+    name: string,
+    ...Object.fromEntries(
+      ["first_name", "last_name", "email", "phone", "job_title", "description"].map((f) => [f, text]),
+    ),
+    lifecycle,
+    company: link,
+    properties: fields,
+    ...common,
+    url: string,
+  }),
+  CrmStage: object({ id: uuid, name: string, kind, probability: count }),
+  CrmPipeline: object({ id: uuid, name: string, stages: list(ref("CrmStage")) }),
+  CrmDeal: object({
+    id: uuid,
+    name: string,
+    pipeline: object({ id: uuid, name: string }),
+    stage: ref("CrmStage"),
+    amount: nullable(number),
+    close_date: day,
+    description: text,
+    lost_reason: text,
+    company: link,
+    contact: link,
+    properties: fields,
+    stage_entered_at: time,
+    closed_at: nullable(time),
+    ...common,
+    url: string,
+  }),
+  CrmActivity: object({
+    id: uuid,
+    type: { enum: ["note", "call", "email", "meeting", "task"] },
+    subject: text,
+    body: text,
+    happened_at: time,
+    due_date: day,
+    done: { type: "boolean" },
+    done_at: nullable(time),
+    company: link,
+    contact: link,
+    deal: link,
+    author: nullable(ref("Person")),
+    ...common,
+  }),
+  CrmChange: object({
+    id: count,
+    entity: { enum: ["company", "contact", "deal", "activity", "pipeline", "stage"] },
+    record_id: uuid,
+    label: text,
+    action: { enum: ["created", "updated", "deleted"] },
+    changes: { ...fields, description: 'Field name to [before, after], e.g. {"phone": [null, "555"]}.' },
+    actor: nullable(ref("Person")),
+    via: { enum: ["app", "api", "mcp", "system"] },
+    api_key: text,
+    created_at: time,
+  }),
+  CrmOverview: object({
+    pipelines: list(
+      object({
+        id: uuid,
+        name: string,
+        open_deals: count,
+        open_amount: number,
+        weighted_amount: number,
+        won_deals: count,
+        won_amount: number,
+        lost_deals: count,
+        win_rate: nullable(count),
+        stages: list({ allOf: [ref("CrmStage"), object({ deals: count, amount: number })] }),
+      }),
+    ),
+  }),
+};
+
+type Tools = {
+  op: (
+    operationId: string,
+    summary: string,
+    result: object,
+    extra?: Record<string, unknown>,
+    status?: string,
+  ) => object;
+  jsonBody: (s: z.ZodType) => object;
+  queryParams: (s: z.ZodObject) => object[];
+};
+
+export function crmPaths({ op, jsonBody, queryParams }: Tools) {
+  const idParam = { parameters: [{ name: "id", in: "path", required: true, schema: uuid }] };
+  const page = (name: string) =>
+    object({ data: list(ref(name)), total: count, next_offset: nullable(count) });
+
+  const resource = (
+    path: string,
+    [one, many]: [string, string],
+    input: { list: z.ZodObject; create: z.ZodType; change: z.ZodType },
+  ) => {
+    const lower = one.toLowerCase();
+    return {
+      [`/crm/${path}`]: {
+        get: op(`listCrm${many}`, `Find ${many.toLowerCase()}`, page(`Crm${one}`), {
+          parameters: queryParams(input.list),
+        }),
+        post: op(
+          `createCrm${one}`,
+          `Add: ${lower}`,
+          ref(`Crm${one}`),
+          { requestBody: jsonBody(input.create) },
+          "201",
+        ),
+      },
+      [`/crm/${path}/{id}`]: {
+        ...idParam,
+        get: op(`getCrm${one}`, `One ${lower}`, ref(`Crm${one}`)),
+        patch: op(`updateCrm${one}`, `Change: ${lower}. Only the fields sent change`, ref(`Crm${one}`), {
+          requestBody: jsonBody(input.change),
+        }),
+        delete: op(
+          `deleteCrm${one}`,
+          `Delete for good: ${lower}`,
+          object({ id: uuid, deleted: { type: "boolean" } }),
+        ),
+      },
+    };
+  };
+
+  return {
+    ...resource("companies", ["Company", "Companies"], {
+      list: schema.listCompaniesInput,
+      create: schema.companyInput,
+      change: schema.companyPatch,
+    }),
+    ...resource("contacts", ["Contact", "Contacts"], {
+      list: schema.listContactsInput,
+      create: schema.contactInput,
+      change: schema.contactPatch,
+    }),
+    ...resource("deals", ["Deal", "Deals"], {
+      list: schema.listDealsInput,
+      create: schema.dealInput,
+      change: schema.dealPatch,
+    }),
+    ...resource("activities", ["Activity", "Activities"], {
+      list: schema.listActivitiesInput,
+      create: schema.activityInput,
+      change: schema.activityPatch,
+    }),
+    "/crm/pipelines": {
+      get: op("listCrmPipelines", "Pipelines with their stages", object({ data: list(ref("CrmPipeline")) })),
+      post: op(
+        "createCrmPipeline",
+        "Add a pipeline",
+        ref("CrmPipeline"),
+        { requestBody: jsonBody(schema.pipelineInput) },
+        "201",
+      ),
+    },
+    "/crm/overview": {
+      get: op("getCrmOverview", "Deals, money and win rate per pipeline and stage", ref("CrmOverview")),
+    },
+    "/crm/changes": {
+      get: op("listCrmChanges", "Change log, latest first", page("CrmChange"), {
+        parameters: queryParams(schema.listChangesInput),
+      }),
+    },
+  };
+}

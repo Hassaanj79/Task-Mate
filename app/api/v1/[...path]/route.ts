@@ -1,6 +1,6 @@
-import { z } from "zod";
-import { authenticate, type ApiContext } from "@/lib/api/auth";
-import { ApiError, invalid, notFound } from "@/lib/api/errors";
+import { authenticate } from "@/lib/api/auth";
+import { ApiError, notFound } from "@/lib/api/errors";
+import { body, query, type Routes } from "@/lib/api/http";
 import { openApiDocument } from "@/lib/api/openapi";
 import * as api from "@/lib/api/service";
 import { createSprint, listSprints } from "@/lib/api/sprints";
@@ -15,35 +15,14 @@ import {
   timeInput,
   updateTaskInput,
 } from "@/lib/api/schemas";
+import { CRM_ROUTES } from "@/lib/crm/routes";
 import { siteUrl } from "@/lib/site-url";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
-function check<S extends z.ZodType>(schema: S, value: unknown): z.output<S> {
-  const result = schema.safeParse(value);
-  if (result.success) return result.data;
-  const issue = result.error.issues[0];
-  const where = issue.path.join(".");
-  throw invalid(where ? `${where}: ${issue.message}` : issue.message);
-}
-
-async function body<S extends z.ZodType>(request: Request, schema: S): Promise<z.output<S>> {
-  let json: unknown;
-  try {
-    json = await request.json();
-  } catch {
-    throw invalid("The body must be JSON.");
-  }
-  return check(schema, json);
-}
-
-const query = <S extends z.ZodType>(request: Request, schema: S) =>
-  check(schema, Object.fromEntries(new URL(request.url).searchParams));
-
-type Handler = (ctx: ApiContext, request: Request, id: string) => Promise<unknown>;
-
 // ":id" stands for one path segment. Keep in step with lib/api/openapi.ts.
-const ROUTES: Record<string, Partial<Record<string, Handler>>> = {
+const ROUTES: Routes = {
+  ...CRM_ROUTES,
   me: { GET: api.getMe },
   members: { GET: api.listMembers },
   labels: { GET: api.listLabels },
@@ -84,12 +63,14 @@ async function handle(request: Request, { params }: { params: Promise<{ path: st
     if (path.join("/") === "openapi.json") return Response.json(openApiDocument(origin));
 
     const ctx = await authenticate(request, origin);
-    const route = ROUTES[path.map((part, i) => (i === 1 ? ":id" : part)).join("/")];
+    // CRM paths have one more segment in front: crm/deals/:id.
+    const idAt = path[0] === "crm" ? 2 : 1;
+    const route = ROUTES[path.map((part, i) => (i === idAt ? ":id" : part)).join("/")];
     if (!route) throw notFound("Endpoint");
     const handler = route[request.method];
     if (!handler)
       throw new ApiError(405, "method_not_allowed", `Use ${Object.keys(route).join(" or ")} here.`);
-    const result = await handler(ctx, request, path[1]);
+    const result = await handler(ctx, request, path[idAt]);
     return Response.json(result, {
       status: request.method === "POST" ? 201 : 200,
       headers: NO_STORE,

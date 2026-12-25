@@ -88,6 +88,8 @@ Open **Supabase Studio → SQL Editor** and run, in order:
 > it isn't set up.
 > `0027_sprints_and_workload.sql` can be applied before or after too; until then the Sprints
 > and Workload pages say they aren't set up, and tasks show no sprint.
+> `0029_crm.sql` can be applied before or after too (after `0027`); until then the CRM says
+> it isn't set up.
 
 (Or, with the Supabase CLI linked to your project: `supabase db push`.)
 
@@ -159,8 +161,12 @@ stops working when it's deleted or its creator is no longer an owner or admin.
 | GET, POST | `/sprints` | |
 | GET | `/templates` | |
 | POST | `/templates/{id}/tasks` | Create a task from a template |
+| GET, POST | `/crm/companies`, `/crm/contacts`, `/crm/deals`, `/crm/activities`, `/crm/pipelines` | Filter by owner, text, stage, `hubspot_id`, `updated_since`… |
+| GET, PATCH, DELETE | `/crm/companies/{id}` and the same for contacts, deals and activities | DELETE is for good |
+| GET | `/crm/overview` | Deals and amounts per stage |
+| GET | `/crm/changes` | The CRM's change log |
 
-Both are thin layers over `lib/api/service.ts`, so a change there reaches both. There are no
+Both are thin layers over `lib/api/service.ts` and `lib/crm/service.ts`, so a change there reaches both. There are no
 webhooks or rate limits; poll with `updated_since`. `checklist`, `waiting_on`,
 `custom_fields`, `repeat`, `sprint` and `estimate_minutes` are ordinary fields of a task in POST and
 PATCH; the first two replace the whole list.
@@ -171,6 +177,8 @@ PATCH; the first two replace the whole list.
 |---|:--:|:--:|:--:|:--:|
 | View org data | ✓ | ✓ | ✓ | ✓ |
 | Create / edit tasks & projects, comment | ✓ | ✓ | ✓ | — |
+| View and edit the CRM and its change log | ✓ | ✓ | ✓ | — |
+| Delete CRM records, change pipelines | ✓ | ✓ | — | — |
 | Invite / remove members, change roles | ✓ | ✓ | — | — |
 | Rename / configure org | ✓ | ✓ | — | — |
 | Delete org | ✓ | — | — | — |
@@ -192,6 +200,7 @@ app/
       page.tsx                     # dashboard (greeting, stats, project grid)
       settings/members | general
       sprints/ | workload/ | reports/
+      crm/                         # leads, contacts, companies, deals, change log
       projects/[projectId]/board   # Kanban
       projects/[projectId]/list    # grouped list, bulk actions
       projects/[projectId]/calendar | timeline
@@ -199,6 +208,7 @@ lib/
   supabase/{server,client,middleware}.ts
   auth.ts  rbac.ts  queries.ts  constants.ts  format.ts
   api/                             # what the REST API and MCP share
+  crm/                             # the CRM: service, API routes, MCP tools
   email/                           # templates and sending
   actions/{auth,orgs,projects,members,tasks,comments,attachments}.ts
 components/{app,org,project,board,list,calendar,timeline,views,task,ui}/
@@ -227,4 +237,9 @@ middleware.ts                       # session refresh + route guard
 - Workload (`lib/workload.ts`) spreads each task's estimate, less the time tracked, evenly
   over its assignees' working days from today or its start to its due date, or its sprint's
   last day. It covers the projects the viewer can open.
+- CRM pages, server actions, the REST API and MCP all go through `lib/crm/service.ts`. A
+  lead is a contact whose `lifecycle` is `lead`.
+- Every change to a CRM record is logged by triggers in `0029` with the old and new value,
+  the person, and whether it came from the app, the API or MCP. Nobody can edit the log
+  through the app or the API. Only the API and MCP can set a company's `getrepair` fields.
 - Out of scope for v1 (clean seams left, not built): billing/Stripe.

@@ -1,0 +1,99 @@
+import { History } from "lucide-react";
+import { TextLink } from "@/components/crm/parts";
+import { changedText, ENTITY, fieldLabel, VIA } from "@/lib/crm/labels";
+import type { Change } from "@/lib/crm/service";
+import { relativeTime } from "@/lib/format";
+
+const SECTION: Partial<Record<Change["entity"], string>> = {
+  company: "companies",
+  contact: "contacts",
+  deal: "deals",
+};
+const REFERENCE = new Set(["owner_id", "company_id", "contact_id", "deal_id", "pipeline_id", "stage_id"]);
+
+type Names = Map<string, string>;
+
+function Fields({ change, names }: { change: Change; names: Names }) {
+  // Field sets (properties, getrepair) are shown field by field.
+  const rows = Object.entries(change.changes).flatMap(([field, [before, after]]) => {
+    if (field === "properties" || field === "getrepair") {
+      const a = (before ?? {}) as Record<string, unknown>;
+      const b = (after ?? {}) as Record<string, unknown>;
+      return [...new Set([...Object.keys(a), ...Object.keys(b)])]
+        .filter((k) => a[k] !== b[k])
+        .map((k) => [k, a[k], b[k]] as const);
+    }
+    return [[field, before, after] as const];
+  });
+  const show = (field: string, value: unknown) => {
+    if (typeof value === "string" && REFERENCE.has(field))
+      return names.get(value) ?? (field === "owner_id" ? "a former member" : "a deleted record");
+    const text = changedText(field, value);
+    return text.length > 200 ? `${text.slice(0, 200)}…` : text;
+  };
+  if (rows.length === 0) return null;
+  return (
+    <ul className="mt-1 space-y-0.5 text-xs">
+      {rows.map(([field, before, after]) => (
+        <li key={field} className="break-words">
+          <span className="font-medium">{fieldLabel(field)}:</span>{" "}
+          {change.action === "updated" ? (
+            <>
+              <span className="text-muted-foreground line-through">{show(field, before)}</span>
+              {" → "}
+              {show(field, after)}
+            </>
+          ) : (
+            show(field, change.action === "deleted" ? before : after)
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function ChangeItem({
+  change: c,
+  names,
+  base,
+  withRecord = false,
+  brief = false,
+}: {
+  change: Change;
+  /** Names of the people, stages and records the changes mention, by id. */
+  names: Names;
+  base: string;
+  withRecord?: boolean;
+  /** Leaves out what a new or deleted record contained. */
+  brief?: boolean;
+}) {
+  const section = SECTION[c.entity];
+  return (
+    <article className="flex gap-3 py-3">
+      <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full border text-muted-foreground">
+        <History className="size-3.5" />
+      </span>
+      <div className="min-w-0 flex-1 text-[13px]">
+        <p>
+          <span className="font-medium">{c.actor?.name ?? (c.via === "system" ? "The system" : "Former member")}</span>{" "}
+          {c.action} {withRecord ? `the ${ENTITY[c.entity]} ` : `this ${ENTITY[c.entity]}`}
+          {withRecord &&
+            (section && c.action !== "deleted" ? (
+              <TextLink href={`${base}/${section}/${c.record_id}`}>{c.label}</TextLink>
+            ) : (
+              <span className="font-medium">{c.label}</span>
+            ))}
+          <span className="text-xs text-muted-foreground">
+            {VIA[c.via] && ` ${VIA[c.via]}`}
+            {c.api_key && `, key “${c.api_key}”`}
+            {" · "}
+            <time dateTime={c.created_at} title={c.created_at} suppressHydrationWarning>
+              {relativeTime(c.created_at)}
+            </time>
+          </span>
+        </p>
+        {(!brief || c.action === "updated") && <Fields change={c} names={names} />}
+      </div>
+    </article>
+  );
+}

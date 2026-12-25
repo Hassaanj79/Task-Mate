@@ -11,6 +11,7 @@ import {
   Plus,
   Archive,
   BarChart3,
+  Contact,
   Gauge,
   IterationCw,
   Settings,
@@ -143,6 +144,7 @@ export function SidebarContent({
         <NavItem href={`${base}/inbox`} icon={<Inbox className="size-[17px]" />} label="Inbox" count={counts.inbox} active={pathname === `${base}/inbox`} onNavigate={onNavigate} collapsed={c} />
         {writable && (
           <>
+          <NavItem href={`${base}/crm`} icon={<Contact className="size-[17px]" />} label="CRM" active={pathname === `${base}/crm` || pathname.startsWith(`${base}/crm/`)} onNavigate={onNavigate} collapsed={c} />
           <NavItem href={`${base}/sprints`} icon={<IterationCw className="size-[17px]" />} label="Sprints" active={pathname.startsWith(`${base}/sprints`)} onNavigate={onNavigate} collapsed={c} />
           <NavItem href={`${base}/workload`} icon={<Gauge className="size-[17px]" />} label="Workload" active={pathname === `${base}/workload`} onNavigate={onNavigate} collapsed={c} />
           <NavItem href={`${base}/reports`} icon={<BarChart3 className="size-[17px]" />} label="Reports" active={pathname === `${base}/reports`} onNavigate={onNavigate} collapsed={c} />
