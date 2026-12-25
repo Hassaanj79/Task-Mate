@@ -4,16 +4,19 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { z } from "zod";
 import { authenticate, type ApiContext } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/errors";
+import { createGoal, listGoals, updateTarget } from "@/lib/api/goals";
 import * as api from "@/lib/api/service";
 import { createSprint, listSprints } from "@/lib/api/sprints";
 import {
   commentInput,
   createTaskInput,
   fromTemplateInput,
+  goalInput,
   id,
   listTasksInput,
   reportInput,
   sprintInput,
+  targetInput,
   timeInput,
   updateTaskInput,
 } from "@/lib/api/schemas";
@@ -120,6 +123,13 @@ function buildServer(ctx: ApiContext) {
   );
   tool(
     "read",
+    "list_goals",
+    "Goals with their targets, progress in percent and state (on_track, behind, missed, reached, upcoming or empty).",
+    {},
+    () => listGoals(ctx),
+  );
+  tool(
+    "read",
     "list_sprints",
     "Sprints with their dates, state (current, upcoming or finished) and progress. list_tasks with sprint gives a sprint's tasks.",
     {},
@@ -135,6 +145,16 @@ function buildServer(ctx: ApiContext) {
     "Create a task, with its checklist and subtasks, from a template.",
     { template_id: id, ...fromTemplateInput.shape },
     ({ template_id, ...input }) => api.createFromTemplate(ctx, template_id, input),
+  );
+  tool("write", "create_goal", "Create a goal with its targets.", goalInput.shape, (a) =>
+    createGoal(ctx, a),
+  );
+  tool(
+    "write",
+    "update_goal_target",
+    "Record how far along a goal's target is. Targets that follow tasks update by themselves.",
+    { target_id: id, ...targetInput.shape },
+    ({ target_id, ...input }) => updateTarget(ctx, target_id, input),
   );
   tool(
     "write",

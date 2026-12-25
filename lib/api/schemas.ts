@@ -148,6 +148,35 @@ export const sprintInput = z.strictObject({
   end_date: day.describe("Last day (YYYY-MM-DD), at most 13 weeks after the first."),
 });
 
+const amount = z.number().gt(-1e15).lt(1e15);
+
+export const goalInput = z.strictObject({
+  name: z.string().trim().min(1).max(200),
+  description: z.string().trim().max(5000).optional(),
+  owner: person.optional().describe('Member id, email address or "me" (default).'),
+  start_date: day.optional().describe("YYYY-MM-DD. Default: today."),
+  due_date: day.optional(),
+  targets: z
+    .array(
+      z.strictObject({
+        name: z.string().trim().min(1).max(200),
+        target: amount.optional().describe("Number to reach."),
+        start: amount.optional().describe("Where that number starts. Default 0."),
+        unit: z.string().trim().max(20).optional().describe('E.g. "$", "%" or "repairs".'),
+        project_id: id.optional().describe("Follow the tasks of this project instead."),
+        sprint: z.string().min(1).optional().describe("Or of this sprint (name or id)."),
+      }),
+    )
+    .max(50)
+    .optional()
+    .describe("How progress is measured; each counts equally. One with only a name is either done or not."),
+});
+
+export const targetInput = z.strictObject({
+  value: z.union([amount, z.boolean()]).describe("The number it's at now; true or false for one that is done or not."),
+  note: z.string().trim().max(2000).optional().describe("Shown in the goal's updates."),
+});
+
 export const reportInput = z.strictObject({
   from: day.optional().describe("First day (YYYY-MM-DD). Default: 30 days ending with `to`."),
   to: day.optional().describe("Last day (YYYY-MM-DD). Default: today."),
@@ -157,6 +186,8 @@ export const reportInput = z.strictObject({
 });
 
 export type CreateSprint = z.infer<typeof sprintInput>;
+export type CreateGoal = z.infer<typeof goalInput>;
+export type UpdateTarget = z.infer<typeof targetInput>;
 export type ReportInput = z.infer<typeof reportInput>;
 export type FromTemplate = z.infer<typeof fromTemplateInput>;
 export type LogTime = z.infer<typeof timeInput>;

@@ -4,10 +4,12 @@ import {
   commentInput,
   createTaskInput,
   fromTemplateInput,
+  goalInput,
   listTasksInput,
   pageInput,
   reportInput,
   sprintInput,
+  targetInput,
   timeInput,
   updateTaskInput,
 } from "@/lib/api/schemas";
@@ -117,6 +119,36 @@ const schemas = {
     done: count,
     estimate_minutes: count,
     done_estimate_minutes: count,
+  }),
+  Goal: object({
+    id: uuid,
+    name: string,
+    description: nullable(string),
+    owner: nullable(object({ id: uuid, name: string })),
+    start_date: { type: "string", format: "date" },
+    due_date: nullable({ type: "string", format: "date" }),
+    archived: { type: "boolean" },
+    state: { enum: ["empty", "upcoming", "reached", "missed", "behind", "on_track"] },
+    progress: { ...nullable(count), description: "Percent. null without targets." },
+    targets: {
+      type: "array",
+      description: "start, target, current and unit for a number; done for a check; the rest for tasks.",
+      items: object({
+        id: uuid,
+        name: string,
+        kind: { enum: ["number", "check", "tasks"] },
+        progress: count,
+        start: { type: "number" },
+        target: { type: "number" },
+        current: { type: "number" },
+        unit: nullable(string),
+        done: { type: "boolean" },
+        project_id: nullable(uuid),
+        sprint_id: nullable(uuid),
+        tasks_done: count,
+        tasks: count,
+      }),
+    },
   }),
   Template: object({
     id: uuid,
@@ -266,6 +298,23 @@ export function openApiDocument(origin: string) {
       "/report": {
         get: op("getReport", "Tasks and tracked time over a period (at most 366 days)", ref("Report"), {
           parameters: queryParams(reportInput),
+        }),
+      },
+      "/goals": {
+        get: op("listGoals", "Goals that aren't archived, with their progress", list(ref("Goal"))),
+        post: op(
+          "createGoal",
+          "Create a goal with its targets",
+          ref("Goal"),
+          { requestBody: jsonBody(goalInput) },
+          "201",
+        ),
+      },
+      "/goals/{id}": { ...idParam, get: op("getGoal", "A goal", ref("Goal")) },
+      "/goal-targets/{id}": {
+        ...idParam,
+        patch: op("updateGoalTarget", "Record how far along a target is", ref("Goal"), {
+          requestBody: jsonBody(targetInput),
         }),
       },
       "/sprints": {

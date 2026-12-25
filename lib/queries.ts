@@ -6,6 +6,7 @@ import {
   shapeTask,
   type TaskWithLabels,
 } from "@/lib/task-query";
+import type { TaskCounts } from "@/lib/goals";
 import type { Range, Report } from "@/lib/reports";
 import type { PlanTask } from "@/lib/workload";
 import type {
@@ -15,6 +16,9 @@ import type {
   CustomField,
   Label,
   Profile,
+  Goal,
+  GoalTarget,
+  GoalUpdate,
   SavedView,
   Sprint,
   SprintCounts,
@@ -45,6 +49,8 @@ export const qk = {
   fields: (projectId: string) => ["fields", projectId] as const,
   templates: (projectId: string) => ["templates", projectId] as const,
   timer: ["timer"] as const,
+  goals: (orgId: string) => ["goals", orgId] as const,
+  goalUpdates: (goalId: string) => ["goals", "updates", goalId] as const,
   sprints: (orgId: string) => ["sprints", orgId] as const,
   sprintTotals: (orgId: string) => ["planning", orgId, "totals"] as const,
   /** sprintId null: every open task. */
@@ -468,5 +474,57 @@ export async function fetchPlanning(
 export async function fetchCapacity(orgId: string): Promise<WorkCapacity[]> {
   return (
     rowsOrNull(await createClient().from("work_capacity").select("*").eq("org_id", orgId)) ?? []
+  );
+}
+
+// ---- Goals (migration 0028): null until it is applied ----
+
+export type GoalsData = {
+  goals: Goal[];
+  /** goal id → its targets, oldest first */
+  targets: Map<string, GoalTarget[]>;
+  /** target id → its tasks, for targets that follow tasks */
+  counts: Map<string, TaskCounts>;
+};
+
+export async function fetchGoals(orgId: string): Promise<GoalsData | null> {
+  const db = createClient();
+  const [goals, targets, counts] = await Promise.all([
+    db
+      .from("goals")
+      .select("*")
+      .eq("org_id", orgId)
+      .order("due_date", { nullsFirst: false })
+      .order("created_at"),
+    db.from("goal_targets").select("*").eq("org_id", orgId).order("created_at").order("id"),
+    db.rpc("goal_task_counts", { p_org: orgId }),
+  ]);
+  if (notInstalled(goals.error)) return null;
+  const error = goals.error ?? targets.error ?? counts.error;
+  if (error) throw error;
+  const byGoal = new Map<string, GoalTarget[]>();
+  for (const t of targets.data ?? []) {
+    const list = byGoal.get(t.goal_id);
+    if (list) list.push(t);
+    else byGoal.set(t.goal_id, [t]);
+  }
+  return {
+    goals: goals.data ?? [],
+    targets: byGoal,
+    counts: new Map((counts.data ?? []).map((c) => [c.target_id, c])),
+  };
+}
+
+/** The latest 100. */
+export async function fetchGoalUpdates(goalId: string): Promise<GoalUpdate[]> {
+  return (
+    rowsOrNull(
+      await createClient()
+        .from("goal_updates")
+        .select("*")
+        .eq("goal_id", goalId)
+        .order("created_at", { ascending: false })
+        .limit(100),
+    ) ?? []
   );
 }

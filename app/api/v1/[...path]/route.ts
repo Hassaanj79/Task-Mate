@@ -2,16 +2,19 @@ import { z } from "zod";
 import { authenticate, type ApiContext } from "@/lib/api/auth";
 import { ApiError, invalid, notFound } from "@/lib/api/errors";
 import { openApiDocument } from "@/lib/api/openapi";
+import { createGoal, getGoal, listGoals, updateTarget } from "@/lib/api/goals";
 import * as api from "@/lib/api/service";
 import { createSprint, listSprints } from "@/lib/api/sprints";
 import {
   commentInput,
   createTaskInput,
   fromTemplateInput,
+  goalInput,
   listTasksInput,
   pageInput,
   reportInput,
   sprintInput,
+  targetInput,
   timeInput,
   updateTaskInput,
 } from "@/lib/api/schemas";
@@ -50,6 +53,14 @@ const ROUTES: Record<string, Partial<Record<string, Handler>>> = {
   projects: { GET: api.listProjects },
   "projects/:id": { GET: (ctx, _, id) => api.getProject(ctx, id) },
   report: { GET: async (ctx, req) => api.getReport(ctx, query(req, reportInput)) },
+  goals: {
+    GET: listGoals,
+    POST: async (ctx, req) => createGoal(ctx, await body(req, goalInput)),
+  },
+  "goals/:id": { GET: (ctx, _, id) => getGoal(ctx, id) },
+  "goal-targets/:id": {
+    PATCH: async (ctx, req, id) => updateTarget(ctx, id, await body(req, targetInput)),
+  },
   sprints: {
     GET: listSprints,
     POST: async (ctx, req) => createSprint(ctx, await body(req, sprintInput)),

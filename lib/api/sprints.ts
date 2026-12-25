@@ -17,7 +17,7 @@ const load = async (ctx: ApiContext): Promise<Sprint[]> =>
   );
 
 /** Today where the key's owner is. */
-async function ownersToday(ctx: ApiContext): Promise<string> {
+export async function ownersToday(ctx: ApiContext): Promise<string> {
   const { timezone } = must(
     await ctx.db.from("profiles").select("timezone").eq("id", ctx.userId).single(),
   );

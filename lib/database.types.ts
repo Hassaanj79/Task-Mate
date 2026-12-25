@@ -356,6 +356,46 @@ export type WorkCapacity = {
   weekdays: number[];
 }
 
+export type Goal = {
+  id: string;
+  org_id: string;
+  name: string;
+  description: string | null;
+  owner_id: string | null;
+  start_date: string;
+  due_date: string | null;
+  archived_at: string | null;
+  created_by: string | null;
+  created_at: string;
+}
+
+export type GoalTarget = {
+  id: string;
+  org_id: string;
+  goal_id: string;
+  name: string;
+  kind: "number" | "check" | "tasks";
+  unit: string | null;
+  start_value: number;
+  target_value: number;
+  current_value: number;
+  project_id: string | null;
+  sprint_id: string | null;
+  created_at: string;
+}
+
+export type GoalUpdate = {
+  id: string;
+  org_id: string;
+  goal_id: string;
+  target_id: string | null;
+  user_id: string | null;
+  old_value: number | null;
+  new_value: number | null;
+  note: string | null;
+  created_at: string;
+}
+
 /** What cards and lists show about a task besides its own columns. */
 export type TaskExtras = {
   task_id: string;
@@ -559,6 +599,21 @@ export type Database = {
         Insert: Insert<Sprint, "id" | "goal" | "completed_at" | "result" | "created_by" | "created_at">;
         Update: Update<Sprint>;
       };
+      goals: {
+        Row: Row<Goal>;
+        Insert: Insert<Goal, "id" | "description" | "owner_id" | "start_date" | "due_date" | "archived_at" | "created_by" | "created_at">;
+        Update: Update<Goal>;
+      };
+      goal_targets: {
+        Row: Row<GoalTarget>;
+        Insert: Insert<GoalTarget, "id" | "unit" | "start_value" | "target_value" | "current_value" | "project_id" | "sprint_id" | "created_at">;
+        Update: Update<GoalTarget>;
+      };
+      goal_updates: {
+        Row: Row<GoalUpdate>;
+        Insert: Insert<GoalUpdate, "id" | "target_id" | "user_id" | "old_value" | "new_value" | "created_at">;
+        Update: Update<GoalUpdate>;
+      };
       work_capacity: {
         Row: Row<WorkCapacity>;
         Insert: Insert<WorkCapacity, never>;
@@ -609,6 +664,14 @@ export type Database = {
           p_person: string | null;
         };
         Returns: Report;
+      };
+      update_goal_target: {
+        Args: { p_target: string; p_value: number; p_note: string | null };
+        Returns: undefined;
+      };
+      goal_task_counts: {
+        Args: { p_org: string };
+        Returns: { target_id: string; done: number; total: number }[];
       };
       complete_sprint: { Args: { p_sprint: string; p_next: string | null }; Returns: number };
       planning_tasks: { Args: { p_org: string; p_sprint: string | null }; Returns: PlanTask[] };

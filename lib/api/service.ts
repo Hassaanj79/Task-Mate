@@ -227,7 +227,7 @@ function findStatus(statuses: Status[], value: string): string {
   return found.id;
 }
 
-async function findMembers(ctx: ApiContext, values: string[]): Promise<string[]> {
+export async function findMembers(ctx: ApiContext, values: string[]): Promise<string[]> {
   if (values.length === 0) return [];
   const { data: members } = await listMembers(ctx);
   const ids = values.map((v) => {
