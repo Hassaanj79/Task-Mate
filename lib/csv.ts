@@ -67,3 +67,14 @@ export function parseCsvTable(text: string): ParsedCsv {
   if (all.length === 0) return { headers: [], rows: [] };
   return { headers: all[0].map((h) => h.trim()), rows: all.slice(1) };
 }
+
+/** Rows as CSV text. A cell that a spreadsheet would run as a formula is quoted out. */
+export function toCsv(rows: (string | number)[][]): string {
+  const cell = (value: string | number) => {
+    if (typeof value === "number") return String(value);
+    const text = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+    return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+  };
+  // The BOM makes Excel read it as UTF-8.
+  return `\uFEFF${rows.map((r) => r.map(cell).join(",")).join("\r\n")}\r\n`;
+}

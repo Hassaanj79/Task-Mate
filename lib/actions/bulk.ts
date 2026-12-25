@@ -2,7 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
-import { emitEvent, type TriggerType } from "@/lib/automation/engine";
+import { announceRepeats, emitEvent, type TriggerType } from "@/lib/automation/engine";
 import { emailTaskChanges, snapshotTasks } from "@/lib/email/task-emails";
 import { dayKey, dayToTimestamp } from "@/lib/dates";
 import { PRIORITY_RANK } from "@/lib/constants";
@@ -209,7 +209,10 @@ async function emitForAll(
     .eq("org_id", orgId)
     .eq("enabled", true)
     .eq("trigger->>type", event.type);
-  if (!error && !count) return;
+  if (!error && !count) {
+    if (event.type === "status_changed") await announceRepeats(supabase, actorId, ids);
+    return;
+  }
 
   const queue = [...ids];
   await Promise.all(

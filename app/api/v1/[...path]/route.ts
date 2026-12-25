@@ -9,6 +9,7 @@ import {
   fromTemplateInput,
   listTasksInput,
   pageInput,
+  reportInput,
   timeInput,
   updateTaskInput,
 } from "@/lib/api/schemas";
@@ -46,6 +47,7 @@ const ROUTES: Record<string, Partial<Record<string, Handler>>> = {
   labels: { GET: api.listLabels },
   projects: { GET: api.listProjects },
   "projects/:id": { GET: (ctx, _, id) => api.getProject(ctx, id) },
+  report: { GET: async (ctx, req) => api.getReport(ctx, query(req, reportInput)) },
   templates: { GET: api.listTemplates },
   "templates/:id/tasks": {
     POST: async (ctx, req, id) => api.createFromTemplate(ctx, id, await body(req, fromTemplateInput)),

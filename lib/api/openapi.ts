@@ -6,6 +6,7 @@ import {
   fromTemplateInput,
   listTasksInput,
   pageInput,
+  reportInput,
   timeInput,
   updateTaskInput,
 } from "@/lib/api/schemas";
@@ -34,6 +35,9 @@ const time = { type: "string", format: "date-time" };
 const nullable = (s: object) => ({ anyOf: [s, { type: "null" }] });
 const list = (items: object, extra = {}) => object({ data: { type: "array", items }, ...extra });
 const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
+const count = { type: "integer" };
+const rows = (properties: Record<string, unknown>) => ({ type: "array", items: object(properties) });
+const reportCounts = { open: count, overdue: count, completed: count, minutes: count };
 const nextOffset = { next_offset: nullable({ type: "integer" }) };
 
 const schemas = {
@@ -113,6 +117,29 @@ const schemas = {
     ended_at: nullable(time),
     minutes: nullable({ type: "integer" }),
     note: nullable(string),
+  }),
+  Report: object({
+    from: string,
+    to: string,
+    timezone: string,
+    totals: object({
+      ...reportCounts,
+      created: count,
+      previous_created: count,
+      previous_completed: count,
+      previous_minutes: count,
+    }),
+    days: rows({ day: string, created: count, completed: count, minutes: count }),
+    people: rows({ id: nullable(uuid), name: string, ...reportCounts }),
+    projects: rows({ id: uuid, name: string, ...reportCounts }),
+    tasks: rows({
+      id: uuid,
+      title: string,
+      project_id: uuid,
+      minutes: count,
+      total_minutes: count,
+      estimate_minutes: nullable(count),
+    }),
   }),
   Comment: object({ id: uuid, text: string, author: nullable(ref("Person")), created_at: time }),
   Error: object({ error: object({ code: string, message: string }) }),
@@ -221,6 +248,11 @@ export function openApiDocument(origin: string) {
           { requestBody: jsonBody(timeInput) },
           "201",
         ),
+      },
+      "/report": {
+        get: op("getReport", "Tasks and tracked time over a period (at most 366 days)", ref("Report"), {
+          parameters: queryParams(reportInput),
+        }),
       },
       "/templates": { get: op("listTemplates", "Task templates", list(ref("Template"))) },
       "/templates/{id}/tasks": {

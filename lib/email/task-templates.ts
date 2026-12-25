@@ -76,7 +76,7 @@ export function taskEmail(
   input: Common & {
     task: TaskDetails;
     event:
-      | { kind: "created"; description: string }
+      | { kind: "created"; description: string; repeat?: boolean }
       | { kind: "updated"; changes: Change[] }
       | { kind: "mention"; comment: string };
     /** The reader was just assigned. */
@@ -94,6 +94,9 @@ export function taskEmail(
   if (event.kind === "mention") {
     heading = `${actor} mentioned you`;
     subject = `${actor} mentioned you: ${title}`;
+  } else if (event.kind === "created" && event.repeat) {
+    heading = "A repeating task is up again";
+    subject = `Up again: ${title}`;
   } else if (assignedYou) {
     heading = `${actor} assigned you a task`;
     subject = `${actor} assigned you: ${title}`;

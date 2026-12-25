@@ -135,6 +135,15 @@ export const timeInput = z.strictObject({
   note: z.string().trim().max(500).optional(),
 });
 
+export const reportInput = z.strictObject({
+  from: day.optional().describe("First day (YYYY-MM-DD). Default: 30 days ending with `to`."),
+  to: day.optional().describe("Last day (YYYY-MM-DD). Default: today."),
+  project_id: id.optional(),
+  person: person.optional(),
+  timezone: z.string().min(1).max(64).optional().describe("IANA name. Default: the key owner's."),
+});
+
+export type ReportInput = z.infer<typeof reportInput>;
 export type FromTemplate = z.infer<typeof fromTemplateInput>;
 export type LogTime = z.infer<typeof timeInput>;
 export type CreateTask = z.infer<typeof createTaskInput>;

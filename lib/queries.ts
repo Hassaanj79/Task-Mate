@@ -6,6 +6,7 @@ import {
   shapeTask,
   type TaskWithLabels,
 } from "@/lib/task-query";
+import type { Range, Report } from "@/lib/reports";
 import type {
   Attachment,
   ChecklistItem,
@@ -40,6 +41,7 @@ export const qk = {
   fields: (projectId: string) => ["fields", projectId] as const,
   templates: (projectId: string) => ["templates", projectId] as const,
   timer: ["timer"] as const,
+  report: (orgId: string, filter: object) => ["report", orgId, filter] as const,
   taskLabels: (projectId: string) => ["task_labels", projectId] as const,
 };
 
@@ -366,4 +368,58 @@ export async function fetchLabels(orgId: string): Promise<Label[]> {
     .order("name", { ascending: true });
   if (error) throw error;
   return data ?? [];
+}
+
+export type ReportFilter = Range & { projectId: string | null; personId: string | null };
+
+/** null when the migration (0026) hasn't been applied. */
+export async function fetchReport(
+  orgId: string,
+  zone: string,
+  { from, to, projectId, personId }: ReportFilter,
+): Promise<Report | null> {
+  const { data, error } = await createClient().rpc("workspace_report", {
+    p_org: orgId,
+    p_from: from,
+    p_to: to,
+    p_zone: zone,
+    p_project: projectId,
+    p_person: personId,
+  });
+  if (notInstalled(error)) return null;
+  if (error) throw error;
+  return data;
+}
+
+export type TimeRow = {
+  user_id: string;
+  started_at: string;
+  ended_at: string;
+  note: string | null;
+  task: { title: string; project_id: string };
+};
+
+/** Every finished stretch of time that a report counts, oldest first. */
+export function fetchTimeRows(
+  orgId: string,
+  start: string,
+  end: string,
+  { projectId, personId }: ReportFilter,
+): Promise<TimeRow[]> {
+  const supabase = createClient();
+  return fetchAll<TimeRow>((from, to) => {
+    let query = supabase
+      .from("time_entries")
+      .select("user_id, started_at, ended_at, note, task:tasks!inner(title, project_id)")
+      .eq("org_id", orgId)
+      .not("ended_at", "is", null)
+      .gte("started_at", start)
+      .lt("started_at", end);
+    if (projectId) query = query.eq("task.project_id", projectId);
+    if (personId) query = query.eq("user_id", personId);
+    return query.order("started_at").order("id").range(from, to) as unknown as PromiseLike<{
+      data: TimeRow[] | null;
+      error: { message: string } | null;
+    }>;
+  });
 }

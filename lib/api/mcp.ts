@@ -11,6 +11,7 @@ import {
   fromTemplateInput,
   id,
   listTasksInput,
+  reportInput,
   timeInput,
   updateTaskInput,
 } from "@/lib/api/schemas";
@@ -108,6 +109,13 @@ function buildServer(ctx: ApiContext) {
     limit: listTasksInput.shape.limit,
     offset: listTasksInput.shape.offset,
   }, ({ task_id, ...page }) => api.listTime(ctx, task_id, page));
+  tool(
+    "read",
+    "get_report",
+    "Open, overdue, created and completed tasks and tracked time for a period, in total, per day, person, project and task.",
+    reportInput.shape,
+    (a) => api.getReport(ctx, a),
+  );
   tool("read", "list_templates", "Task templates. project_id null means any project.", {}, () =>
     api.listTemplates(ctx),
   );

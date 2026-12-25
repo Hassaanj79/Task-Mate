@@ -80,6 +80,10 @@ Open **Supabase Studio → SQL Editor** and run, in order:
 > sent and the Follow button is hidden.
 > `0024_power_features.sql` can be applied before or after too; until then checklists,
 > dependencies, time tracking, custom fields, templates and repeating are hidden.
+> `0025_workspace_delete_and_repeats.sql` can be applied before or after too; until then
+> deleting a workspace fails, and the next copy of a repeating task sends no emails.
+> `0026_reports.sql` can be applied before or after too; until then the Reports page says
+> it isn't set up.
 
 (Or, with the Supabase CLI linked to your project: `supabase db push`.)
 
@@ -147,6 +151,7 @@ stops working when it's deleted or its creator is no longer an owner or admin.
 | GET, POST | `/tasks` | Filter by project, status, assignee, label, dates, text… |
 | GET, PATCH, DELETE | `/tasks/{id}` | DELETE archives |
 | GET, POST | `/tasks/{id}/comments`, `/tasks/{id}/time` | |
+| GET | `/report` | Tasks and tracked time over a period |
 | GET | `/templates` | |
 | POST | `/templates/{id}/tasks` | Create a task from a template |
 
@@ -208,6 +213,7 @@ middleware.ts                       # session refresh + route guard
 - Filters, grouping and sorting live in the URL (`lib/view-config.ts`). A saved view stores
   those same parameters plus the layout.
 - Finishing a repeating task creates the next one inside the database
-  (`repeat_finished_task` in `0024`), so it works however the task was finished. The next
-  task sends no "created" email and doesn't trigger automations.
+  (`repeat_finished_task` in `0024`), so it works however the task was finished. The app
+  then runs "task is created" automations and emails its people (`claim_repeats` in
+  `0025`), except when a scheduled automation finished it.
 - Out of scope for v1 (clean seams left, not built): billing/Stripe.

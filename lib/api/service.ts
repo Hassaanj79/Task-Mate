@@ -8,6 +8,7 @@ import type {
   ListTasks,
   LogTime,
   Page,
+  ReportInput,
   UpdateTask,
 } from "@/lib/api/schemas";
 import { applyDetails, listFields, loadDetails, planDetails } from "@/lib/api/task-details";
@@ -19,11 +20,12 @@ import {
   emailTaskMention,
   snapshotTasks,
 } from "@/lib/email/task-emails";
-import { dayKey, dayToTimestamp } from "@/lib/dates";
+import { addDays, dayKey, dayToTimestamp } from "@/lib/dates";
 import { displayName } from "@/lib/format";
 import { taskHref } from "@/lib/links";
 import { plainToRichText, richTextToPlain } from "@/lib/richtext";
 import { completeStatusId, openStatusId } from "@/lib/status";
+import type { ReportCounts } from "@/lib/reports";
 import type { RichText, StatusCategory, Task, TaskStatus } from "@/lib/database.types";
 
 // What the REST API and the MCP server can do. Every query runs under RLS as
@@ -117,6 +119,81 @@ export async function getProject(ctx: ApiContext, projectId: string) {
       name: f.name,
       type: f.type,
       ...(f.options.length > 0 && { options: f.options.map((o) => o.name) }),
+    })),
+  };
+}
+
+export async function getReport(ctx: ApiContext, input: ReportInput) {
+  const [[person], members, projects, profile] = await Promise.all([
+    findMembers(ctx, input.person ? [input.person] : []),
+    listMembers(ctx),
+    ctx.db.from("projects").select("id, name").eq("org_id", ctx.orgId),
+    ctx.db.from("profiles").select("timezone").eq("id", ctx.userId).single(),
+  ]);
+  const projectName = new Map(must(projects).map((p) => [p.id, p.name]));
+  if (input.project_id && !projectName.has(input.project_id)) throw notFound("Project");
+
+  const timezone = input.timezone ?? (must(profile).timezone || "UTC");
+  let today: string;
+  try {
+    today = new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(new Date());
+  } catch {
+    throw invalid(`Unknown timezone "${timezone}".`);
+  }
+  const to = input.to ?? today;
+  const from = input.from ?? addDays(to, -29);
+  const report = must(
+    await ctx.db.rpc("workspace_report", {
+      p_org: ctx.orgId,
+      p_from: from,
+      p_to: to,
+      p_zone: timezone,
+      p_project: input.project_id ?? null,
+      p_person: person ?? null,
+    }),
+  );
+
+  const personName = new Map(members.data.map((m) => [m.id, m.name]));
+  const minutes = (seconds: number) => Math.round(seconds / 60);
+  const counts = (r: ReportCounts) => ({
+    open: r.open,
+    overdue: r.overdue,
+    completed: r.completed,
+    minutes: minutes(r.seconds),
+  });
+  const { seconds, previous_seconds, ...totals } = report.totals;
+  return {
+    from,
+    to,
+    timezone,
+    totals: {
+      ...totals,
+      minutes: minutes(seconds),
+      previous_minutes: minutes(previous_seconds),
+    },
+    days: report.days.map((d) => ({
+      day: d.day,
+      created: d.created,
+      completed: d.completed,
+      minutes: minutes(d.seconds),
+    })),
+    people: report.people.map((p) => ({
+      id: p.user_id,
+      name: p.user_id ? (personName.get(p.user_id) ?? "Former member") : "Unassigned",
+      ...counts(p),
+    })),
+    projects: report.projects.map((p) => ({
+      id: p.project_id,
+      name: projectName.get(p.project_id) ?? "",
+      ...counts(p),
+    })),
+    tasks: report.tasks.map((t) => ({
+      id: t.task_id,
+      title: t.title,
+      project_id: t.project_id,
+      minutes: minutes(t.seconds),
+      total_minutes: minutes(t.total_seconds),
+      estimate_minutes: t.estimate_minutes,
     })),
   };
 }

@@ -132,7 +132,12 @@ export function emailTaskChanges(db: Client, actorId: string, before: Snapshots,
   });
 }
 
-export function emailTaskCreated(db: Client, actorId: string, taskId: string) {
+export function emailTaskCreated(
+  db: Client,
+  actorId: string,
+  taskId: string,
+  { repeat = false } = {},
+) {
   later(async () => {
     const task = (await snapshotTasks(db, [taskId])).get(taskId);
     if (!task) return;
@@ -144,7 +149,7 @@ export function emailTaskCreated(db: Client, actorId: string, taskId: string) {
           ...common(ctx, task),
           reason: p.reason,
           task: details(ctx, task),
-          event: { kind: "created", description: richTextToPlain(task.description) },
+          event: { kind: "created", repeat, description: richTextToPlain(task.description) },
           assignedYou: p.reason === "assignee",
         }),
       })),

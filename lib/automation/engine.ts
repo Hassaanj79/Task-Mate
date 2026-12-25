@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
 import { addDays, dayKey, isOverdue } from "@/lib/dates";
+import { emailTaskCreated } from "@/lib/email/task-emails";
 
 type Client = SupabaseClient<Database>;
 
@@ -116,15 +117,40 @@ function evalConditions(cond: Rule["conditions"], snap: Snapshot): boolean {
 
 // Fire automations for a task event. Runs AFTER the mutation, never throws —
 // a failing automation must never break the user's action.
-export async function emitEvent(
-  supabase: Client,
-  args: {
-    taskId: string;
-    type: TriggerType;
-    actorId: string;
-    eventConfig?: Record<string, unknown>;
-  },
-): Promise<void> {
+export async function emitEvent(supabase: Client, args: TaskEvent): Promise<void> {
+  const movedByRule = await runRules(supabase, args);
+  // Finishing a repeating task made the next one.
+  if (args.type === "status_changed" || movedByRule)
+    await announceRepeats(supabase, args.actorId, [args.taskId]);
+}
+
+/**
+ * A repeating task's next copy is made by the database. This gives it what any
+ * new task gets: "task is created" automations and an email to its people.
+ */
+export async function announceRepeats(supabase: Client, actorId: string, taskIds: string[]) {
+  const { data, error } = await supabase.rpc("claim_repeats", { p_tasks: taskIds });
+  if (error) {
+    // PGRST202: migration 0025 isn't applied yet.
+    if (error.code !== "PGRST202") console.error("repeats not announced:", error.message);
+    return;
+  }
+  for (const taskId of data ?? []) {
+    // Not emitEvent: a rule that finishes new tasks would go round and round.
+    await runRules(supabase, { taskId, type: "task_created", actorId });
+    emailTaskCreated(supabase, actorId, taskId, { repeat: true });
+  }
+}
+
+type TaskEvent = {
+  taskId: string;
+  type: TriggerType;
+  actorId: string;
+  eventConfig?: Record<string, unknown>;
+};
+
+/** Returns whether a rule may have moved the task to another column. */
+async function runRules(supabase: Client, args: TaskEvent): Promise<boolean> {
   try {
     const { data: task } = await supabase
       .from("tasks")
@@ -133,7 +159,7 @@ export async function emitEvent(
       )
       .eq("id", args.taskId)
       .maybeSingle();
-    if (!task) return;
+    if (!task) return false;
 
     const [{ data: links }, { data: assignees }] = await Promise.all([
       supabase.from("task_labels").select("label_id").eq("task_id", args.taskId),
@@ -164,7 +190,7 @@ export async function emitEvent(
         matchTrigger(r.trigger, snap, args.eventConfig) &&
         evalConditions(r.conditions, snap),
     );
-    if (matched.length === 0) return;
+    if (matched.length === 0) return false;
 
     const eventId = crypto.randomUUID();
 
@@ -192,7 +218,9 @@ export async function emitEvent(
         error,
       });
     }
+    return matched.some((r) => r.actions?.some((a) => a.type === "set_status"));
   } catch {
     // swallow — automations are best-effort, never break the mutation
+    return false;
   }
 }

@@ -1,6 +1,8 @@
 // Hand-maintained types mirroring supabase/migrations/0001_init.sql.
 // Regenerate with `supabase gen types typescript` if the schema changes.
 
+import type { Report } from "@/lib/reports";
+
 export type OrgRole = "owner" | "admin" | "member" | "guest";
 export type TaskPriority = "none" | "low" | "medium" | "high" | "urgent";
 export type TaskType = "task" | "bug" | "feature" | "story" | "improvement";
@@ -130,6 +132,8 @@ export type Task = {
   due_date: string | null;
   /** Missing until migration 0024 is applied. */
   estimate_minutes?: number | null;
+  /** Kept by the database. Missing until migration 0026 is applied. */
+  completed_at?: string | null;
   position: number;
   archived_at: string | null;
   created_by: string;
@@ -559,6 +563,18 @@ export type Database = {
         Returns: { task_id: string; user_id: string; email: string; reason: string }[];
       };
       start_timer: { Args: { p_task: string }; Returns: string };
+      workspace_report: {
+        Args: {
+          p_org: string;
+          p_from: string;
+          p_to: string;
+          p_zone: string;
+          p_project: string | null;
+          p_person: string | null;
+        };
+        Returns: Report;
+      };
+      claim_repeats: { Args: { p_tasks: string[] }; Returns: string[] };
       save_task_template: {
         Args: { p_task: string; p_name: string; p_everywhere: boolean };
         Returns: string;

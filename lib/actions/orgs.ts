@@ -87,8 +87,13 @@ export async function setOrgLogo(orgId: string, slug: string, logoUrl: string | 
 export async function deleteOrg(orgId: string) {
   await requireUser();
   const supabase = await createClient();
-  const { error } = await supabase.from("organizations").delete().eq("id", orgId);
+  const { error, count } = await supabase
+    .from("organizations")
+    .delete({ count: "exact" })
+    .eq("id", orgId);
   if (error) return { error: error.message };
+  // RLS skips it silently for anyone else.
+  if (!count) return { error: "Only an owner can delete the workspace." };
   revalidatePath("/", "layout");
   redirect("/");
 }
