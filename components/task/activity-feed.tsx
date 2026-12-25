@@ -19,6 +19,13 @@ const ACTION_TEXT: Record<string, string> = {
   updated_due_date: "changed the due date",
   updated_description: "edited the description",
   updated_status_id: "changed the status",
+  updated_estimate_minutes: "changed the time estimate",
+  updated_field: "changed a custom field",
+  updated_recurrence: "changed how often it repeats",
+  repeated: "finished it; the next one was created",
+  added_dependency: "linked a task",
+  removed_dependency: "unlinked a task",
+  logged_time: "tracked time",
 };
 
 export function ActivityFeed({ taskId }: { taskId: string }) {

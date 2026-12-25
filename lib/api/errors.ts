@@ -21,6 +21,10 @@ export function fromDb(error: { code?: string; message: string }): ApiError {
   }
   if (error.code === "42501")
     return new ApiError(403, "forbidden", "The key's owner isn't allowed to do that.");
+  if (error.code === "PGRST205" || error.code === "PGRST202")
+    return new ApiError(503, "not_configured", "This needs a database update that hasn't been applied yet.");
+  // Raised by our own database functions, for people to read.
+  if (error.code === "P0001") return invalid(`${error.message}.`);
   if (error.code?.startsWith("22") || error.code?.startsWith("23")) return invalid(error.message);
   console.error("api: database error", error);
   return new ApiError(500, "internal_error", "Something went wrong.");

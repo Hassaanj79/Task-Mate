@@ -1,7 +1,16 @@
 import { addDays, dayKey, isOverdue } from "@/lib/dates";
 import { PRIORITIES, PRIORITY_RANK } from "@/lib/constants";
 import { displayName } from "@/lib/format";
-import type { Label, Profile, TaskPriority, TaskStatus } from "@/lib/database.types";
+import { chosenOptions, fieldSortKey, hasOptions } from "@/lib/fields";
+import type {
+  CustomField,
+  FieldValue,
+  Label,
+  Profile,
+  TaskExtras,
+  TaskPriority,
+  TaskStatus,
+} from "@/lib/database.types";
 import type { TaskWithLabels } from "@/lib/task-query";
 
 // What a project view shows: filters, grouping and sorting. It lives in the
@@ -11,8 +20,18 @@ export const LAYOUTS = ["board", "list", "calendar", "timeline"] as const;
 export type Layout = (typeof LAYOUTS)[number];
 
 export const GROUPS = ["status", "assignee", "priority", "label", "due", "none"] as const;
-export type GroupBy = (typeof GROUPS)[number];
-export const GROUP_LABEL: Record<GroupBy, string> = {
+/** A custom field, by id. */
+export type FieldKey = `cf:${string}`;
+const FIELD_KEY = /^cf:[0-9a-f-]{36}$/;
+const fieldKey = (v: string | null): FieldKey | null =>
+  v && FIELD_KEY.test(v) ? (v as FieldKey) : null;
+export const fieldOf = (fields: CustomField[], key: string) =>
+  key.startsWith("cf:") ? fields.find((f) => f.id === key.slice(3)) : undefined;
+/** Fields with a fixed set of values can be filtered and grouped by. */
+export const isFacet = (f: CustomField) => hasOptions(f.type) || f.type === "checkbox";
+
+export type GroupBy = (typeof GROUPS)[number] | FieldKey;
+export const GROUP_LABEL: Record<(typeof GROUPS)[number], string> = {
   status: "Status",
   assignee: "Assignee",
   priority: "Priority",
@@ -22,7 +41,7 @@ export const GROUP_LABEL: Record<GroupBy, string> = {
 };
 
 export const SORTS = ["title", "status", "priority", "assignee", "start", "due"] as const;
-export type SortField = (typeof SORTS)[number];
+export type SortField = (typeof SORTS)[number] | FieldKey;
 
 export const DUE_FILTERS = ["overdue", "today", "week", "none"] as const;
 export type DueFilter = (typeof DUE_FILTERS)[number];
@@ -45,6 +64,10 @@ export type ViewConfig = {
   labels: string[];
   due: DueFilter | null;
   hideDone: boolean;
+  /** Only tasks waiting for another task. */
+  waiting: boolean;
+  /** Field id → accepted option ids ("yes"/"no" for a checkbox). */
+  fields: Record<string, string[]>;
   group: GroupBy;
   sort: { field: SortField; desc: boolean } | null;
 };
@@ -57,6 +80,8 @@ export const DEFAULT_VIEW: ViewConfig = {
   labels: [],
   due: null,
   hideDone: false,
+  waiting: false,
+  fields: {},
   group: "status",
   sort: null,
 };
@@ -65,14 +90,34 @@ const oneOf = <T extends string>(list: readonly T[], v: unknown): T | null =>
   list.includes(v as T) ? (v as T) : null;
 
 /** URL parameters owned by the view config. */
-const KEYS = ["q", "status", "assignee", "priority", "type", "due", "done", "group", "sort"];
+const KEYS = [
+  "q", "status", "assignee", "priority", "type", "due", "done", "waiting", "fields", "group", "sort",
+];
+
+/** "<field id>:<option>.<option>,<field id>:<option>" */
+function parseFieldFilters(text: string): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const part of text.split(",")) {
+    const m = part.match(/^([0-9a-f-]{36}):([a-z0-9.]+)$/);
+    const values = m ? [...new Set(m[2].split(".").filter(Boolean))] : [];
+    if (m && values.length > 0) out[m[1]] = values;
+  }
+  return out;
+}
+const writeFieldFilters = (f: Record<string, string[]>) =>
+  Object.keys(f)
+    .filter((id) => f[id].length > 0)
+    .sort()
+    .map((id) => `${id}:${[...f[id]].sort().join(".")}`)
+    .join(",");
 
 export function parseView(params: { get(key: string): string | null }): ViewConfig {
   const list = (k: string) => [
     ...new Set((params.get(k) ?? "").split(",").filter(Boolean)),
   ];
   const sort = params.get("sort") ?? "";
-  const field = oneOf(SORTS, sort.replace(/^-/, ""));
+  const by = sort.replace(/^-/, "");
+  const field = oneOf(SORTS, by) ?? fieldKey(by);
   return {
     search: params.get("q") ?? "",
     statuses: list("status"),
@@ -81,7 +126,10 @@ export function parseView(params: { get(key: string): string | null }): ViewConf
     labels: list("type"),
     due: oneOf(DUE_FILTERS, params.get("due")),
     hideDone: params.get("done") === "hide",
-    group: oneOf(GROUPS, params.get("group")) ?? DEFAULT_VIEW.group,
+    waiting: params.get("waiting") === "1",
+    fields: parseFieldFilters(params.get("fields") ?? ""),
+    group:
+      oneOf(GROUPS, params.get("group")) ?? fieldKey(params.get("group")) ?? DEFAULT_VIEW.group,
     sort: field ? { field, desc: sort.startsWith("-") } : null,
   };
 }
@@ -97,6 +145,8 @@ export function writeView(params: URLSearchParams, view: ViewConfig): URLSearchP
   set("type", view.labels.join(","));
   set("due", view.due ?? "");
   set("done", view.hideDone ? "hide" : "");
+  set("waiting", view.waiting ? "1" : "");
+  set("fields", writeFieldFilters(view.fields));
   set("group", view.group === DEFAULT_VIEW.group ? "" : view.group);
   set("sort", view.sort ? (view.sort.desc ? "-" : "") + view.sort.field : "");
   return params;
@@ -137,7 +187,9 @@ export function filterCount(v: ViewConfig): number {
     v.priorities.length +
     v.labels.length +
     (v.due ? 1 : 0) +
-    (v.hideDone ? 1 : 0)
+    (v.hideDone ? 1 : 0) +
+    (v.waiting ? 1 : 0) +
+    Object.values(v.fields).reduce((n, list) => n + list.length, 0)
   );
 }
 
@@ -152,20 +204,33 @@ export type ViewContext = {
   doneIds: Set<string>;
   currentUserId: string;
   today: string;
+  /** Empty while loading, and until migration 0024 is applied. */
+  fields: CustomField[];
+  extras: ReadonlyMap<string, TaskExtras>;
 };
+
+function matchesField(f: CustomField, value: FieldValue | undefined, wanted: string[]): boolean {
+  if (f.type === "checkbox") return wanted.includes(value === true ? "yes" : "no");
+  return chosenOptions(f, value).some((o) => wanted.includes(o.id));
+}
 
 export function filterTasks(
   tasks: TaskWithLabels[],
   v: ViewConfig,
-  ctx: Pick<ViewContext, "doneIds" | "currentUserId" | "today">,
+  ctx: Pick<ViewContext, "doneIds" | "currentUserId" | "today" | "fields" | "extras">,
 ): TaskWithLabels[] {
   const search = v.search.trim().toLowerCase();
   const people = new Set(v.assignees.map((a) => (a === ME ? ctx.currentUserId : a)));
   const weekEnd = addDays(ctx.today, 7);
+  // A field deleted since the view was saved filters nothing.
+  const byField = ctx.fields.filter((f) => isFacet(f) && v.fields[f.id]?.length);
   return tasks.filter((t) => {
     const done = t.status_id !== null && ctx.doneIds.has(t.status_id);
     if (search && !t.title.toLowerCase().includes(search)) return false;
     if (v.hideDone && done) return false;
+    const extras = ctx.extras.get(t.id);
+    if (v.waiting && (done || !extras?.waiting_on)) return false;
+    if (!byField.every((f) => matchesField(f, extras?.fields[f.id], v.fields[f.id]))) return false;
     if (v.statuses.length && !v.statuses.includes(t.status_id ?? "")) return false;
     if (v.priorities.length && !v.priorities.includes(t.priority)) return false;
     if (v.labels.length && !t.label_ids.some((l) => v.labels.includes(l))) return false;
@@ -190,7 +255,7 @@ export function filterTasks(
 export function sortTasks(
   tasks: TaskWithLabels[],
   sort: ViewConfig["sort"],
-  ctx: Pick<ViewContext, "statuses" | "members">,
+  ctx: Pick<ViewContext, "statuses" | "members" | "fields" | "extras">,
 ): TaskWithLabels[] {
   const manual = (a: TaskWithLabels, b: TaskWithLabels) =>
     a.position - b.position || a.id.localeCompare(b.id);
@@ -198,6 +263,7 @@ export function sortTasks(
 
   const statusPos = new Map(ctx.statuses.map((s) => [s.id, s.position]));
   const names = new Map(ctx.members.map((m) => [m.id, displayName(m).toLowerCase()]));
+  const custom = fieldOf(ctx.fields, sort.field);
   // null = nothing to sort by; those go last in either direction.
   const key = (t: TaskWithLabels): string | number | null => {
     switch (sort.field) {
@@ -213,6 +279,8 @@ export function sortTasks(
         return t.start_date && dayKey(t.start_date);
       case "due":
         return t.due_date && dayKey(t.due_date);
+      default:
+        return custom ? fieldSortKey(custom, ctx.extras.get(t.id)?.fields[custom.id]) : null;
     }
   };
   const dir = sort.desc ? -1 : 1;
@@ -236,6 +304,7 @@ export type NewTaskPreset = {
   label_id?: string;
   start_date?: string;
   due_date?: string;
+  field?: { id: string; value: string | boolean };
 };
 
 export type TaskGroup = {
@@ -324,15 +393,43 @@ export function groupTasks(
       };
       break;
     }
-    case "none":
-      groups = [make("all", "All tasks", null, {})];
-      keysOf = () => ["all"];
-      keepEmpty = true;
+    default: {
+      const field = fieldOf(ctx.fields, group);
+      if (!field || !isFacet(field)) {
+        // "none", or a field that no longer exists.
+        groups = [make("all", "All tasks", null, {})];
+        keysOf = () => ["all"];
+        keepEmpty = true;
+        break;
+      }
+      const valueOf = (t: TaskWithLabels) => ctx.extras.get(t.id)?.fields[field.id];
+      if (field.type === "checkbox") {
+        groups = [
+          make("yes", field.name, "#22c55e", { field: { id: field.id, value: true } }),
+          make("", `Not ${field.name}`, null, {}),
+        ];
+        keysOf = (t) => [valueOf(t) === true ? "yes" : ""];
+        break;
+      }
+      groups = field.options.map((o) =>
+        make(
+          o.id,
+          o.name,
+          o.color,
+          field.type === "select" ? { field: { id: field.id, value: o.id } } : null,
+        ),
+      );
+      groups.push(make("", `No ${field.name}`, null, {}));
+      keysOf = (t) => {
+        const ids = chosenOptions(field, valueOf(t)).map((o) => o.id);
+        return ids.length ? ids : [""];
+      };
+    }
   }
 
   const byKey = new Map(groups.map((g) => [g.key, g]));
   for (const t of tasks) for (const k of keysOf(t)) byKey.get(k)?.tasks.push(t);
   return groups.filter(
-    (g) => g.tasks.length > 0 || (keepEmpty && (g.key !== "" || group === "none")),
+    (g) => g.tasks.length > 0 || (keepEmpty && g.key !== ""),
   );
 }

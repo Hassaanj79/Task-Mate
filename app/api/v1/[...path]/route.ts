@@ -6,8 +6,10 @@ import * as api from "@/lib/api/service";
 import {
   commentInput,
   createTaskInput,
+  fromTemplateInput,
   listTasksInput,
   pageInput,
+  timeInput,
   updateTaskInput,
 } from "@/lib/api/schemas";
 import { siteUrl } from "@/lib/site-url";
@@ -44,6 +46,10 @@ const ROUTES: Record<string, Partial<Record<string, Handler>>> = {
   labels: { GET: api.listLabels },
   projects: { GET: api.listProjects },
   "projects/:id": { GET: (ctx, _, id) => api.getProject(ctx, id) },
+  templates: { GET: api.listTemplates },
+  "templates/:id/tasks": {
+    POST: async (ctx, req, id) => api.createFromTemplate(ctx, id, await body(req, fromTemplateInput)),
+  },
   tasks: {
     GET: async (ctx, req) => api.listTasks(ctx, query(req, listTasksInput)),
     POST: async (ctx, req) => api.createTask(ctx, await body(req, createTaskInput)),
@@ -52,6 +58,10 @@ const ROUTES: Record<string, Partial<Record<string, Handler>>> = {
     GET: (ctx, _, id) => api.getTask(ctx, id),
     PATCH: async (ctx, req, id) => api.updateTask(ctx, id, await body(req, updateTaskInput)),
     DELETE: (ctx, _, id) => api.archiveTask(ctx, id),
+  },
+  "tasks/:id/time": {
+    GET: async (ctx, req, id) => api.listTime(ctx, id, query(req, pageInput)),
+    POST: async (ctx, req, id) => api.logTime(ctx, id, await body(req, timeInput)),
   },
   "tasks/:id/comments": {
     GET: async (ctx, req, id) => api.listComments(ctx, id, query(req, pageInput)),

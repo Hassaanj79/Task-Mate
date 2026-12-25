@@ -6,7 +6,8 @@ are hard-isolated from each other by Postgres **Row Level Security**; each org h
 projects, each project has tasks shown in **Board** (Kanban, drag-and-drop), **List**
 (grouped, inline and bulk editing), **Calendar** and **Timeline** (Gantt) views that can be
 filtered and saved, with members, roles, comments, labels, subtasks, attachments,
-activity history, and **real-time** updates.
+activity history, and **real-time** updates. Tasks can also have custom fields, checklists,
+dependencies, time tracking, templates and repeat rules.
 
 ## Stack
 
@@ -77,6 +78,8 @@ Open **Supabase Studio → SQL Editor** and run, in order:
 > only invited people can sign up. Existing accounts keep working.
 > `0023_task_emails.sql` can be applied before or after too; until then no task emails are
 > sent and the Follow button is hidden.
+> `0024_power_features.sql` can be applied before or after too; until then checklists,
+> dependencies, time tracking, custom fields, templates and repeating are hidden.
 
 (Or, with the Supabase CLI linked to your project: `supabase db push`.)
 
@@ -140,13 +143,17 @@ stops working when it's deleted or its creator is no longer an owner or admin.
 
 | Method | Path | |
 |---|---|---|
-| GET | `/me`, `/members`, `/labels`, `/projects`, `/projects/{id}` | A project includes its columns |
+| GET | `/me`, `/members`, `/labels`, `/projects`, `/projects/{id}` | A project includes its columns and custom fields |
 | GET, POST | `/tasks` | Filter by project, status, assignee, label, dates, text… |
 | GET, PATCH, DELETE | `/tasks/{id}` | DELETE archives |
-| GET, POST | `/tasks/{id}/comments` | |
+| GET, POST | `/tasks/{id}/comments`, `/tasks/{id}/time` | |
+| GET | `/templates` | |
+| POST | `/templates/{id}/tasks` | Create a task from a template |
 
 Both are thin layers over `lib/api/service.ts`, so a change there reaches both. There are no
-webhooks or rate limits; poll with `updated_since`.
+webhooks or rate limits; poll with `updated_since`. `checklist`, `waiting_on`,
+`custom_fields`, `repeat` and `estimate_minutes` are ordinary fields of a task in POST and
+PATCH; the first two replace the whole list.
 
 ## Roles (RBAC)
 
@@ -200,5 +207,7 @@ middleware.ts                       # session refresh + route guard
 - `?task=<id>` on a board or list URL opens that task (`lib/links.ts`).
 - Filters, grouping and sorting live in the URL (`lib/view-config.ts`). A saved view stores
   those same parameters plus the layout.
-- Out of scope for v1 (clean seams left, not built): billing/Stripe, custom fields,
-  time tracking.
+- Finishing a repeating task creates the next one inside the database
+  (`repeat_finished_task` in `0024`), so it works however the task was finished. The next
+  task sends no "created" email and doesn't trigger automations.
+- Out of scope for v1 (clean seams left, not built): billing/Stripe.

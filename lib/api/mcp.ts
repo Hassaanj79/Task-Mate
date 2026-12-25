@@ -8,8 +8,10 @@ import * as api from "@/lib/api/service";
 import {
   commentInput,
   createTaskInput,
+  fromTemplateInput,
   id,
   listTasksInput,
+  timeInput,
   updateTaskInput,
 } from "@/lib/api/schemas";
 import { APP_NAME } from "@/lib/brand";
@@ -67,7 +69,7 @@ function buildServer(ctx: ApiContext) {
   tool(
     "read",
     "get_project",
-    "One project with its columns (statuses).",
+    "One project with its columns (statuses) and custom fields.",
     { project_id: id },
     (a) => api.getProject(ctx, a.project_id),
   );
@@ -92,7 +94,7 @@ function buildServer(ctx: ApiContext) {
       return data[0] ? api.getTask(ctx, data[0].id) : { task: null, message: "No open tasks left." };
     },
   );
-  tool("read", "get_task", "One task with its description and subtasks.", task, (a) =>
+  tool("read", "get_task", "One task with its description, subtasks, checklist, custom fields and the tasks it waits for.", task, (a) =>
     api.getTask(ctx, a.task_id),
   );
   tool("read", "list_comments", "Comments on a task, oldest first.", {
@@ -101,6 +103,29 @@ function buildServer(ctx: ApiContext) {
     offset: listTasksInput.shape.offset,
   }, ({ task_id, ...page }) => api.listComments(ctx, task_id, page));
 
+  tool("read", "list_time", "Time tracked on a task, latest first.", {
+    ...task,
+    limit: listTasksInput.shape.limit,
+    offset: listTasksInput.shape.offset,
+  }, ({ task_id, ...page }) => api.listTime(ctx, task_id, page));
+  tool("read", "list_templates", "Task templates. project_id null means any project.", {}, () =>
+    api.listTemplates(ctx),
+  );
+
+  tool(
+    "write",
+    "create_task_from_template",
+    "Create a task, with its checklist and subtasks, from a template.",
+    { template_id: id, ...fromTemplateInput.shape },
+    ({ template_id, ...input }) => api.createFromTemplate(ctx, template_id, input),
+  );
+  tool(
+    "write",
+    "log_time",
+    "Record time spent on a task, for the key's creator.",
+    { ...task, ...timeInput.shape },
+    ({ task_id, ...input }) => api.logTime(ctx, task_id, input),
+  );
   tool(
     "write",
     "create_task",

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, ListFilter, Rows3, Search, X } from "lucide-react";
+import { useExtras, useFields } from "@/components/views/use-extras";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -25,7 +26,10 @@ import {
   ME,
   NOBODY,
   clearFilters,
+  fieldOf,
   filterCount,
+  isFacet,
+  type FieldKey,
   type GroupBy,
   type ViewConfig,
 } from "@/lib/view-config";
@@ -55,6 +59,12 @@ export function ViewToolbar({
   children?: React.ReactNode;
 }) {
   const count = filterCount(view);
+  const { fields } = useFields();
+  const { available } = useExtras();
+  const facets = fields.filter(isFacet);
+  const groupLabel =
+    fieldOf(fields, view.group)?.name ??
+    (view.group in GROUP_LABEL ? GROUP_LABEL[view.group as keyof typeof GROUP_LABEL] : "None");
   const active = count > 0 || view.search !== "";
 
   return (
@@ -79,6 +89,11 @@ export function ViewToolbar({
           >
             Hide completed tasks
           </Option>
+          {available && (
+            <Option on={view.waiting} onClick={() => setView({ waiting: !view.waiting })}>
+              Waiting on other tasks
+            </Option>
+          )}
           <Facet title="Due">
             {DUE_FILTERS.map((d) => (
               <Option
@@ -141,6 +156,25 @@ export function ViewToolbar({
               />
             </Facet>
           )}
+          {facets.map((f) => (
+            <Facet key={f.id} title={f.name}>
+              <Toggles
+                value={view.fields[f.id] ?? []}
+                onChange={(next) => setView({ fields: { ...view.fields, [f.id]: next } })}
+                options={
+                  f.type === "checkbox"
+                    ? [
+                        { value: "yes", node: "Yes" },
+                        { value: "no", node: "No" },
+                      ]
+                    : f.options.map((o) => ({
+                        value: o.id,
+                        node: <Dot color={o.color} name={o.name} />,
+                      }))
+                }
+              />
+            </Facet>
+          ))}
         </PopoverContent>
       </Popover>
 
@@ -148,7 +182,7 @@ export function ViewToolbar({
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="sm">
-              <Rows3 className="size-4" /> Group: {GROUP_LABEL[view.group]}
+              <Rows3 className="size-4" /> Group: {groupLabel}
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
@@ -160,6 +194,11 @@ export function ViewToolbar({
               {GROUPS.map((g) => (
                 <DropdownMenuRadioItem key={g} value={g}>
                   {GROUP_LABEL[g]}
+                </DropdownMenuRadioItem>
+              ))}
+              {facets.map((f) => (
+                <DropdownMenuRadioItem key={f.id} value={`cf:${f.id}` satisfies FieldKey}>
+                  {f.name}
                 </DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>

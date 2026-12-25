@@ -45,6 +45,8 @@ import {
   SubtaskProgress,
   TaskTypeIcon,
 } from "@/components/task/task-bits";
+import { ExtrasBadges } from "@/components/task/task-extras";
+import { useExtras } from "@/components/views/use-extras";
 import { AssigneePicker } from "@/components/task/assignee-picker";
 import { useProject } from "@/components/project/project-context";
 import {
@@ -96,6 +98,7 @@ export function TaskCard({
 }) {
   const { role, projectId, orgId, setOpenTaskId } = useProject();
   const queryClient = useQueryClient();
+  const { extras } = useExtras();
   const writable = canWrite(role);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
@@ -272,7 +275,7 @@ export function TaskCard({
       )}
 
       <div className="mt-3 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           {writable && !overlay ? (
             <Stop>
               <PriorityPicker
@@ -285,6 +288,7 @@ export function TaskCard({
           )}
           <DueDateBadge due={task.due_date} done={done} />
           <SubtaskProgress done={subtasksDone} total={task.subtask_status_ids.length} />
+          <ExtrasBadges extras={extras.get(task.id)} done={done} />
           {task.comment_count > 0 && (
             <span className="flex items-center gap-1 text-xs text-muted-foreground">
               <MessageSquare className="size-3.5" />

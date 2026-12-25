@@ -2,6 +2,7 @@
 
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { SidebarContent } from "@/components/app/sidebar";
+import { RunningTimerBar } from "@/components/task/timer";
 import { SearchPalette } from "@/components/app/search-palette";
 import { NotificationsListener } from "@/components/app/notifications-listener";
 import { ShellProvider, useShell, type ShellData } from "@/components/app/shell-context";
@@ -41,8 +42,9 @@ function ShellInner({ children }: { children: React.ReactNode }) {
         </SheetContent>
       </Sheet>
 
-      <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
+      <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
         {children}
+        <RunningTimerBar />
       </main>
 
       <SearchPalette />

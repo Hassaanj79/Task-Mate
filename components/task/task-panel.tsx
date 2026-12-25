@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type JSONContent } from "@tiptap/react";
 import { Loader2, X, Archive, ChevronRight, Link2 } from "lucide-react";
@@ -30,6 +30,13 @@ import { SubtaskList } from "@/components/task/subtask-list";
 import { PriorityFlag } from "@/components/task/task-bits";
 import { AssigneePicker } from "@/components/task/assignee-picker";
 import { DateField } from "@/components/task/date-field";
+import { Checklist } from "@/components/task/checklist";
+import { Dependencies } from "@/components/task/dependencies";
+import { FieldInput } from "@/components/task/field-input";
+import { RepeatPicker } from "@/components/task/repeat-picker";
+import { SaveTemplateButton } from "@/components/task/save-template";
+import { TimeTracking } from "@/components/task/time-tracking";
+import { useExtras, useFields, warnIfWaiting } from "@/components/views/use-extras";
 import { FollowButton } from "@/components/task/follow-button";
 import { useProject } from "@/components/project/project-context";
 import {
@@ -43,12 +50,13 @@ import {
   archiveTask,
   restoreTask,
 } from "@/lib/actions/tasks";
+import { setFieldValue } from "@/lib/actions/power";
 import { PRIORITIES } from "@/lib/constants";
 import { canWrite } from "@/lib/rbac";
 import { dayToTimestamp } from "@/lib/dates";
 import { taskHref } from "@/lib/links";
 import { toast } from "sonner";
-import type { TaskPriority } from "@/lib/database.types";
+import type { FieldValue, TaskPriority } from "@/lib/database.types";
 
 export function TaskPanel() {
   const {
@@ -64,6 +72,8 @@ export function TaskPanel() {
   const queryClient = useQueryClient();
   const writable = canWrite(role);
   const open = openTaskId !== null;
+  const { extras } = useExtras();
+  const { fields } = useFields();
 
   const { data: task, isLoading, isError } = useQuery({
     queryKey: openTaskId ? qk.task(openTaskId) : ["task", "none"],
@@ -91,6 +101,13 @@ export function TaskPanel() {
 
   async function patch(id: string, p: Parameters<typeof updateTaskFields>[2]) {
     const res = await updateTaskFields(id, orgId, p);
+    if (res.error) toast.error(res.error);
+    else warnIfWaiting(queryClient, projectId, id, p.status_id);
+    invalidateAll(id);
+  }
+
+  async function setField(id: string, fieldId: string, value: FieldValue | null) {
+    const res = await setFieldValue(id, orgId, fieldId, value);
     if (res.error) toast.error(res.error);
     invalidateAll(id);
   }
@@ -168,7 +185,7 @@ export function TaskPanel() {
       <SheetContent
         side="right"
         showCloseButton={false}
-        className="w-full gap-0 overflow-y-auto p-0 sm:w-[52vw] sm:min-w-[560px] sm:max-w-none"
+        className="w-full gap-0 overflow-y-auto p-0 max-sm:data-[side=right]:w-full sm:w-[52vw] sm:min-w-[560px] sm:max-w-none"
       >
         {/* Always present so the dialog is labelled even while loading. */}
         <SheetTitle className="sr-only">Task details</SheetTitle>
@@ -223,6 +240,7 @@ export function TaskPanel() {
                   >
                     <Link2 className="size-4" />
                   </Button>
+                  {writable && <SaveTemplateButton taskId={task.id} title={task.title} />}
                   {writable && (
                     <Button
                       variant="ghost"
@@ -275,7 +293,7 @@ export function TaskPanel() {
               </div>
 
               {/* Properties */}
-              <div className="grid grid-cols-[100px_1fr] items-center gap-y-3 text-sm">
+              <div className="grid grid-cols-[100px_minmax(0,1fr)] items-center gap-y-3 text-sm">
                 <span className="text-muted-foreground">Assignees</span>
                 <AssigneePicker
                   value={task.assignee_ids}
@@ -335,6 +353,38 @@ export function TaskPanel() {
                   disabled={!writable}
                   onChange={() => invalidateAll(task.id)}
                 />
+
+                {!task.parent_id && (
+                  <RepeatPicker
+                    key={`repeat-${task.id}`}
+                    taskId={task.id}
+                    orgId={orgId}
+                    projectId={projectId}
+                    canWrite={writable}
+                  />
+                )}
+                <TimeTracking
+                  key={`time-${task.id}`}
+                  taskId={task.id}
+                  estimate={task.estimate_minutes ?? null}
+                  canWrite={writable}
+                  onEstimate={(minutes) => patch(task.id, { estimate_minutes: minutes })}
+                />
+                {fields.map((f) => (
+                  <Fragment key={`${f.id}-${task.id}`}>
+                    <span className="truncate text-muted-foreground" title={f.name}>
+                      {f.name}
+                    </span>
+                    <div className="min-w-0">
+                      <FieldInput
+                        field={f}
+                        value={extras.get(task.id)?.fields[f.id]}
+                        disabled={!writable}
+                        onCommit={(value) => setField(task.id, f.id, value)}
+                      />
+                    </div>
+                  </Fragment>
+                ))}
               </div>
 
               <Separator />
@@ -367,6 +417,15 @@ export function TaskPanel() {
               </div>
 
               <Separator />
+
+              <Checklist
+                key={`checklist-${task.id}`}
+                taskId={task.id}
+                orgId={orgId}
+                projectId={projectId}
+                canWrite={writable}
+              />
+              <Dependencies key={`links-${task.id}`} taskId={task.id} canWrite={writable} />
 
               {/* Comments / Attachments / Activity */}
               <Tabs defaultValue="comments">

@@ -28,7 +28,7 @@ import {
 const PAGE = 50;
 
 const COLUMNS: { label: string; sort?: SortField; width?: string }[] = [
-  { label: "Title", sort: "title" },
+  { label: "Title", sort: "title", width: "sticky left-0 z-[1] bg-background" },
   { label: "Status", sort: "status", width: "w-36" },
   { label: "Assignee", sort: "assignee", width: "w-24" },
   { label: "Priority", sort: "priority", width: "w-32" },
@@ -37,12 +37,18 @@ const COLUMNS: { label: string; sort?: SortField; width?: string }[] = [
   { label: "Due", sort: "due", width: "w-28" },
 ];
 
+const FIELD_WIDTH = 152;
+
 export function ListView(props: ProjectViewProps) {
   const { role, setOpenTaskId } = useProject();
   const writable = canWrite(role);
   const { view, setView, tasks, filtered, ctx, statuses, labels, members, today } =
     useProjectView(props);
   const mutations = useTaskMutations();
+  const columns = [
+    ...COLUMNS,
+    ...ctx.fields.map((f) => ({ label: f.name, sort: `cf:${f.id}` as const, width: "w-38" })),
+  ];
 
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [limits, setLimits] = useState<Record<string, number>>({});
@@ -104,7 +110,9 @@ export function ListView(props: ProjectViewProps) {
           shownIds.current = visibleIds;
         }}
       >
-        <table className="w-full min-w-[980px] table-fixed border-separate border-spacing-0 [&_td]:border-b">
+        <table
+          style={{ minWidth: (ctx.fields.length > 0 ? 1060 : 980) + ctx.fields.length * FIELD_WIDTH }}
+          className="w-full table-fixed border-separate border-spacing-0 [&_td]:border-b">
           <thead className="sticky top-0 z-10 bg-background">
             <tr className="[&>th]:border-b">
               <th className="w-10 pl-3 text-left">
@@ -125,8 +133,8 @@ export function ListView(props: ProjectViewProps) {
                   />
                 )}
               </th>
-              {COLUMNS.map((c) => (
-                <SortHeader key={c.label} column={c} sort={view.sort} setView={setView} />
+              {columns.map((c) => (
+                <SortHeader key={c.sort ?? c.label} column={c} sort={view.sort} setView={setView} />
               ))}
             </tr>
           </thead>
@@ -154,7 +162,7 @@ export function ListView(props: ProjectViewProps) {
                       />
                     )}
                   </td>
-                  <td colSpan={COLUMNS.length} className="bg-muted">
+                  <td colSpan={columns.length} className="bg-muted">
                     <button
                       type="button"
                       aria-expanded={open}
@@ -165,7 +173,7 @@ export function ListView(props: ProjectViewProps) {
                           return next;
                         })
                       }
-                      className="flex w-full items-center gap-2 px-1 py-2 text-left text-[13px] font-semibold"
+                      className="sticky left-0 flex items-center gap-2 px-1 py-2 text-left text-[13px] font-semibold"
                     >
                       <ChevronRight
                         className={cn("size-4 transition-transform", open && "rotate-90")}
@@ -199,7 +207,7 @@ export function ListView(props: ProjectViewProps) {
                 {open && g.tasks.length > limit && (
                   <tr>
                     <td />
-                    <td colSpan={COLUMNS.length}>
+                    <td colSpan={columns.length}>
                       <Button
                         variant="ghost"
                         size="sm"
@@ -213,7 +221,7 @@ export function ListView(props: ProjectViewProps) {
                 {open && writable && g.preset && (
                   <tr>
                     <td />
-                    <td colSpan={COLUMNS.length}>
+                    <td colSpan={columns.length}>
                       <AddRow
                         group={g}
                         fallbackStatus={openStatusId(statuses)}
@@ -252,7 +260,7 @@ function SortHeader({
   sort,
   setView,
 }: {
-  column: (typeof COLUMNS)[number];
+  column: { label: string; sort?: SortField; width?: string };
   sort: ViewConfig["sort"];
   setView: (v: Partial<ViewConfig>) => void;
 }) {
@@ -272,7 +280,7 @@ function SortHeader({
       {field ? (
         <button
           type="button"
-          className={cn("flex items-center gap-1 hover:text-foreground", active && "text-foreground")}
+          className={cn("flex max-w-full items-center gap-1 hover:text-foreground", active && "text-foreground")}
           onClick={() =>
             setView({
               sort: !active
@@ -283,8 +291,8 @@ function SortHeader({
             })
           }
         >
-          {column.label}
-          <Icon className={cn("size-3", !active && "opacity-40")} />
+          <span className="truncate">{column.label}</span>
+          <Icon className={cn("size-3 shrink-0", !active && "opacity-40")} />
         </button>
       ) : (
         column.label

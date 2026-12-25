@@ -3,8 +3,10 @@ import { APP_NAME } from "@/lib/brand";
 import {
   commentInput,
   createTaskInput,
+  fromTemplateInput,
   listTasksInput,
   pageInput,
+  timeInput,
   updateTaskInput,
 } from "@/lib/api/schemas";
 
@@ -69,9 +71,49 @@ const schemas = {
       object({
         description: string,
         subtasks: { type: "array", items: object({ id: uuid, title: string }) },
+        estimate_minutes: nullable({ type: "integer" }),
+        tracked_minutes: { type: "integer" },
+        checklist: { type: "array", items: object({ title: string, done: { type: "boolean" } }) },
+        waiting_on: { type: "array", items: ref("LinkedTask") },
+        blocking: { type: "array", items: ref("LinkedTask") },
+        custom_fields: {
+          type: "object",
+          description: "Values by field name; null when empty.",
+          additionalProperties: true,
+        },
+        repeat: nullable(
+          object({
+            unit: { enum: ["day", "week", "month", "year"] },
+            every: { type: "integer" },
+            weekdays: { type: "array", items: { type: "integer" } },
+            from_completion: { type: "boolean" },
+            until: nullable({ type: "string", format: "date" }),
+          }),
+        ),
       }),
     ],
   },
+  LinkedTask: object({ id: uuid, title: string, done: { type: "boolean" } }),
+  CustomField: object({
+    id: uuid,
+    name: string,
+    type: { enum: ["text", "number", "date", "checkbox", "url", "select", "multi_select"] },
+    options: { type: "array", items: string },
+  }),
+  Template: object({
+    id: uuid,
+    name: string,
+    project_id: nullable(uuid),
+    has_dates: { type: "boolean" },
+  }),
+  TimeEntry: object({
+    id: uuid,
+    user: nullable(ref("Person")),
+    started_at: time,
+    ended_at: nullable(time),
+    minutes: nullable({ type: "integer" }),
+    note: nullable(string),
+  }),
   Comment: object({ id: uuid, text: string, author: nullable(ref("Person")), created_at: time }),
   Error: object({ error: object({ code: string, message: string }) }),
 };
@@ -130,8 +172,14 @@ export function openApiDocument(origin: string) {
       "/projects": { get: op("listProjects", "Projects", list(ref("Project"))) },
       "/projects/{id}": {
         ...idParam,
-        get: op("getProject", "A project with its columns", {
-          allOf: [ref("Project"), object({ statuses: { type: "array", items: ref("Status") } })],
+        get: op("getProject", "A project with its columns and custom fields", {
+          allOf: [
+            ref("Project"),
+            object({
+              statuses: { type: "array", items: ref("Status") },
+              custom_fields: { type: "array", items: ref("CustomField") },
+            }),
+          ],
         }),
       },
       "/tasks": {
@@ -159,6 +207,30 @@ export function openApiDocument(origin: string) {
           "archiveTask",
           "Archive a task (can be restored in the app for 30 days)",
           object({ id: uuid, archived: { type: "boolean" } }),
+        ),
+      },
+      "/tasks/{id}/time": {
+        ...idParam,
+        get: op("listTime", "Tracked time, latest first", list(ref("TimeEntry"), nextOffset), {
+          parameters: queryParams(pageInput),
+        }),
+        post: op(
+          "logTime",
+          "Record time spent",
+          ref("TimeEntry"),
+          { requestBody: jsonBody(timeInput) },
+          "201",
+        ),
+      },
+      "/templates": { get: op("listTemplates", "Task templates", list(ref("Template"))) },
+      "/templates/{id}/tasks": {
+        ...idParam,
+        post: op(
+          "createTaskFromTemplate",
+          "Create a task from a template",
+          ref("TaskDetail"),
+          { requestBody: jsonBody(fromTemplateInput) },
+          "201",
         ),
       },
       "/tasks/{id}/comments": {

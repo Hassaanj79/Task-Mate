@@ -128,6 +128,8 @@ export type Task = {
   assignee_id: string | null;
   start_date: string | null;
   due_date: string | null;
+  /** Missing until migration 0024 is applied. */
+  estimate_minutes?: number | null;
   position: number;
   archived_at: string | null;
   created_by: string;
@@ -238,6 +240,107 @@ export type SavedView = {
   created_at: string;
 }
 
+export type ChecklistItem = {
+  id: string;
+  org_id: string;
+  task_id: string;
+  title: string;
+  done: boolean;
+  position: number;
+  created_at: string;
+}
+
+/** task_id waits for depends_on_id. */
+export type TaskDependency = {
+  task_id: string;
+  depends_on_id: string;
+  org_id: string;
+  created_at: string;
+}
+
+export type TimeEntry = {
+  id: string;
+  org_id: string;
+  task_id: string;
+  user_id: string;
+  started_at: string;
+  /** null while the timer runs. */
+  ended_at: string | null;
+  note: string | null;
+  created_at: string;
+}
+
+export type FieldType =
+  | "text"
+  | "number"
+  | "date"
+  | "checkbox"
+  | "url"
+  | "select"
+  | "multi_select";
+export type FieldOption = { id: string; name: string; color: string };
+/** Text, dates and select options are strings; multi-select is a list of option ids. */
+export type FieldValue = string | number | boolean | string[];
+
+export type CustomField = {
+  id: string;
+  org_id: string;
+  /** null = every project of the workspace. */
+  project_id: string | null;
+  name: string;
+  type: FieldType;
+  options: FieldOption[];
+  position: number;
+  created_at: string;
+}
+
+export type CustomFieldValue = {
+  task_id: string;
+  field_id: string;
+  org_id: string;
+  value: FieldValue;
+}
+
+export type TaskTemplate = {
+  id: string;
+  org_id: string;
+  /** null = offered in every project. */
+  project_id: string | null;
+  name: string;
+  content: Record<string, unknown>;
+  has_dates: boolean;
+  created_by: string | null;
+  created_at: string;
+}
+
+export type RepeatUnit = "day" | "week" | "month" | "year";
+export type TaskRecurrence = {
+  task_id: string;
+  org_id: string;
+  unit: RepeatUnit;
+  every: number;
+  /** 1 = Monday … 7 = Sunday. */
+  weekdays: number[];
+  from_completion: boolean;
+  until: string | null;
+  month_day: number | null;
+}
+
+/** What cards and lists show about a task besides its own columns. */
+export type TaskExtras = {
+  task_id: string;
+  org_id: string;
+  project_id: string;
+  estimate_minutes: number | null;
+  fields: Record<string, FieldValue>;
+  checklist_total: number;
+  checklist_done: number;
+  /** Unfinished tasks this one waits for. */
+  waiting_on: number;
+  repeats: boolean;
+  tracked_seconds: number;
+}
+
 type Row<T> = T;
 type Insert<T, Optional extends keyof T = never> = Omit<
   Partial<Pick<T, Optional>> & Omit<T, Optional>,
@@ -332,6 +435,7 @@ export type Database = {
           | "assignee_id"
           | "start_date"
           | "due_date"
+          | "estimate_minutes"
           | "position"
           | "archived_at"
           | "created_at"
@@ -382,6 +486,44 @@ export type Database = {
         Insert: Insert<SavedView, "id" | "config" | "shared" | "created_at">;
         Update: Update<SavedView>;
       };
+      checklist_items: {
+        Row: Row<ChecklistItem>;
+        Insert: Insert<ChecklistItem, "id" | "done" | "position" | "created_at">;
+        Update: Update<ChecklistItem>;
+      };
+      task_dependencies: {
+        Row: Row<TaskDependency>;
+        Insert: Insert<TaskDependency, "created_at">;
+        Update: Update<TaskDependency>;
+      };
+      time_entries: {
+        Row: Row<TimeEntry>;
+        Insert: Insert<TimeEntry, "id" | "user_id" | "started_at" | "ended_at" | "note" | "created_at">;
+        Update: Update<TimeEntry>;
+      };
+      custom_fields: {
+        Row: Row<CustomField>;
+        Insert: Insert<CustomField, "id" | "project_id" | "options" | "position" | "created_at">;
+        Update: Update<CustomField>;
+      };
+      custom_field_values: {
+        Row: Row<CustomFieldValue>;
+        Insert: Insert<CustomFieldValue>;
+        Update: Update<CustomFieldValue>;
+      };
+      task_templates: {
+        Row: Row<TaskTemplate>;
+        Insert: Insert<TaskTemplate, "id" | "project_id" | "has_dates" | "created_by" | "created_at">;
+        Update: Update<TaskTemplate>;
+      };
+      task_recurrences: {
+        Row: Row<TaskRecurrence>;
+        Insert: Insert<
+          TaskRecurrence,
+          "every" | "weekdays" | "from_completion" | "until" | "month_day"
+        >;
+        Update: Update<TaskRecurrence>;
+      };
       automations: {
         Row: Row<Automation>;
         Insert: Insert<
@@ -399,7 +541,7 @@ export type Database = {
         Update: Update<AutomationRun>;
       };
     }>;
-    Views: Record<string, never>;
+    Views: AddRelationships<{ task_extras: { Row: Row<TaskExtras> } }>;
     Functions: {
       is_org_member: { Args: { p_org: string }; Returns: boolean };
       has_org_role: { Args: { p_org: string; p_roles: string[] }; Returns: boolean };
@@ -415,6 +557,21 @@ export type Database = {
       task_email_recipients: {
         Args: { p_tasks: string[]; p_also?: string[] };
         Returns: { task_id: string; user_id: string; email: string; reason: string }[];
+      };
+      start_timer: { Args: { p_task: string }; Returns: string };
+      save_task_template: {
+        Args: { p_task: string; p_name: string; p_everywhere: boolean };
+        Returns: string;
+      };
+      create_task_from_template: {
+        Args: {
+          p_template: string;
+          p_project: string;
+          p_status: string | null;
+          p_title?: string | null;
+          p_start?: string | null;
+        };
+        Returns: string;
       };
       apply_automation_action: {
         Args: { p_org: string; p_task: string; p_actor: string; p_action: unknown };

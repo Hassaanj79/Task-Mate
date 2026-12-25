@@ -31,6 +31,41 @@ const taskFields = {
     .describe("Names or ids of existing labels. Replaces the current list."),
   start_date: day.nullable(),
   due_date: day.nullable(),
+  estimate_minutes: z.number().int().min(1).max(600_000).nullable().describe("Expected work."),
+  checklist: z
+    .array(z.strictObject({ title: z.string().trim().min(1).max(500), done: z.boolean().optional() }))
+    .max(200)
+    .describe("Replaces the whole checklist."),
+  waiting_on: z
+    .array(id)
+    .max(50)
+    .describe("Ids of tasks that must be finished first. Replaces the current list."),
+  custom_fields: z
+    .record(
+      z.string(),
+      z.union([z.string(), z.number(), z.boolean(), z.array(z.string()), z.null()]),
+    )
+    .describe(
+      "Values by field name or id; see the project's custom_fields. Options go by name, dates as YYYY-MM-DD. " +
+        "Only the fields sent change; null clears one.",
+    ),
+  repeat: z
+    .strictObject({
+      unit: z.enum(["day", "week", "month", "year"]),
+      every: z.number().int().min(1).max(365).default(1),
+      weekdays: z
+        .array(z.number().int().min(1).max(7))
+        .max(7)
+        .default([])
+        .describe("For weeks: 1 = Monday … 7 = Sunday. Empty keeps the same weekday."),
+      from_completion: z
+        .boolean()
+        .default(false)
+        .describe("Count from the day it's finished instead of the due date."),
+      until: day.nullable().default(null),
+    })
+    .nullable()
+    .describe("Finishing the task creates the next one. Not for subtasks. null stops it."),
 };
 
 export const createTaskInput = z
@@ -81,6 +116,27 @@ export const commentInput = z.strictObject({
   mention: z.array(person).max(50).optional().describe("Members to notify."),
 });
 
+export const fromTemplateInput = z.strictObject({
+  project_id: id,
+  title: z.string().trim().min(1).max(500).optional().describe("Default: the template's title."),
+  status: taskFields.status.optional(),
+  start_date: day
+    .optional()
+    .describe("First day of the template's dates; the rest follow. Without it, no dates are set."),
+});
+
+export const timeInput = z.strictObject({
+  minutes: z.number().int().min(1).max(44_640),
+  started_at: z.iso
+    .datetime({ offset: true })
+    .meta(noPattern)
+    .optional()
+    .describe("Default: the time ends now."),
+  note: z.string().trim().max(500).optional(),
+});
+
+export type FromTemplate = z.infer<typeof fromTemplateInput>;
+export type LogTime = z.infer<typeof timeInput>;
 export type CreateTask = z.infer<typeof createTaskInput>;
 export type UpdateTask = z.infer<typeof updateTaskInput>;
 export type ListTasks = z.infer<typeof listTasksInput>;

@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { useProject } from "@/components/project/project-context";
 import { ProjectIcon } from "@/components/project/project-icon";
 import { ProjectDialog } from "@/components/project/project-dialog";
+import { ManageFields } from "@/components/project/manage-fields";
+import { TemplateMenu } from "@/components/project/template-menu";
 import { SavedViews } from "@/components/views/saved-views";
 import { parseView, writeView } from "@/lib/view-config";
 import { canWrite } from "@/lib/rbac";
@@ -98,10 +100,14 @@ export function ProjectHeader({
           )}
         </button>
         {writable && (
-          <Button size="sm" onClick={requestAdd}>
-            <Plus className="size-4" />
-            New task
-          </Button>
+          <div className="flex shrink-0 items-center gap-2">
+            <ManageFields />
+            <Button size="sm" onClick={requestAdd}>
+              <Plus className="size-4" />
+              New task
+            </Button>
+            <TemplateMenu />
+          </div>
         )}
       </div>
 

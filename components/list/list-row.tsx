@@ -1,6 +1,9 @@
 "use client";
 
 import { memo, useState } from "react";
+import { FieldFace, FieldInput } from "@/components/task/field-input";
+import { ExtrasBadges } from "@/components/task/task-extras";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { MessageSquare, Pencil } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -19,6 +22,7 @@ import { dayToTimestamp } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import type { TaskWithLabels } from "@/lib/queries";
 import type { ViewContext } from "@/lib/view-config";
+import type { CustomField, FieldValue } from "@/lib/database.types";
 
 const cell = "h-10 px-2 align-middle";
 const edit =
@@ -43,6 +47,7 @@ export const ListRow = memo(function ListRow({
   mutations: ReturnType<typeof useTaskMutations>;
 }) {
   const [renaming, setRenaming] = useState(false);
+  const extras = ctx.extras.get(task.id);
   const status = ctx.statuses.find((s) => s.id === task.status_id);
   const done = status?.category === "done";
   const labels = ctx.labels.filter((l) => task.label_ids.includes(l.id));
@@ -110,7 +115,14 @@ export const ListRow = memo(function ListRow({
           />
         )}
       </td>
-      <td className={cn(cell, "max-w-0")}>
+      {/* Stays in view while custom fields scroll sideways. */}
+      <td
+        className={cn(
+          cell,
+          "sticky left-0 z-[1] max-w-0 bg-background group-hover/row:bg-muted",
+          selected && "bg-[color-mix(in_oklch,var(--accent)_50%,var(--background))]",
+        )}
+      >
         <div className="flex items-center gap-2">
           <TaskTypeIcon type={task.type} className="size-4 shrink-0" />
           {renaming ? (
@@ -153,6 +165,7 @@ export const ListRow = memo(function ListRow({
                   done={task.subtask_status_ids.filter((s) => s && ctx.doneIds.has(s)).length}
                   total={task.subtask_status_ids.length}
                 />
+                <ExtrasBadges extras={extras} done={done} />
                 {task.comment_count > 0 && (
                   <span
                     title={`${task.comment_count} comments`}
@@ -221,6 +234,62 @@ export const ListRow = memo(function ListRow({
       </td>
       <td className={cell}>{date("start_date", "Start date")}</td>
       <td className={cn(cell, "pr-4")}>{date("due_date", "Due date")}</td>
+      {ctx.fields.map((f) => (
+        <td key={f.id} className={cell}>
+          <FieldCell
+            field={f}
+            title={task.title}
+            value={extras?.fields[f.id]}
+            writable={writable}
+            onCommit={(value) => mutations.setField(task.id, f.id, value)}
+          />
+        </td>
+      ))}
     </tr>
   );
 });
+
+function FieldCell({
+  field,
+  title,
+  value,
+  writable,
+  onCommit,
+}: {
+  field: CustomField;
+  title: string;
+  value?: FieldValue;
+  writable: boolean;
+  onCommit: (value: FieldValue | null) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const input = (
+    <FieldInput
+      field={field}
+      value={value}
+      disabled={!writable}
+      autoFocus={open}
+      onCommit={onCommit}
+    />
+  );
+  // These are already one click to change.
+  if (["checkbox", "select", "multi_select"].includes(field.type)) return input;
+  const face = value === undefined ? dash : <FieldFace field={field} value={value} />;
+  if (!writable) return face;
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button type="button" aria-label={`${field.name} of ${title}`} className={cn(edit, "w-full")}>
+          <span className="min-w-0 truncate">{face}</span>
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        className="w-64"
+        onKeyDown={(e) => e.key === "Enter" && setOpen(false)}
+      >
+        {input}
+      </PopoverContent>
+    </Popover>
+  );
+}

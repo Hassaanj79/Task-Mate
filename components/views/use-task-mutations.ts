@@ -4,8 +4,11 @@ import { useCallback, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useProject } from "@/components/project/project-context";
-import { qk, type TaskWithLabels } from "@/lib/queries";
+import { qk, type ExtrasByTask, type TaskWithLabels } from "@/lib/queries";
+import { setFieldValue } from "@/lib/actions/power";
 import { setTaskAssignee, updateTaskFields } from "@/lib/actions/tasks";
+import { warnIfWaiting } from "@/components/views/use-extras";
+import type { FieldValue } from "@/lib/database.types";
 
 type Fields = Pick<
   Parameters<typeof updateTaskFields>[2],
@@ -52,12 +55,33 @@ export function useTaskMutations() {
   return useMemo(
     () => ({
       refresh,
-      patch: (taskId: string, fields: Fields) =>
-        optimistic(
+      patch: async (taskId: string, fields: Fields) => {
+        warnIfWaiting(queryClient, projectId, taskId, fields.status_id);
+        await optimistic(
           taskId,
           (t) => ({ ...t, ...fields }),
           () => updateTaskFields(taskId, orgId, fields),
-        ),
+        );
+      },
+      setField: async (taskId: string, fieldId: string, value: FieldValue | null) => {
+        const key = qk.extras(projectId);
+        await queryClient.cancelQueries({ queryKey: key });
+        queryClient.setQueryData<ExtrasByTask | null>(key, (old) => {
+          const row = old?.get(taskId);
+          if (!old || !row) return old;
+          const fields = { ...row.fields };
+          if (value === null) delete fields[fieldId];
+          else fields[fieldId] = value;
+          return new Map(old).set(taskId, { ...row, fields });
+        });
+        try {
+          const res = await setFieldValue(taskId, orgId, fieldId, value);
+          if (res.error) toast.error(res.error);
+        } catch {
+          toast.error("Couldn't save the change. Check your connection.");
+        }
+        refresh(taskId);
+      },
       toggleAssignee: (taskId: string, userId: string, attach: boolean) =>
         optimistic(
           taskId,
@@ -70,6 +94,6 @@ export function useTaskMutations() {
           () => setTaskAssignee(taskId, orgId, userId, attach),
         ),
     }),
-    [optimistic, refresh, orgId],
+    [optimistic, refresh, orgId, projectId, queryClient],
   );
 }

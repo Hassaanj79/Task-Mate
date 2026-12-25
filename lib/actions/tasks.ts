@@ -17,6 +17,7 @@ const EDITABLE_FIELDS = new Set([
   "start_date",
   "due_date",
   "status_id",
+  "estimate_minutes",
 ]);
 
 async function logActivity(
@@ -49,6 +50,7 @@ export async function createTask(input: {
     label_id?: string;
     start_date?: string;
     due_date?: string;
+    field?: { id: string; value: string | boolean };
   };
 }) {
   const user = await requireUser();
@@ -73,7 +75,7 @@ export async function createTask(input: {
     if (last) position = Number(last.position) + POSITION_STEP;
   }
 
-  const { priority, assignee_id, label_id, start_date, due_date } = input.preset ?? {};
+  const { priority, assignee_id, label_id, start_date, due_date, field } = input.preset ?? {};
   const { data, error } = await supabase
     .from("tasks")
     .insert({
@@ -100,6 +102,15 @@ export async function createTask(input: {
       .insert({ task_id: data.id, label_id, org_id: input.orgId });
     if (labelError) console.error("createTask: label not attached", labelError.message);
   }
+  if (field) {
+    const { error: fieldError } = await supabase.from("custom_field_values").insert({
+      task_id: data.id,
+      field_id: field.id,
+      org_id: input.orgId,
+      value: field.value,
+    });
+    if (fieldError) console.error("createTask: field not set", fieldError.message);
+  }
   await logActivity(supabase, input.orgId, data.id, user.id, "created");
   await emitEvent(supabase, { taskId: data.id, type: "task_created", actorId: user.id });
   emailTaskCreated(supabase, user.id, data.id);
@@ -118,6 +129,7 @@ export async function updateTaskFields(
     start_date?: string | null;
     due_date?: string | null;
     status_id?: string | null;
+    estimate_minutes?: number | null;
   },
 ) {
   const user = await requireUser();

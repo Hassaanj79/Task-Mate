@@ -1,17 +1,24 @@
 import { createClient } from "@/lib/supabase/client";
 import {
   TASK_SELECT,
+  fetchAll,
   loadProjectTasks,
   shapeTask,
   type TaskWithLabels,
 } from "@/lib/task-query";
 import type {
   Attachment,
+  ChecklistItem,
   Comment,
+  CustomField,
   Label,
   Profile,
   SavedView,
+  TaskExtras,
+  TaskRecurrence,
   TaskStatus,
+  TaskTemplate,
+  TimeEntry,
 } from "@/lib/database.types";
 
 // Query key factories.
@@ -24,6 +31,15 @@ export const qk = {
   attachments: (taskId: string) => ["attachments", taskId] as const,
   activity: (taskId: string) => ["activity", taskId] as const,
   views: (projectId: string) => ["views", projectId] as const,
+  // Under "tasks" and "task", so whatever refreshes those refreshes these too.
+  extras: (projectId: string) => ["tasks", projectId, "extras"] as const,
+  checklist: (taskId: string) => ["task", taskId, "checklist"] as const,
+  dependencies: (taskId: string) => ["task", taskId, "dependencies"] as const,
+  time: (taskId: string) => ["task", taskId, "time"] as const,
+  recurrence: (taskId: string) => ["task", taskId, "recurrence"] as const,
+  fields: (projectId: string) => ["fields", projectId] as const,
+  templates: (projectId: string) => ["templates", projectId] as const,
+  timer: ["timer"] as const,
   taskLabels: (projectId: string) => ["task_labels", projectId] as const,
 };
 
@@ -40,6 +56,163 @@ export async function fetchStatuses(projectId: string): Promise<TaskStatus[]> {
   return data ?? [];
 }
 
+type DbError = { code?: string; message: string } | null;
+
+/** The table or function isn't there: its migration hasn't been applied. */
+function notInstalled(error: DbError): boolean {
+  return ["PGRST205", "PGRST202", "42P01"].includes(error?.code ?? "");
+}
+
+/** Rows, or null when the feature's migration (0024) hasn't been applied. */
+function rowsOrNull<T>({ data, error }: { data: T[] | null; error: DbError }): T[] | null {
+  if (notInstalled(error)) return null;
+  if (error) throw error;
+  return data ?? [];
+}
+
+export type ExtrasByTask = Map<string, TaskExtras>;
+
+export async function fetchExtras(projectId: string): Promise<ExtrasByTask | null> {
+  const supabase = createClient();
+  let missing = false;
+  const rows = await fetchAll<TaskExtras>(async (from, to) => {
+    const res = await supabase
+      .from("task_extras")
+      .select("*")
+      .eq("project_id", projectId)
+      .order("task_id")
+      .range(from, to);
+    if (!notInstalled(res.error)) return res;
+    missing = true;
+    return { data: [], error: null };
+  });
+  return missing ? null : new Map(rows.map((r) => [r.task_id, r]));
+}
+
+/** The project's own fields and the workspace-wide ones. */
+export async function fetchFields(orgId: string, projectId: string): Promise<CustomField[] | null> {
+  return rowsOrNull(
+    await createClient()
+      .from("custom_fields")
+      .select("*")
+      .eq("org_id", orgId)
+      .or(`project_id.is.null,project_id.eq.${projectId}`)
+      .order("position")
+      .order("created_at"),
+  );
+}
+
+export async function fetchChecklist(taskId: string): Promise<ChecklistItem[] | null> {
+  return rowsOrNull(
+    await createClient()
+      .from("checklist_items")
+      .select("*")
+      .eq("task_id", taskId)
+      .order("position")
+      .order("created_at"),
+  );
+}
+
+export type LinkedTask = {
+  id: string;
+  title: string;
+  project_id: string;
+  archived_at: string | null;
+  project: { name: string } | null;
+  status: { name: string; color: string | null; category: string } | null;
+};
+const LINKED =
+  "id, title, project_id, archived_at, project:projects(name), status:task_statuses(name, color, category)";
+
+/** Tasks this one waits for, and tasks waiting for it. */
+export async function fetchDependencies(
+  taskId: string,
+): Promise<{ waitingOn: LinkedTask[]; blocking: LinkedTask[] } | null> {
+  const db = createClient();
+  const side = (mine: string, other: string) =>
+    db
+      .from("task_dependencies")
+      .select(`other:tasks!task_dependencies_${other}_fkey(${LINKED})`)
+      .eq(mine, taskId)
+      .order("created_at");
+  const [a, b] = (
+    await Promise.all([side("task_id", "depends_on_id"), side("depends_on_id", "task_id")])
+  ).map((r) => rowsOrNull(r as unknown as { data: { other: LinkedTask | null }[]; error: DbError }));
+  if (!a || !b) return null;
+  // Archived tasks no longer hold anything up.
+  const live = (rows: { other: LinkedTask | null }[]) =>
+    rows.flatMap((r) => (r.other && !r.other.archived_at ? [r.other] : []));
+  return { waitingOn: live(a), blocking: live(b) };
+}
+
+/** Open tasks to pick from, by title. */
+export async function searchTasks(orgId: string, text: string): Promise<LinkedTask[]> {
+  let query = createClient()
+    .from("tasks")
+    .select(LINKED)
+    .eq("org_id", orgId)
+    .is("archived_at", null)
+    .order("updated_at", { ascending: false })
+    .limit(20);
+  if (text.trim()) query = query.ilike("title", `%${text.trim().replace(/[\\%_]/g, "\\$&")}%`);
+  const { data, error } = await query;
+  if (error) throw error;
+  return (data ?? []) as unknown as LinkedTask[];
+}
+
+export async function fetchTime(taskId: string): Promise<TimeEntry[] | null> {
+  return rowsOrNull(
+    await createClient()
+      .from("time_entries")
+      .select("*")
+      .eq("task_id", taskId)
+      .order("started_at", { ascending: false }),
+  );
+}
+
+export type RunningTimer = TimeEntry & {
+  task: { title: string; project_id: string; org: { slug: string } | null } | null;
+};
+
+/** The signed-in person's running timer, in any workspace. */
+export async function fetchTimer(userId: string): Promise<RunningTimer | null> {
+  const rows = rowsOrNull(
+    await createClient()
+      .from("time_entries")
+      .select("*, task:tasks(title, project_id, org:organizations(slug))")
+      .eq("user_id", userId)
+      .is("ended_at", null)
+      .limit(1),
+  );
+  return (rows?.[0] as unknown as RunningTimer) ?? null;
+}
+
+/** undefined would mean "not loaded" to React Query, hence the wrapper. */
+export async function fetchRecurrence(
+  taskId: string,
+): Promise<{ rule: TaskRecurrence | null } | null> {
+  const rows = rowsOrNull(
+    await createClient().from("task_recurrences").select("*").eq("task_id", taskId),
+  );
+  return rows && { rule: rows[0] ?? null };
+}
+
+export type TemplateSummary = Omit<TaskTemplate, "content">;
+
+export async function fetchTemplates(
+  orgId: string,
+  projectId: string,
+): Promise<TemplateSummary[] | null> {
+  return rowsOrNull(
+    await createClient()
+      .from("task_templates")
+      .select("id, org_id, project_id, name, has_dates, created_by, created_at")
+      .eq("org_id", orgId)
+      .or(`project_id.is.null,project_id.eq.${projectId}`)
+      .order("name"),
+  );
+}
+
 /** null when the saved_views table isn't there yet (0021 not applied). */
 export async function fetchViews(projectId: string): Promise<SavedView[] | null> {
   const { data, error } = await createClient()
@@ -47,9 +220,7 @@ export async function fetchViews(projectId: string): Promise<SavedView[] | null>
     .select("*")
     .eq("project_id", projectId)
     .order("created_at", { ascending: true });
-  if (error?.code === "PGRST205" || error?.code === "42P01") return null;
-  if (error) throw error;
-  return data ?? [];
+  return rowsOrNull({ data, error });
 }
 
 export async function fetchTasks(projectId: string): Promise<TaskWithLabels[]> {

@@ -22,6 +22,7 @@ import { TaskCard } from "@/components/board/task-card";
 import { AddColumn } from "@/components/board/add-column";
 import { ManageColumns } from "@/components/board/manage-columns";
 import { useProject } from "@/components/project/project-context";
+import { warnIfWaiting } from "@/components/views/use-extras";
 import { qk, type TaskWithLabels } from "@/lib/queries";
 import { moveTask } from "@/lib/actions/tasks";
 import { reorderStatuses } from "@/lib/actions/statuses";
@@ -200,11 +201,13 @@ export function BoardView(props: ProjectViewProps) {
       ),
     );
 
+    if (destStatus !== moved.status_id)
+      warnIfWaiting(queryClient, projectId, activeId, destStatus);
     moveTask(activeId, orgId, destStatus, newPos).then((res) => {
-      if (res.error) {
-        toast.error(res.error);
+      if (res.error) toast.error(res.error);
+      // A finished task may free others, or bring its next repeat.
+      if (res.error || destStatus !== moved.status_id)
         queryClient.invalidateQueries({ queryKey: qk.tasks(projectId) });
-      }
     });
   }
 

@@ -1,7 +1,16 @@
 import "server-only";
 import { requireWrite, type ApiContext } from "@/lib/api/auth";
 import { ApiError, fromDb, invalid, notFound } from "@/lib/api/errors";
-import type { CommentBody, CreateTask, ListTasks, Page, UpdateTask } from "@/lib/api/schemas";
+import type {
+  CommentBody,
+  CreateTask,
+  FromTemplate,
+  ListTasks,
+  LogTime,
+  Page,
+  UpdateTask,
+} from "@/lib/api/schemas";
+import { applyDetails, listFields, loadDetails, planDetails } from "@/lib/api/task-details";
 import { emitEvent, type TriggerType } from "@/lib/automation/engine";
 import { POSITION_STEP } from "@/lib/constants";
 import {
@@ -20,12 +29,12 @@ import type { RichText, StatusCategory, Task, TaskStatus } from "@/lib/database.
 // What the REST API and the MCP server can do. Every query runs under RLS as
 // the key's creator and is limited to the key's workspace.
 
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+export const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const isId = (s: string) => UUID.test(s);
-const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+export const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 type Result<T> = { data: T; error: { code?: string; message: string } | null };
-function must<T>({ data, error }: Result<T>): NonNullable<T> {
+export function must<T>({ data, error }: Result<T>): NonNullable<T> {
   if (error) throw fromDb(error);
   return data as NonNullable<T>;
 }
@@ -86,7 +95,7 @@ export async function listProjects(ctx: ApiContext) {
 }
 
 export async function getProject(ctx: ApiContext, projectId: string) {
-  const [{ data, error }, statuses] = await Promise.all([
+  const [{ data, error }, statuses, fields] = await Promise.all([
     isId(projectId)
       ? ctx.db
           .from("projects")
@@ -96,10 +105,20 @@ export async function getProject(ctx: ApiContext, projectId: string) {
           .maybeSingle()
       : { data: null, error: null },
     isId(projectId) ? loadStatuses(ctx, projectId) : [],
+    isId(projectId) ? listFields(ctx, projectId) : [],
   ]);
   if (error) throw fromDb(error);
   if (!data) throw notFound("Project");
-  return { ...data, statuses: statuses.map(({ id, name, category }) => ({ id, name, category })) };
+  return {
+    ...data,
+    statuses: statuses.map(({ id, name, category }) => ({ id, name, category })),
+    custom_fields: fields.map((f) => ({
+      id: f.id,
+      name: f.name,
+      type: f.type,
+      ...(f.options.length > 0 && { options: f.options.map((o) => o.name) }),
+    })),
+  };
 }
 
 // ---- Turning names into ids ----
@@ -277,24 +296,27 @@ async function loadTask(ctx: ApiContext, taskId: string): Promise<TaskRow & { de
 
 export async function getTask(ctx: ApiContext, taskId: string) {
   const [task, org] = await Promise.all([loadTask(ctx, taskId), workspace(ctx)]);
-  const subtasks = must(
-    await ctx.db
+  const [subtasks, more] = await Promise.all([
+    ctx.db
       .from("tasks")
       .select("id, title, status:task_statuses(name, category)")
       .eq("parent_id", task.id)
       .is("archived_at", null)
-      .order("position"),
-  );
+      .order("position")
+      .then(must),
+    loadDetails(ctx, task),
+  ]);
   return {
     ...shapeTask(ctx, org.slug, task),
     description: richTextToPlain(task.description),
     subtasks,
+    ...more,
   };
 }
 
 // ---- Changing tasks ----
 
-async function log(
+export async function log(
   ctx: ApiContext,
   taskId: string,
   action: string,
@@ -340,6 +362,7 @@ export async function createTask(ctx: ApiContext, input: CreateTask) {
     findMembers(ctx, input.assignees ?? []),
     findLabels(ctx, input.labels ?? []),
   ]);
+  const details = await planDetails(ctx, { projectId, parentId: input.parent_id ?? null }, input);
 
   // Bottom of the column, or of the parent's subtasks.
   let siblings = ctx.db.from("tasks").select("position").eq("project_id", projectId);
@@ -368,6 +391,7 @@ export async function createTask(ctx: ApiContext, input: CreateTask) {
         assignee_id: people[0] ?? null,
         start_date: input.start_date ?? null,
         due_date: input.due_date ? dayToTimestamp(input.due_date) : null,
+        ...(input.estimate_minutes && { estimate_minutes: input.estimate_minutes }),
         position: (last ? Number(last.position) : 0) + POSITION_STEP,
         created_by: ctx.userId,
       })
@@ -376,10 +400,104 @@ export async function createTask(ctx: ApiContext, input: CreateTask) {
   );
   // Before the event, so automations see them.
   await attach(ctx, id, people.slice(1), labels);
+  await applyDetails(ctx, id, details);
   await log(ctx, id, "created");
   await emit(ctx, id, "task_created");
   emailTaskCreated(ctx.db, ctx.userId, id);
   return getTask(ctx, id);
+}
+
+export async function listTemplates(ctx: ApiContext) {
+  return {
+    data: must(
+      await ctx.db
+        .from("task_templates")
+        .select("id, name, project_id, has_dates")
+        .eq("org_id", ctx.orgId)
+        .order("name"),
+    ),
+  };
+}
+
+export async function createFromTemplate(ctx: ApiContext, templateId: string, input: FromTemplate) {
+  requireWrite(ctx);
+  if (!isId(templateId)) throw notFound("Template");
+  const project = await getProject(ctx, input.project_id);
+  if (project.archived) throw invalid("This project is archived.");
+  const statuses = await loadStatuses(ctx, project.id);
+  const taskId = must(
+    await ctx.db.rpc("create_task_from_template", {
+      p_template: templateId,
+      p_project: project.id,
+      p_status: input.status ? findStatus(statuses, input.status) : openStatusId(statuses),
+      p_title: input.title ?? null,
+      p_start: input.start_date ?? null,
+    }),
+  );
+  await log(ctx, taskId, "created");
+  await emit(ctx, taskId, "task_created");
+  emailTaskCreated(ctx.db, ctx.userId, taskId);
+  return getTask(ctx, taskId);
+}
+
+const TIME = `id, started_at, ended_at, note, user:profiles(${PERSON})`;
+type TimeRow = {
+  id: string;
+  started_at: string;
+  ended_at: string | null;
+  note: string | null;
+  user: Person | null;
+};
+const shapeTime = (e: TimeRow) => ({
+  id: e.id,
+  user: e.user && shapePerson(e.user),
+  started_at: e.started_at,
+  ended_at: e.ended_at,
+  /** null while the timer is running. */
+  minutes: e.ended_at && Math.round((Date.parse(e.ended_at) - Date.parse(e.started_at)) / 60_000),
+  note: e.note,
+});
+
+export async function listTime(ctx: ApiContext, taskId: string, page: Page = {}) {
+  const { limit = 50, offset = 0 } = page;
+  const task = await loadTask(ctx, taskId);
+  const rows = must(
+    await ctx.db
+      .from("time_entries")
+      .select(TIME)
+      .eq("task_id", task.id)
+      .order("started_at", { ascending: false })
+      .order("id")
+      .range(offset, offset + limit),
+  ) as unknown as TimeRow[];
+  return {
+    data: rows.slice(0, limit).map(shapeTime),
+    next_offset: rows.length > limit ? offset + limit : null,
+  };
+}
+
+/** Records time for the key's creator. */
+export async function logTime(ctx: ApiContext, taskId: string, input: LogTime) {
+  requireWrite(ctx);
+  const task = await loadTask(ctx, taskId);
+  const length = input.minutes * 60_000;
+  const start = input.started_at ? Date.parse(input.started_at) : Date.now() - length;
+  const entry = must(
+    await ctx.db
+      .from("time_entries")
+      .insert({
+        org_id: ctx.orgId,
+        task_id: task.id,
+        user_id: ctx.userId,
+        started_at: new Date(start).toISOString(),
+        ended_at: new Date(start + length).toISOString(),
+        note: input.note || null,
+      })
+      .select(TIME)
+      .single(),
+  ) as unknown as TimeRow;
+  await log(ctx, task.id, "logged_time", { minutes: input.minutes });
+  return shapeTime(entry);
 }
 
 async function attach(ctx: ApiContext, taskId: string, people: string[], labels: string[]) {
@@ -430,6 +548,14 @@ export async function updateTask(ctx: ApiContext, taskId: string, input: UpdateT
     patch.start_date = input.start_date;
   if (input.due_date !== undefined && input.due_date !== (task.due_date && dayKey(task.due_date)))
     patch.due_date = input.due_date && dayToTimestamp(input.due_date);
+  if (input.estimate_minutes !== undefined) {
+    // Read on its own: the column only exists since migration 0024.
+    const now = must(
+      await ctx.db.from("tasks").select("estimate_minutes").eq("id", task.id).single(),
+    );
+    if (input.estimate_minutes !== now.estimate_minutes)
+      patch.estimate_minutes = input.estimate_minutes;
+  }
   if ("start_date" in patch || "due_date" in patch)
     checkDates(
       "start_date" in patch ? patch.start_date : task.start_date,
@@ -447,7 +573,15 @@ export async function updateTask(ctx: ApiContext, taskId: string, input: UpdateT
     input.labels && (await findLabels(ctx, input.labels)),
   );
 
+  const details = await planDetails(
+    ctx,
+    { id: task.id, projectId: task.project_id, parentId: task.parent_id },
+    input,
+  );
+
   const before = await snapshotTasks(ctx.db, [task.id]);
+  // First, so that finishing a task repeats it with these in place.
+  await applyDetails(ctx, task.id, details);
   const fields = Object.keys(patch) as (keyof Task)[];
   if (fields.length > 0) {
     const saved = await ctx.db
