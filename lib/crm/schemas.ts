@@ -102,7 +102,13 @@ export const contactPatch = z.strictObject(contactFields).partial();
 export const dealInput = z
   .strictObject(dealFields)
   .partial()
-  .extend({ name: dealFields.name, created_at });
+  .extend({
+    name: dealFields.name,
+    created_at,
+    closed_at: moment
+      .optional()
+      .describe("For history brought over: when it was won or lost. Default: now. Ignored for open deals."),
+  });
 export const dealPatch = z.strictObject(dealFields).partial();
 export const activityInput = z
   .strictObject(activityFields)
