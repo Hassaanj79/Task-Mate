@@ -39,6 +39,20 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-brand: var(--brand);
+  --color-primary-solid: var(--primary-solid);
+  --color-primary-solid-hover: var(--primary-solid-hover);
+  --color-border-strong: var(--border-strong);
+  --color-success: var(--success);
+  --color-success-muted: var(--success-muted);
+  --color-warning: var(--warning);
+  --color-warning-muted: var(--warning-muted);
+  --color-info: var(--info);
+  --color-info-muted: var(--info-muted);
+  --shadow-xs: 0 1px 2px rgb(var(--shadow-ink) / 0.04);
+  --shadow-sm: 0 1px 2px rgb(var(--shadow-ink) / 0.04), 0 3px 8px -2px rgb(var(--shadow-ink) / 0.06);
+  --shadow-md: 0 2px 4px rgb(var(--shadow-ink) / 0.04), 0 10px 24px -10px rgb(var(--shadow-ink) / 0.16);
+  --shadow-lg: 0 4px 8px rgb(var(--shadow-ink) / 0.05), 0 20px 44px -18px rgb(var(--shadow-ink) / 0.24);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -49,77 +63,90 @@
 }
 
 /* ============================================================
-   GetRepair palette — warm-light base, brand red (#DE4E34) accent
+   GetRepair palette, taken from the getrepair.co design tokens.
+   #DE4E34 is the brand red (logo, focus rings). Buttons and links
+   use the site's darker #C94229 so text on and in it stays readable.
    ============================================================ */
 :root {
-  --background: oklch(0.991 0.004 70);
-  --foreground: oklch(0.28 0.012 55);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.28 0.012 55);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.28 0.012 55);
-  --primary: #de4e34;
-  --primary-foreground: oklch(0.995 0.005 60);
-  --secondary: oklch(0.965 0.008 65);
-  --secondary-foreground: oklch(0.44 0.012 55);
-  --muted: oklch(0.985 0.005 70);
-  --muted-foreground: oklch(0.585 0.012 60);
-  --accent: oklch(0.95 0.03 36);
-  --accent-foreground: oklch(0.49 0.15 33);
-  --destructive: oklch(0.6 0.18 25);
-  --border: oklch(0.925 0.006 65);
-  --border-strong: oklch(0.885 0.008 65);
-  --input: oklch(0.925 0.006 65);
+  --background: #fafaf8;
+  --foreground: #141414;
+  --card: #ffffff;
+  --card-foreground: #141414;
+  --popover: #ffffff;
+  --popover-foreground: #141414;
+  --brand: #de4e34;
+  --primary: #c94229;
+  --primary-foreground: #ffffff;
+  /* Solid button fill: the same red in both themes, as on the site. */
+  --primary-solid: #c94229;
+  --primary-solid-hover: #a8361f;
+  --secondary: #eeede9;
+  --secondary-foreground: #3d3d3b;
+  --muted: #f5f4f1;
+  --muted-foreground: #6b6b6b;
+  --accent: #fbefed;
+  --accent-foreground: #a8361f;
+  --destructive: #b42318;
+  --success: #1a7a4a;
+  --success-muted: #ecfdf3;
+  --warning: #b45309;
+  --warning-muted: #fff7ed;
+  --info: #1e5fa0;
+  --info-muted: #eff6ff;
+  --border: #e5e4e0;
+  --border-strong: #c9c8c3;
+  --input: #e5e4e0;
   --ring: #de4e34;
   --chart-1: #de4e34;
-  --chart-2: oklch(0.62 0.13 250);
-  --chart-3: oklch(0.64 0.13 155);
-  --chart-4: oklch(0.7 0.13 70);
+  --chart-2: #1e5fa0;
+  --chart-3: #1a7a4a;
+  --chart-4: #b45309;
   --chart-5: oklch(0.6 0.14 300);
   --radius: 0.75rem;
-  --sidebar: oklch(0.982 0.006 70);
-  --sidebar-foreground: oklch(0.28 0.012 55);
-  --sidebar-primary: #de4e34;
-  --sidebar-primary-foreground: oklch(0.995 0.005 60);
-  --sidebar-accent: oklch(0.95 0.03 36);
-  --sidebar-accent-foreground: oklch(0.49 0.15 33);
-  --sidebar-border: oklch(0.925 0.006 65);
-  --sidebar-ring: #de4e34;
+  --shadow-ink: 20 20 20;
+  --sidebar: #1c1c1a;
+  --sidebar-foreground: #fafaf8;
+  --sidebar-primary: #f26b52;
+  --sidebar-primary-foreground: #141414;
+  --sidebar-accent: #2b2b29;
+  --sidebar-accent-foreground: #fafaf8;
+  --sidebar-border: #333330;
+  --sidebar-ring: #f26b52;
 }
 
+/* Also set on the sidebar itself, which is charcoal in both themes. */
 .dark {
-  --background: oklch(0.205 0.008 65);
-  --foreground: oklch(0.93 0.006 70);
-  --card: oklch(0.245 0.009 65);
-  --card-foreground: oklch(0.93 0.006 70);
-  --popover: oklch(0.245 0.009 65);
-  --popover-foreground: oklch(0.93 0.006 70);
-  --primary: oklch(0.7 0.16 34);
-  --primary-foreground: oklch(0.18 0.01 60);
-  --secondary: oklch(0.29 0.01 65);
-  --secondary-foreground: oklch(0.82 0.008 70);
-  --muted: oklch(0.225 0.009 65);
-  --muted-foreground: oklch(0.66 0.01 65);
-  --accent: oklch(0.33 0.06 34);
-  --accent-foreground: oklch(0.8 0.11 36);
-  --destructive: oklch(0.7 0.18 25);
-  --border: oklch(0.32 0.01 65);
-  --border-strong: oklch(0.4 0.012 65);
-  --input: oklch(0.32 0.01 65);
-  --ring: oklch(0.7 0.16 34);
-  --chart-1: oklch(0.7 0.16 34);
-  --chart-2: oklch(0.62 0.13 250);
-  --chart-3: oklch(0.64 0.13 155);
-  --chart-4: oklch(0.7 0.13 70);
-  --chart-5: oklch(0.6 0.14 300);
-  --sidebar: oklch(0.19 0.008 65);
-  --sidebar-foreground: oklch(0.93 0.006 70);
-  --sidebar-primary: oklch(0.7 0.16 34);
-  --sidebar-primary-foreground: oklch(0.18 0.01 60);
-  --sidebar-accent: oklch(0.33 0.06 34);
-  --sidebar-accent-foreground: oklch(0.8 0.11 36);
-  --sidebar-border: oklch(0.32 0.01 65);
-  --sidebar-ring: oklch(0.7 0.16 34);
+  --background: #141414;
+  --foreground: #fafaf8;
+  --card: #1c1c1a;
+  --card-foreground: #fafaf8;
+  --popover: #232321;
+  --popover-foreground: #fafaf8;
+  --primary: #f26b52;
+  --primary-foreground: #141414;
+  --secondary: #2b2b29;
+  --secondary-foreground: #c9c8c3;
+  --muted: #232321;
+  --muted-foreground: #a3a29e;
+  --accent: #331b18;
+  --accent-foreground: #f58a75;
+  --destructive: #f97066;
+  --success: #4ade80;
+  --success-muted: #15261e;
+  --warning: #fbbf24;
+  --warning-muted: #311f12;
+  --info: #60a5fa;
+  --info-muted: #16212d;
+  --border: #333330;
+  --border-strong: #4a4a46;
+  --input: #3d3d3b;
+  --ring: #f26b52;
+  --chart-1: #f26b52;
+  --chart-2: #60a5fa;
+  --chart-3: #4ade80;
+  --chart-4: #fbbf24;
+  --chart-5: oklch(0.72 0.13 300);
+  --shadow-ink: 0 0 0;
 }
 
 @layer base {
@@ -131,6 +158,14 @@
   }
   html {
     @apply font-sans;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--brand) 22%, transparent);
   }
 }
 

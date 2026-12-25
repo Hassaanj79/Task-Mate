@@ -94,16 +94,16 @@ export function SidebarContent({
   const roots = childrenOf.get(null) ?? [];
 
   return (
-    <div className="flex h-full flex-col bg-sidebar">
+    <div className="dark flex h-full flex-col bg-sidebar text-sidebar-foreground">
       {/* Top: org switcher + collapse toggle */}
-      <div className={cn("flex gap-1 pt-2.5", c ? "flex-col items-center px-1.5" : "items-center px-2.5")}>
+      <div className={cn("flex gap-1 pt-2.5", c ? "flex-col items-center px-1.5" : "items-center px-2.5 max-md:pr-12")}>
         <div className={c ? "" : "min-w-0 grow"}>
           <OrgSwitcher orgs={orgs} activeSlug={activeSlug} collapsed={c} />
         </div>
         <button
           onClick={toggleCollapsed}
           title={c ? "Expand sidebar" : "Collapse sidebar"}
-          className="hidden size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground md:flex"
+          className="hidden size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:bg-sidebar-accent hover:text-foreground md:flex"
         >
           {c ? <PanelLeft className="size-[18px]" /> : <PanelLeftClose className="size-[18px]" />}
         </button>
@@ -115,14 +115,14 @@ export function SidebarContent({
           <button
             onClick={() => setSearchOpen(true)}
             title="Search (⌘K)"
-            className="flex w-full items-center justify-center rounded-md border bg-card py-1.5 text-muted-foreground shadow-sm transition hover:text-foreground"
+            className="flex w-full items-center justify-center rounded-md border bg-sidebar-accent/60 py-1.5 text-muted-foreground shadow-sm transition hover:text-foreground"
           >
             <Search className="size-[16px]" />
           </button>
         ) : (
           <button
             onClick={() => setSearchOpen(true)}
-            className="flex w-full items-center gap-2 rounded-md border bg-card px-2.5 py-1.5 text-[13px] font-medium text-muted-foreground shadow-sm transition hover:text-foreground"
+            className="flex w-full items-center gap-2 rounded-md border bg-sidebar-accent/60 px-2.5 py-1.5 text-[13px] font-medium text-muted-foreground shadow-sm transition hover:text-foreground"
           >
             <Search className="size-[15px]" />
             <span className="grow text-left">Search…</span>
@@ -147,7 +147,7 @@ export function SidebarContent({
       {/* Projects */}
       <div className={cn("flex items-center justify-between pb-1.5 pt-4", c ? "px-2" : "px-[18px]")}>
         {!c && (
-          <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground/70">
+          <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
             Projects
           </span>
         )}
@@ -156,7 +156,7 @@ export function SidebarContent({
             onClick={() => setCreateOpen(true)}
             title="New project"
             className={cn(
-              "flex size-5 items-center justify-center rounded text-muted-foreground transition hover:bg-accent hover:text-accent-foreground",
+              "flex size-5 items-center justify-center rounded text-muted-foreground transition hover:bg-sidebar-accent hover:text-foreground",
               c && "mx-auto",
             )}
           >
@@ -197,7 +197,7 @@ export function SidebarContent({
         {!c && (
           <button
             onClick={() => toast("Help center", { icon: <HelpCircle className="size-4" /> })}
-            className="flex items-center gap-2.5 rounded-md px-2.5 py-[7px] text-left text-[13.5px] font-medium text-muted-foreground transition hover:bg-accent/60 hover:text-foreground"
+            className="flex items-center gap-2.5 rounded-md px-2.5 py-[7px] text-left text-[13.5px] font-medium text-muted-foreground transition hover:bg-sidebar-accent/70 hover:text-foreground"
           >
             <HelpCircle className="size-[17px] text-muted-foreground" />
             Help &amp; feedback
@@ -292,7 +292,7 @@ function SidebarProjectItem({
           title={project.name}
           className={cn(
             "flex items-center justify-center rounded-md py-2 transition",
-            active ? "bg-accent" : "hover:bg-accent/60",
+            active ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/70",
           )}
         >
           <ProjectIcon
@@ -354,8 +354,8 @@ function SidebarProjectItem({
       className={cn(
         "group relative flex min-w-0 items-center rounded-md transition",
         active
-          ? "bg-accent font-semibold text-foreground"
-          : "font-medium text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+          ? "bg-sidebar-accent font-semibold text-foreground"
+          : "font-medium text-muted-foreground hover:bg-sidebar-accent/70 hover:text-foreground",
       )}
       style={{ marginLeft: depth * 12 }}
     >
@@ -494,8 +494,8 @@ function NavItem({
         className={cn(
           "relative flex items-center justify-center rounded-md py-2 transition",
           active
-            ? "bg-accent text-primary"
-            : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+            ? "bg-sidebar-accent text-primary"
+            : "text-muted-foreground hover:bg-sidebar-accent/70 hover:text-foreground",
         )}
       >
         {icon}
@@ -512,8 +512,8 @@ function NavItem({
       className={cn(
         "relative flex items-center gap-2.5 rounded-md px-2.5 py-[7px] text-[13.5px] transition",
         active
-          ? "bg-accent font-semibold text-foreground"
-          : "font-medium text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+          ? "bg-sidebar-accent font-semibold text-foreground"
+          : "font-medium text-muted-foreground hover:bg-sidebar-accent/70 hover:text-foreground",
       )}
     >
       {active && (
@@ -524,7 +524,7 @@ function NavItem({
       </span>
       <span className="grow truncate">{label}</span>
       {count != null && count > 0 && (
-        <span className="rounded-full bg-secondary px-1.5 text-[11px] font-semibold text-muted-foreground">
+        <span className="rounded-full bg-white/10 px-1.5 text-[11px] font-semibold tabular-nums text-secondary-foreground">
           {count}
         </span>
       )}

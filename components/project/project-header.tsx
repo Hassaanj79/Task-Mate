@@ -65,7 +65,7 @@ export function ProjectHeader({
         className={cn(
           "flex shrink-0 items-center gap-1.5 border-b-2 px-1 pb-2 pt-1 text-sm font-medium transition-colors",
           active
-            ? "border-foreground text-foreground"
+            ? "border-primary text-foreground"
             : "border-transparent text-muted-foreground hover:text-foreground",
         )}
       >
@@ -83,7 +83,7 @@ export function ProjectHeader({
           onClick={() => writable && setEditOpen(true)}
           disabled={!writable}
           title={writable ? "Rename / edit project" : undefined}
-          className="group flex min-w-0 items-center gap-2.5 text-lg font-semibold tracking-tight disabled:cursor-default"
+          className="group flex min-w-0 items-center gap-2.5 text-xl font-semibold tracking-[-0.025em] disabled:cursor-default"
         >
           <span
             className="flex size-7 shrink-0 items-center justify-center rounded-lg"

@@ -33,10 +33,10 @@ export default function DownloadPage() {
       </header>
 
       <section className="mx-auto flex w-full max-w-[680px] grow flex-col items-center justify-center px-6 py-12 text-center">
-        <span className="rounded-full border px-3 py-1 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+        <span className="rounded-full border px-3 py-1 bg-card text-xs font-medium text-secondary-foreground">
           Desktop App
         </span>
-        <h1 className="mt-5 text-4xl font-bold tracking-tight sm:text-5xl">
+        <h1 className="mt-5 text-4xl font-medium leading-[1.06] tracking-[-0.042em] sm:text-6xl">
           {PRODUCT}, right on your desktop
         </h1>
         <p className="mt-4 max-w-[460px] text-base text-muted-foreground">

@@ -274,7 +274,7 @@ function Section({ title, action, children }: { title: string; action?: React.Re
   return (
     <div className="space-y-2 rounded-xl border bg-muted/30 p-3">
       <div className="flex items-center justify-between">
-        <span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{title}</span>
+        <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{title}</span>
         {action}
       </div>
       {children}

@@ -132,7 +132,7 @@ function Section({
   return (
     <div className="space-y-2.5">
       <div className="flex items-center gap-2">
-        <span className="text-[13px] font-bold">{title}</span>
+        <span className="text-[13px] font-semibold">{title}</span>
         <span className="rounded-full bg-secondary px-1.5 text-xs font-semibold text-muted-foreground">
           {count}
         </span>

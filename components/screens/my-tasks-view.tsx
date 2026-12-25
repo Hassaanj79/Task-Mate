@@ -86,7 +86,7 @@ export function MyTasksView({
               <div key={g.id} className="space-y-2.5">
                 <div className="flex items-center gap-2">
                   <span
-                    className={`flex items-center gap-1.5 text-[13px] font-bold ${
+                    className={`flex items-center gap-1.5 text-[13px] font-semibold ${
                       g.danger ? "text-destructive" : "text-foreground"
                     }`}
                   >
@@ -109,7 +109,7 @@ export function MyTasksView({
                       {t.done ? (
                         <CheckCircle2
                           className="size-[18px] shrink-0"
-                          style={{ color: "oklch(0.64 0.13 155)" }}
+                          style={{ color: "var(--success)" }}
                         />
                       ) : (
                         <Circle

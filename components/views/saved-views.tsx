@@ -115,7 +115,7 @@ export function SavedViews({ base }: { base: string }) {
             className={cn(
               "flex shrink-0 items-center border-b-2 pb-2 pt-1 text-sm font-medium",
               on
-                ? "border-foreground text-foreground"
+                ? "border-primary text-foreground"
                 : "border-transparent text-muted-foreground",
             )}
           >

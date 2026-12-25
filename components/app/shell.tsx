@@ -27,7 +27,7 @@ function ShellInner({ children }: { children: React.ReactNode }) {
     <div className="flex h-dvh overflow-hidden">
       {/* Desktop sidebar */}
       <aside
-        className={`hidden shrink-0 border-r transition-[width] duration-200 md:block ${
+        className={`hidden shrink-0 transition-[width] duration-200 md:block ${
           collapsed ? "w-14" : "w-[248px]"
         }`}
       >
@@ -36,7 +36,7 @@ function ShellInner({ children }: { children: React.ReactNode }) {
 
       {/* Mobile sidebar */}
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetContent side="left" className="w-[272px] p-0">
+        <SheetContent side="left" className="w-[272px] dark border-r-0 bg-sidebar p-0 text-foreground">
           <SheetTitle className="sr-only">Navigation</SheetTitle>
           <SidebarContent onNavigate={() => setMobileOpen(false)} />
         </SheetContent>

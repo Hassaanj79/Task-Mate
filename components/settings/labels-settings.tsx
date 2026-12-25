@@ -68,7 +68,7 @@ export function LabelsSettings({
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between">
-        <h1 className="text-[21px] font-bold tracking-tight">Types</h1>
+        <h1 className="text-[21px] font-semibold tracking-[-0.025em]">Types</h1>
         <Button size="sm" onClick={() => setAdding(true)}>
           <Plus className="size-4" /> New type
         </Button>
@@ -112,7 +112,7 @@ export function LabelsSettings({
       )}
 
       <div className="overflow-hidden rounded-[var(--radius)] border bg-card shadow-sm">
-        <div className="flex items-center gap-3 border-b bg-muted/40 px-4 py-2.5 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+        <div className="flex items-center gap-3 border-b bg-muted/40 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
           <span className="w-[26px]" />
           <span className="flex-1 max-w-[280px]">Name</span>
           <span className="flex-1">Preview</span>

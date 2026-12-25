@@ -96,7 +96,7 @@ export function AutomationsManager({
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-[21px] font-bold tracking-tight">Automations</h1>
+          <h1 className="text-[21px] font-semibold tracking-[-0.025em]">Automations</h1>
           <p className="text-sm text-muted-foreground">
             Run actions automatically when things happen — like ClickUp, Jira, or Notion.
           </p>
@@ -108,7 +108,7 @@ export function AutomationsManager({
 
       {/* Recipe gallery */}
       <div>
-        <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
           Start from a recipe
         </p>
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -134,7 +134,7 @@ export function AutomationsManager({
 
       {/* Existing automations */}
       <div className="space-y-2">
-        <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
           Your automations ({automations.length})
         </p>
         {automations.length === 0 ? (

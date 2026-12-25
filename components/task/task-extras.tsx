@@ -15,7 +15,7 @@ export function ExtrasBadges({ extras, done }: { extras?: TaskExtras; done: bool
       {waiting_on > 0 && !done && (
         <span
           title={`Waiting on ${waiting_on} ${waiting_on === 1 ? "task" : "tasks"}`}
-          className={cn(badge, "text-amber-700 dark:text-amber-400")}
+          className={cn(badge, "text-warning")}
         >
           <Hourglass className="size-3.5" />
           {waiting_on}

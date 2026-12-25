@@ -56,7 +56,7 @@ export function RunHistory({
               {runs.map((r) => (
                 <div key={r.id} className="flex items-center gap-2.5 rounded-md px-2 py-2 text-sm">
                   {r.status === "success" ? (
-                    <CheckCircle2 className="size-4 shrink-0" style={{ color: "oklch(0.64 0.13 155)" }} />
+                    <CheckCircle2 className="size-4 shrink-0" style={{ color: "var(--success)" }} />
                   ) : (
                     <XCircle className="size-4 shrink-0 text-destructive" />
                   )}

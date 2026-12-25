@@ -274,7 +274,7 @@ export function BoardView(props: ProjectViewProps) {
                   className="size-2.5 rounded-full"
                   style={{ backgroundColor: activeColumn.color ?? "#94a3b8" }}
                 />
-                <span className="text-[13px] font-bold">{activeColumn.name}</span>
+                <span className="text-[13px] font-semibold">{activeColumn.name}</span>
               </div>
             </div>
           ) : null}

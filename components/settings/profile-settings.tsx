@@ -56,14 +56,14 @@ export function ProfileSettings({
   return (
     <div className="space-y-7">
       <div>
-        <h1 className="text-[21px] font-bold tracking-tight">Profile</h1>
+        <h1 className="text-[21px] font-semibold tracking-[-0.025em]">Profile</h1>
         <p className="text-sm text-muted-foreground">
           Your personal information across every workspace.
         </p>
       </div>
 
       <div className="space-y-3 border-b pb-6">
-        <h2 className="text-[15px] font-bold">Photo</h2>
+        <h2 className="text-[15px] font-semibold">Photo</h2>
         <ImageUpload
           bucket="avatars"
           pathPrefix={profile.id}
@@ -145,7 +145,7 @@ export function ProfileSettings({
       {profile.email_notifications !== undefined && (
         <div className="flex max-w-2xl items-center justify-between gap-6 border-t pt-6">
           <div>
-            <Label htmlFor="task-emails" className="text-[15px] font-bold">
+            <Label htmlFor="task-emails" className="text-[15px] font-semibold">
               Task emails
             </Label>
             <p className="text-sm text-muted-foreground">

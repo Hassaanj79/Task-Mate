@@ -20,7 +20,7 @@ export function Topbar({
 }) {
   const { profile, setMobileOpen } = useShell();
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b bg-card px-4 md:px-5">
+    <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b bg-background px-4 md:px-5">
       <div className="flex min-w-0 items-center gap-2.5">
         <Button
           variant="ghost"
@@ -32,7 +32,7 @@ export function Topbar({
         </Button>
         {icon}
         {title && (
-          <h1 className="truncate text-[15.5px] font-bold tracking-tight">
+          <h1 className="truncate text-[15.5px] font-semibold tracking-[-0.02em]">
             {title}
           </h1>
         )}

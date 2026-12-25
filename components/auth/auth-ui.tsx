@@ -9,7 +9,7 @@ import { Logo } from "@/components/brand/logo";
 export function SubmitButton({ label }: { label: string }) {
   const { pending } = useFormStatus();
   return (
-    <Button type="submit" size="lg" className="mt-1 w-full" disabled={pending}>
+    <Button type="submit" size="lg" className="mt-1 h-11 w-full rounded-xl" disabled={pending}>
       {pending ? (
         <Loader2 className="size-[18px] animate-spin" />
       ) : (
@@ -98,7 +98,7 @@ export function Notice({ tone, children }: { tone: "info" | "error"; children: R
       className={
         tone === "error"
           ? "rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive"
-          : "rounded-md bg-blue-50 px-3 py-2 text-sm text-blue-700 dark:bg-blue-950 dark:text-blue-300"
+          : "rounded-md bg-info-muted px-3 py-2 text-sm text-info"
       }
     >
       {children}
@@ -120,7 +120,7 @@ export function AuthCard({
     <main className="flex min-h-dvh items-center justify-center bg-background p-6">
       <div className="w-full max-w-[360px]">
         <Logo markClassName="size-10" textClassName="text-[26px]" />
-        <h1 className="mt-8 text-[25px] font-bold tracking-tight">{title}</h1>
+        <h1 className="mt-8 text-[28px] font-medium tracking-[-0.035em]">{title}</h1>
         <p className="mb-6 mt-1.5 text-sm text-muted-foreground">{description}</p>
         <div className="space-y-4">{children}</div>
       </div>

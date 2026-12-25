@@ -45,7 +45,7 @@ export function NotificationsBell() {
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 p-0">
         <div className="flex items-center justify-between border-b px-3 py-2.5">
-          <span className="text-[13px] font-bold">Notifications</span>
+          <span className="text-[13px] font-semibold">Notifications</span>
           <Link
             href={`/${activeSlug}/inbox`}
             className="text-[11.5px] font-semibold text-primary"

@@ -34,7 +34,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       <div className="flex grow items-center justify-center overflow-y-auto p-6">
         <div className="w-full max-w-[360px]">
           <Logo markClassName="size-10" textClassName="text-[26px]" />
-          <h1 className="mt-8 text-[25px] font-bold tracking-tight">
+          <h1 className="mt-8 text-[28px] font-medium tracking-[-0.035em]">
             {isSignup ? "Create your account" : "Welcome back"}
           </h1>
           <p className="mb-6 mt-1.5 text-sm text-muted-foreground">
@@ -101,15 +101,11 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
 
       {/* Right: decorative panel */}
       <div
-        className="relative hidden w-[46%] max-w-[620px] flex-col justify-center overflow-hidden border-l p-10 lg:flex"
-        style={{
-          background:
-            "linear-gradient(150deg, var(--accent) 0%, color-mix(in oklch, var(--accent) 50%, var(--background)) 60%, var(--background) 100%)",
-        }}
+        className="dark relative m-3 hidden w-[46%] max-w-[680px] flex-col justify-center overflow-hidden rounded-3xl bg-background p-10 text-foreground lg:flex"
       >
         <div className="mx-auto flex max-w-[440px] flex-col gap-5">
-          <p className="text-2xl font-semibold leading-snug tracking-tight">
-            One calm place to see what&apos;s next.
+          <p className="text-[40px] font-medium leading-[1.06] tracking-[-0.042em]">
+            One calm place to see <span className="text-primary">what&apos;s next.</span>
           </p>
           <p className="text-sm text-muted-foreground">
             {APP_NAME} is where the GetRepair team plans, assigns and tracks its work.
@@ -123,15 +119,15 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
 
 function MiniBoard() {
   const cols = [
-    { name: "To Do", color: "oklch(0.6 0.14 300)", cards: ["Review intake form", "Plan next release"] },
-    { name: "In Progress", color: "oklch(0.62 0.13 250)", cards: ["Ticket search"] },
-    { name: "Done", color: "oklch(0.64 0.13 155)", cards: ["Update pricing page"] },
+    { name: "To Do", color: "var(--muted-foreground)", cards: ["Review intake form", "Plan next release"] },
+    { name: "In Progress", color: "var(--primary)", cards: ["Ticket search"] },
+    { name: "Done", color: "var(--success)", cards: ["Update pricing page"] },
   ];
   return (
     <div className="mt-3 flex items-start gap-2.5 rounded-[var(--radius-md)] border bg-card p-3.5 shadow-md">
       {cols.map((c) => (
         <div key={c.name} className="flex min-w-0 flex-1 flex-col gap-2">
-          <div className="flex items-center gap-1.5 text-[11px] font-bold text-secondary-foreground">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-secondary-foreground">
             <span className="size-[7px] rounded-full" style={{ backgroundColor: c.color }} />
             {c.name}
           </div>

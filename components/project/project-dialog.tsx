@@ -100,7 +100,7 @@ export function ProjectDialog({
         <div className="flex flex-col gap-[18px] p-6">
           <div className="flex items-center justify-between">
             <div className="flex flex-col">
-              <DialogTitle className="text-[17px] font-bold">
+              <DialogTitle className="text-[17px] font-semibold">
                 {editing ? "Edit project" : isSub ? "New sub-project" : "New project"}
               </DialogTitle>
               {isSub && parentName && (

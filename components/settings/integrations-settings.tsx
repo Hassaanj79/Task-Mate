@@ -104,7 +104,7 @@ export function IntegrationsSettings({
       {missing.length > 0 && (
         <div
           role="status"
-          className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300"
+          className="rounded-lg border border-warning/30 bg-warning-muted p-3 text-sm text-warning"
         >
           The API isn&apos;t ready yet. Still to do: {missing.join(", and ")}.
         </div>

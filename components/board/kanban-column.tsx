@@ -159,10 +159,10 @@ export function KanbanColumn({
                   setRenaming(false);
                 }
               }}
-              className="w-28 rounded border bg-card px-1 text-[13px] font-bold outline-none"
+              className="w-28 rounded border bg-card px-1 text-[13px] font-semibold outline-none"
             />
           ) : (
-            <span className="truncate text-[13px] font-bold">{status.name}</span>
+            <span className="truncate text-[13px] font-semibold">{status.name}</span>
           )}
           <span className="rounded-full bg-secondary px-1.5 text-xs font-semibold text-muted-foreground">
             {tasks.length}
@@ -217,7 +217,7 @@ export function KanbanColumn({
           "flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto rounded-[var(--radius)] p-1.5 transition-colors",
           isOver
             ? "border-[1.5px] border-primary/30 bg-accent"
-            : "border-[1.5px] border-transparent",
+            : "border-[1.5px] border-transparent bg-muted dark:bg-card",
         )}
       >
         <SortableContext
@@ -236,7 +236,7 @@ export function KanbanColumn({
         {writable && !adding && tasks.length === 0 && (
           <button
             onClick={() => onStartAdd(status.id)}
-            className="flex items-center justify-center gap-1.5 rounded-[var(--radius)] border-[1.5px] border-dashed px-3 py-3 text-xs font-medium text-muted-foreground transition hover:border-primary hover:text-accent-foreground"
+            className="flex items-center justify-center gap-1.5 rounded-[var(--radius)] border-[1.5px] border-dashed px-3 py-3 text-xs font-medium text-muted-foreground transition hover:border-primary hover:bg-card hover:text-accent-foreground"
             style={{ borderColor: "var(--border-strong)" }}
           >
             <Plus className="size-4" /> Add task

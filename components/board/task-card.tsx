@@ -166,7 +166,7 @@ export function TaskCard({
       {...listeners}
       onClick={() => setOpenTaskId(task.id)}
       className={cn(
-        "group relative cursor-pointer rounded-lg border bg-card p-3 shadow-sm transition hover:border-foreground/20",
+        "group relative cursor-pointer rounded-lg border bg-card p-3 shadow-sm dark:bg-popover transition hover:border-border-strong hover:shadow-md",
         isDragging && !overlay && "opacity-40",
         overlay && "rotate-2 shadow-lg",
       )}

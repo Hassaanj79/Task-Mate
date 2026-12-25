@@ -120,7 +120,7 @@ export function DueDateBadge({
         !done && label.overdue
           ? "bg-destructive/10 text-destructive"
           : !done && label.soon
-            ? "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400"
+            ? "bg-warning-muted text-warning"
             : "bg-muted text-muted-foreground",
       )}
     >

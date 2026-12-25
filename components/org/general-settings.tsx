@@ -46,7 +46,7 @@ function Section({
   return (
     <div className="space-y-3 border-b pb-6">
       <div>
-        <h2 className="text-[15px] font-bold">{title}</h2>
+        <h2 className="text-[15px] font-semibold">{title}</h2>
         {desc && <p className="text-[13px] text-muted-foreground">{desc}</p>}
       </div>
       {children}
@@ -86,7 +86,7 @@ export function GeneralSettings({
   return (
     <div className="space-y-7">
       <div>
-        <h1 className="text-[21px] font-bold tracking-tight">General</h1>
+        <h1 className="text-[21px] font-semibold tracking-[-0.025em]">General</h1>
         <p className="text-sm text-muted-foreground">
           Manage your workspace profile and details.
         </p>
@@ -206,7 +206,7 @@ export function GeneralSettings({
       {deletable && (
         <div className="space-y-3 rounded-[var(--radius)] border border-destructive/40 bg-destructive/5 p-5">
           <div>
-            <h2 className="text-[15px] font-bold text-destructive">Danger zone</h2>
+            <h2 className="text-[15px] font-semibold text-destructive">Danger zone</h2>
             <p className="text-[13px] text-muted-foreground">
               Permanently delete this workspace and everything in it. This cannot
               be undone.

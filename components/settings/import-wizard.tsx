@@ -180,7 +180,7 @@ export function ImportWizard({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-[21px] font-bold tracking-tight">Import tasks</h1>
+        <h1 className="text-[21px] font-semibold tracking-[-0.025em]">Import tasks</h1>
         <p className="text-sm text-muted-foreground">
           Upload a CSV from Notion, ClickUp, or Jira. It becomes a project —
           missing statuses are created as new columns, tags become types.
@@ -264,7 +264,7 @@ export function ImportWizard({
 
           {/* Mapping */}
           <div className="space-y-2">
-            <span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
               Map columns
             </span>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -295,7 +295,7 @@ export function ImportWizard({
 
           {/* Preview */}
           <div className="space-y-2">
-            <span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
               Preview
             </span>
             <div className="overflow-x-auto rounded-lg border">

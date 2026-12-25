@@ -42,7 +42,7 @@ export function SettingsLayout({ children }: { children: React.ReactNode }) {
       />
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <nav className="hidden w-52 shrink-0 flex-col gap-0.5 border-r bg-muted/40 p-3 sm:flex">
-          <span className="px-2.5 pb-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground/70">
+          <span className="px-2.5 pb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">
             Workspace
           </span>
           {items.map((it) => {

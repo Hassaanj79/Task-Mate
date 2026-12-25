@@ -48,12 +48,12 @@ export function OrgSwitcher({
           {collapsed ? (
             <button
               title={active?.name}
-              className="flex items-center justify-center rounded-[10px] p-1 transition hover:bg-accent/60"
+              className="flex items-center justify-center rounded-[10px] p-1 transition hover:bg-sidebar-accent"
             >
               <OrgAvatar org={active} size={30} radius={9} fontSize={13} />
             </button>
           ) : (
-            <button className="flex w-full items-center gap-2.5 rounded-[10px] p-2 text-left transition hover:bg-accent/60">
+            <button className="flex w-full items-center gap-2.5 rounded-[10px] p-2 text-left transition hover:bg-sidebar-accent">
               <OrgAvatar org={active} size={30} radius={9} fontSize={13} />
               <span className="flex min-w-0 grow flex-col">
                 <span className="truncate text-[13.5px] font-semibold">

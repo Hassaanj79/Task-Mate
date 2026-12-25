@@ -38,6 +38,7 @@ import { ProjectDialog } from "@/components/project/project-dialog";
 import { ProjectIcon } from "@/components/project/project-icon";
 import { AvatarStack } from "@/components/task/task-bits";
 import { setProjectArchived, deleteProject } from "@/lib/actions/projects";
+import { cn } from "@/lib/utils";
 import { canWrite } from "@/lib/rbac";
 import { toast } from "sonner";
 import type { OrgRole, Profile, Project } from "@/lib/database.types";
@@ -119,8 +120,8 @@ export function ProjectGrid({
     <div className="space-y-7">
       {/* Greeting */}
       <div>
-        <p className="text-xs font-semibold text-muted-foreground">{today}</p>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight">
+        <p className="text-xs font-medium text-muted-foreground">{today}</p>
+        <h1 className="mt-1 text-[28px] font-medium leading-tight tracking-[-0.035em]">
           {greeting}, {userName} <span className="align-middle">👋</span>
         </h1>
       </div>
@@ -129,25 +130,25 @@ export function ProjectGrid({
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard
           icon={<CheckSquare className="size-[18px]" />}
-          tint="var(--primary)"
+          featured
           value={stats.assignedToMe}
           label="Assigned to me"
         />
         <StatCard
           icon={<Clock className="size-[18px]" />}
-          tint="oklch(0.7 0.13 70)"
+          tint="var(--warning)"
           value={stats.dueSoon}
           label="Due this week"
         />
         <StatCard
           icon={<TrendingUp className="size-[18px]" />}
-          tint="oklch(0.64 0.13 155)"
+          tint="var(--success)"
           value={stats.completed}
           label="Completed"
         />
         <StatCard
           icon={<FolderKanban className="size-[18px]" />}
-          tint="oklch(0.6 0.14 300)"
+          tint="var(--info)"
           value={stats.projectCount}
           label="Active projects"
         />
@@ -156,7 +157,7 @@ export function ProjectGrid({
       {/* Projects */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold">
+          <h2 className="text-lg font-semibold tracking-[-0.02em]">
             Projects{" "}
             <span className="font-semibold text-muted-foreground">
               {active.length}
@@ -274,28 +275,40 @@ export function ProjectGrid({
 
 function StatCard({
   icon,
-  tint,
+  tint = "var(--primary)",
+  featured = false,
   value,
   label,
 }: {
   icon: React.ReactNode;
-  tint: string;
+  tint?: string;
+  /** The one solid red tile, like the feature card on getrepair.co. */
+  featured?: boolean;
   value: number;
   label: string;
 }) {
   return (
-    <div className="group rounded-xl border bg-card p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+    <div
+      className={cn(
+        "group rounded-2xl border p-[18px] shadow-sm transition hover:-translate-y-0.5 hover:shadow-md",
+        featured ? "border-transparent bg-primary-solid text-white" : "bg-card",
+      )}
+    >
       <div className="flex items-start justify-between">
         <span
           className="flex size-9 items-center justify-center rounded-[10px]"
-          style={{ backgroundColor: `color-mix(in oklch, ${tint} 14%, var(--card))`, color: tint }}
+          style={
+            featured
+              ? { backgroundColor: "rgb(255 255 255 / 0.16)" }
+              : { backgroundColor: `color-mix(in oklch, ${tint} 12%, var(--card))`, color: tint }
+          }
         >
           {icon}
         </span>
-        <ArrowUpRight className="size-4 text-muted-foreground opacity-0 transition group-hover:opacity-100" />
+        <ArrowUpRight className="size-4 opacity-0 transition group-hover:opacity-100" />
       </div>
-      <p className="mt-3 text-2xl font-bold leading-none tracking-tight">{value}</p>
-      <p className="mt-1 text-[13px] font-medium text-muted-foreground">{label}</p>
+      <p className="mt-4 text-[30px] font-medium leading-none tracking-[-0.04em] tabular-nums">{value}</p>
+      <p className={cn("mt-1.5 text-[13px] font-medium", featured ? "text-white" : "text-muted-foreground")}>{label}</p>
     </div>
   );
 }
@@ -315,12 +328,12 @@ function ProjectCard({
   onArchive: () => void;
   onDelete: () => void;
 }) {
-  const color = project.color ?? "#6366f1";
+  const color = project.color ?? "var(--brand)";
   const href = `/${orgSlug}/projects/${project.id}/board`;
   const greenDone = project.pct >= 70;
 
   return (
-    <div className="group relative overflow-hidden rounded-xl border bg-card shadow-sm transition hover:-translate-y-0.5 hover:border-foreground/15 hover:shadow-md">
+    <div className="group relative overflow-hidden rounded-2xl border bg-card shadow-sm transition hover:-translate-y-0.5 hover:border-border-strong hover:shadow-md">
       <span
         className="absolute inset-x-0 top-0 h-[3px] opacity-70 transition group-hover:opacity-100"
         style={{ backgroundColor: color }}
@@ -390,16 +403,16 @@ function ProjectCard({
         <Link href={href} className="block space-y-2">
           <div className="flex items-center justify-between text-xs font-semibold">
             <span className="text-muted-foreground">Progress</span>
-            <span style={{ color: greenDone ? "oklch(0.64 0.13 155)" : undefined }}>
+            <span style={{ color: greenDone ? "var(--success)" : undefined }}>
               {project.pct}%
             </span>
           </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+          <div className="h-1.5 overflow-hidden rounded-full bg-secondary">
             <div
               className="h-full rounded-full transition-all"
               style={{
                 width: `${project.pct}%`,
-                backgroundColor: greenDone ? "oklch(0.64 0.13 155)" : color,
+                backgroundColor: greenDone ? "var(--success)" : color,
               }}
             />
           </div>
@@ -408,7 +421,7 @@ function ProjectCard({
         <div className="flex items-center justify-between">
           <AvatarStack profiles={project.assignees} />
           <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
-            <CheckCircle2 className="size-3.5" style={{ color: "oklch(0.64 0.13 155)" }} />
+            <CheckCircle2 className="size-3.5" style={{ color: "var(--success)" }} />
             {project.doneCount} done
           </span>
         </div>
