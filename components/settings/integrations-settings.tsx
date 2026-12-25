@@ -1,10 +1,44 @@
 "use client";
 
-import { useState } from "react";
-import { Copy, Check, Plug, Terminal, Bot } from "lucide-react";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Bot, Check, Code2, Copy, KeyRound, Loader2, Plug, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { createApiKey, deleteApiKey } from "@/lib/actions/api-keys";
+import { APP_NAME } from "@/lib/brand";
+import { displayName, relativeTime } from "@/lib/format";
 
-function CopyBlock({ label, text }: { label?: string; text: string }) {
+export type ApiKeyRow = {
+  id: string;
+  name: string;
+  prefix: string;
+  can_write: boolean;
+  created_at: string;
+  last_used_at: string | null;
+  creator: { full_name: string | null; email: string } | null;
+};
+
+function CopyBlock({ label, text }: { label: string; text: string }) {
   const [copied, setCopied] = useState(false);
   async function copy() {
     try {
@@ -17,17 +51,15 @@ function CopyBlock({ label, text }: { label?: string; text: string }) {
   }
   return (
     <div className="space-y-1.5">
-      {label && (
-        <p className="text-xs font-semibold text-muted-foreground">{label}</p>
-      )}
+      <p className="text-xs font-semibold text-muted-foreground">{label}</p>
       <div className="relative">
         <pre className="overflow-x-auto rounded-lg border bg-muted/50 p-3 pr-12 text-xs leading-relaxed">
           {text}
         </pre>
         <button
           onClick={copy}
+          aria-label={`Copy: ${label}`}
           className="absolute right-2 top-2 flex size-7 items-center justify-center rounded-md border bg-background text-muted-foreground transition hover:text-foreground"
-          title="Copy"
         >
           {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
         </button>
@@ -36,64 +68,26 @@ function CopyBlock({ label, text }: { label?: string; text: string }) {
   );
 }
 
-const TOOLS = [
-  ["whoami", "Signed-in user + workspace"],
-  ["list_projects", "Projects in the workspace"],
-  ["list_statuses", "Board columns of a project"],
-  ["list_tasks", "Tasks sorted by priority"],
-  ["get_next_task", "Highest-priority incomplete task"],
-  ["list_overdue", "Incomplete tasks past due"],
-  ["get_task", "Full task detail + comments"],
-  ["list_members", "Workspace members (for assign / @mention)"],
-  ["create_task", "Create a task"],
-  ["create_subtask", "Create a subtask"],
-  ["list_subtasks", "Subtasks of a task"],
-  ["update_task", "Change priority/type/status/assignee/…"],
-  ["set_due", "Set or clear a due date"],
-  ["assign_to", "Assign to a user / me / unassign"],
-  ["complete_task", "Move to a Done column"],
-  ["add_comment", "Comment (+ optional @mentions)"],
-];
-
 export function IntegrationsSettings({
+  orgId,
   orgSlug,
-  supabaseUrl,
-  anonKey,
   appUrl,
+  keys,
+  missing,
 }: {
+  orgId: string;
   orgSlug: string;
-  supabaseUrl: string;
-  anonKey: string;
   appUrl: string;
+  /** null when the database isn't ready for keys. */
+  keys: ApiKeyRow[] | null;
+  missing: string[];
 }) {
-  const desktopConfig = `{
-  "mcpServers": {
-    "taskmate": {
-      "command": "node",
-      "args": ["/ABSOLUTE/PATH/TO/mcp-server/index.mjs"],
-      "env": {
-        "NEXT_PUBLIC_SUPABASE_URL": "${supabaseUrl}",
-        "NEXT_PUBLIC_SUPABASE_ANON_KEY": "${anonKey}",
-        "TASKMATE_EMAIL": "you@example.com",
-        "TASKMATE_PASSWORD": "your-password",
-        "TASKMATE_ORG": "${orgSlug}",
-        "TASKMATE_API_URL": "${appUrl}"
-      }
-    }
-  }
-}`;
-
-  const codeCmd = `claude mcp add taskmate \\
-  -e NEXT_PUBLIC_SUPABASE_URL=${supabaseUrl} \\
-  -e NEXT_PUBLIC_SUPABASE_ANON_KEY=${anonKey} \\
-  -e TASKMATE_EMAIL=you@example.com \\
-  -e TASKMATE_PASSWORD=your-password \\
-  -e TASKMATE_ORG=${orgSlug} \\
-  -e TASKMATE_API_URL=${appUrl} \\
-  -- node /ABSOLUTE/PATH/TO/mcp-server/index.mjs`;
+  const [newKey, setNewKey] = useState<string | null>(null);
+  const shownKey = newKey ?? "YOUR_API_KEY";
+  const mcpUrl = `${appUrl}/api/mcp`;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-10">
       <header className="flex items-start gap-3">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
           <Plug className="size-5" />
@@ -101,71 +95,236 @@ export function IntegrationsSettings({
         <div>
           <h1 className="text-xl font-semibold tracking-tight">Integrations</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Connect Claude to Task Mate over MCP so it can read your tasks and
-            work them one by one by priority. The connector runs on your machine
-            and signs in as you — access is limited to what you can already see.
+            Connect your other apps through the REST API, or AI assistants through MCP.
+            Both use the same keys.
           </p>
         </div>
       </header>
 
-      <section className="space-y-3">
-        <h2 className="text-sm font-semibold">1. Get the connector</h2>
-        <p className="text-sm text-muted-foreground">
-          It lives in the app repo under{" "}
-          <code className="rounded bg-muted px-1.5 py-0.5 text-xs">mcp-server/</code>.
-          Install its dependencies once:
-        </p>
-        <CopyBlock text={`cd mcp-server\nnpm install`} />
-      </section>
+      {missing.length > 0 && (
+        <div
+          role="status"
+          className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300"
+        >
+          The API isn&apos;t ready yet. Still to do: {missing.join(", and ")}.
+        </div>
+      )}
+
+      {keys && (
+        <ApiKeys
+          orgId={orgId}
+          orgSlug={orgSlug}
+          keys={keys}
+          newKey={newKey}
+          onCreated={setNewKey}
+        />
+      )}
 
       <section className="space-y-3">
         <h2 className="flex items-center gap-2 text-sm font-semibold">
-          <Bot className="size-4" /> 2a. Claude Desktop
+          <Code2 className="size-4" /> REST API
         </h2>
         <p className="text-sm text-muted-foreground">
-          Add to{" "}
-          <code className="rounded bg-muted px-1.5 py-0.5 text-xs">
-            ~/Library/Application Support/Claude/claude_desktop_config.json
-          </code>{" "}
-          (set the absolute path + your password), then restart Claude.
+          Read and change projects, tasks and comments. Every endpoint is described in the{" "}
+          <a
+            href="/api/v1/openapi.json"
+            target="_blank"
+            rel="noreferrer"
+            className="font-medium text-primary underline-offset-2 hover:underline"
+          >
+            OpenAPI document
+          </a>
+          , which Postman, Zapier and most API tools can import.
         </p>
-        <CopyBlock text={desktopConfig} />
-      </section>
-
-      <section className="space-y-3">
-        <h2 className="flex items-center gap-2 text-sm font-semibold">
-          <Terminal className="size-4" /> 2b. Claude Code
-        </h2>
-        <CopyBlock text={codeCmd} />
-      </section>
-
-      <section className="space-y-3">
-        <h2 className="text-sm font-semibold">3. Use it</h2>
-        <p className="text-sm text-muted-foreground">Ask Claude:</p>
         <CopyBlock
-          text={`Use Task Mate. Repeatedly call get_next_task; for each, do the work, add_comment what you did, then complete_task. Stop when none remain.`}
+          label="Open tasks, most urgent first"
+          text={`curl "${appUrl}/api/v1/tasks?status=open&sort=priority" \\
+  -H "Authorization: Bearer ${shownKey}"`}
+        />
+        <CopyBlock
+          label="Create a task"
+          text={`curl -X POST "${appUrl}/api/v1/tasks" \\
+  -H "Authorization: Bearer ${shownKey}" \\
+  -H "Content-Type: application/json" \\
+  -d '{"project_id": "PROJECT_ID", "title": "Call the supplier", "priority": "high", "assignees": ["me"]}'`}
         />
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold">Available tools</h2>
-        <div className="grid gap-x-6 gap-y-1.5 rounded-lg border p-4 sm:grid-cols-2">
-          {TOOLS.map(([name, desc]) => (
-            <div key={name} className="flex items-baseline gap-2 text-sm">
-              <code className="rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium">
-                {name}
-              </code>
-              <span className="text-xs text-muted-foreground">{desc}</span>
-            </div>
-          ))}
-        </div>
+        <h2 className="flex items-center gap-2 text-sm font-semibold">
+          <Bot className="size-4" /> MCP for AI assistants
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Works with Claude Code, Cursor and other clients that can send a header. The
+          assistant can find, create, update, complete and comment on tasks, or only read
+          them with a read-only key.
+        </p>
+        <CopyBlock
+          label="Claude Code"
+          text={`claude mcp add --transport http getrepair-tasks ${mcpUrl} \\
+  --header "Authorization: Bearer ${shownKey}"`}
+        />
+        <CopyBlock
+          label="Cursor (.cursor/mcp.json)"
+          text={JSON.stringify(
+            {
+              mcpServers: {
+                "getrepair-tasks": {
+                  url: mcpUrl,
+                  headers: { Authorization: `Bearer ${shownKey}` },
+                },
+              },
+            },
+            null,
+            2,
+          )}
+        />
+        <CopyBlock
+          label="Then ask"
+          text={`Use ${APP_NAME}. Get my next task, do it, comment what you did, then complete it.`}
+        />
       </section>
-
-      <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
-        Your password is stored in the local MCP config only. Writes route
-        through this app (<code>{appUrl}/api/mcp</code>) so automations fire;
-        everything stays scoped to your account by row-level security.
-      </p>
     </div>
+  );
+}
+
+function ApiKeys({
+  orgId,
+  orgSlug,
+  keys,
+  newKey,
+  onCreated,
+}: {
+  orgId: string;
+  orgSlug: string;
+  keys: ApiKeyRow[];
+  newKey: string | null;
+  onCreated: (key: string | null) => void;
+}) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [name, setName] = useState("");
+  const [access, setAccess] = useState("read");
+  const [deleting, setDeleting] = useState<ApiKeyRow | null>(null);
+
+  function create() {
+    start(async () => {
+      const res = await createApiKey(orgId, orgSlug, { name, canWrite: access === "write" });
+      if (res.error !== null) {
+        toast.error(res.error);
+        return;
+      }
+      onCreated(res.key);
+      setName("");
+      router.refresh();
+    });
+  }
+
+  function remove(key: ApiKeyRow) {
+    start(async () => {
+      const res = await deleteApiKey(key.id, orgSlug);
+      if (res.error) {
+        toast.error(res.error);
+        return;
+      }
+      if (newKey?.startsWith(key.prefix)) onCreated(null);
+      toast.success("Key deleted");
+      router.refresh();
+    });
+  }
+
+  return (
+    <section className="space-y-3">
+      <h2 className="flex items-center gap-2 text-sm font-semibold">
+        <KeyRound className="size-4" /> API keys
+      </h2>
+      <p className="text-sm text-muted-foreground">
+        A key acts as you, in this workspace only. Use one per app, so you can delete it
+        without breaking the others. Never put a key in a web page or a public repository.
+      </p>
+
+      <form
+        className="flex flex-wrap items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          create();
+        }}
+      >
+        <Input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Which app is it for?"
+          aria-label="Key name"
+          maxLength={60}
+          required
+          className="min-w-48 flex-1"
+        />
+        <Select value={access} onValueChange={setAccess}>
+          <SelectTrigger aria-label="Access" className="w-40">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="read">Read only</SelectItem>
+            <SelectItem value="write">Read and write</SelectItem>
+          </SelectContent>
+        </Select>
+        <Button type="submit" disabled={pending}>
+          {pending && <Loader2 className="size-4 animate-spin" />}
+          Create key
+        </Button>
+      </form>
+
+      {newKey && (
+        <div className="rounded-lg border border-primary/40 bg-primary/5 p-3">
+          <CopyBlock label="Copy your key now. It won't be shown again." text={newKey} />
+        </div>
+      )}
+
+      {keys.length > 0 && (
+        <ul className="divide-y rounded-lg border">
+          {keys.map((k) => (
+            <li key={k.id} className="flex items-center gap-3 px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="flex items-center gap-2 font-medium">
+                  <span className="truncate">{k.name}</span>
+                  <Badge variant="outline">{k.can_write ? "Read and write" : "Read only"}</Badge>
+                </p>
+                <p className="truncate text-sm text-muted-foreground" suppressHydrationWarning>
+                  <code className="text-xs">{k.prefix}…</code> · {displayName(k.creator)} ·{" "}
+                  {k.last_used_at ? `Used ${relativeTime(k.last_used_at)}` : "Never used"}
+                </p>
+              </div>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-8"
+                aria-label={`Delete ${k.name}`}
+                disabled={pending}
+                onClick={() => setDeleting(k)}
+              >
+                <Trash2 className="size-4" />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete “{deleting?.name}”?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Anything using this key stops working right away. This can&apos;t be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => deleting && remove(deleting)}>
+              Delete key
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </section>
   );
 }

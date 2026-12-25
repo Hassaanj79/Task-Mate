@@ -19,6 +19,8 @@ export type Profile = {
   job_title: string | null;
   bio: string | null;
   timezone: string | null;
+  /** Emails about tasks. Missing until migration 0023 is applied. */
+  email_notifications?: boolean;
   created_at: string;
 }
 
@@ -55,6 +57,21 @@ export type Invitation = {
   status: InviteStatus;
   invited_by: string;
   created_at: string;
+  expires_at: string;
+}
+
+export type ApiKey = {
+  id: string;
+  org_id: string;
+  name: string;
+  /** First characters, to tell keys apart. */
+  prefix: string;
+  /** SHA-256 of the key. Write-only for the app. */
+  key_hash: string;
+  can_write: boolean;
+  created_by: string;
+  created_at: string;
+  last_used_at: string | null;
 }
 
 export type Project = {
@@ -123,6 +140,13 @@ export type TaskAssignee = {
   user_id: string;
   org_id: string;
   assigned_at: string;
+}
+
+export type TaskFollower = {
+  task_id: string;
+  user_id: string;
+  org_id: string;
+  created_at: string;
 }
 
 export type TaskLabel = {
@@ -232,7 +256,14 @@ export type Database = {
         Row: Row<Profile>;
         Insert: Insert<
           Profile,
-          "full_name" | "avatar_url" | "phone" | "job_title" | "bio" | "timezone" | "created_at"
+          | "full_name"
+          | "avatar_url"
+          | "phone"
+          | "job_title"
+          | "bio"
+          | "timezone"
+          | "email_notifications"
+          | "created_at"
         >;
         Update: Update<Profile>;
       };
@@ -260,8 +291,13 @@ export type Database = {
       };
       invitations: {
         Row: Row<Invitation>;
-        Insert: Insert<Invitation, "id" | "role" | "token" | "status" | "created_at">;
+        Insert: Insert<Invitation, "id" | "role" | "token" | "status" | "created_at" | "expires_at">;
         Update: Update<Invitation>;
+      };
+      api_keys: {
+        Row: Row<ApiKey>;
+        Insert: Insert<ApiKey, "id" | "can_write" | "created_by" | "created_at" | "last_used_at">;
+        Update: Update<ApiKey>;
       };
       projects: {
         Row: Row<Project>;
@@ -307,6 +343,11 @@ export type Database = {
         Row: Row<TaskAssignee>;
         Insert: Insert<TaskAssignee, "assigned_at">;
         Update: Update<TaskAssignee>;
+      };
+      task_followers: {
+        Row: Row<TaskFollower>;
+        Insert: Insert<TaskFollower, "user_id" | "created_at">;
+        Update: Update<TaskFollower>;
       };
       task_labels: {
         Row: Row<TaskLabel>;
@@ -366,6 +407,14 @@ export type Database = {
       create_organization: {
         Args: { p_name: string; p_slug: string };
         Returns: Organization;
+      };
+      resolve_api_key: {
+        Args: { p_hash: string };
+        Returns: { key_id: string; org_id: string; user_id: string; can_write: boolean }[];
+      };
+      task_email_recipients: {
+        Args: { p_tasks: string[]; p_also?: string[] };
+        Returns: { task_id: string; user_id: string; email: string; reason: string }[];
       };
       apply_automation_action: {
         Args: { p_org: string; p_task: string; p_actor: string; p_action: unknown };

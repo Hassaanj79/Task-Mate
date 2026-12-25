@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import { emitEvent, type TriggerType } from "@/lib/automation/engine";
+import { emailTaskChanges, snapshotTasks } from "@/lib/email/task-emails";
 import { dayKey, dayToTimestamp } from "@/lib/dates";
 import { PRIORITY_RANK } from "@/lib/constants";
 import type { Task, TaskPriority } from "@/lib/database.types";
@@ -43,6 +44,7 @@ export async function bulkUpdateTasks(
     return fail("Invalid selection.");
 
   const supabase = await createClient();
+  const before = await snapshotTasks(supabase, ids);
   let changed: string[] = [];
   let conflicts = 0;
   let action: string;
@@ -187,6 +189,7 @@ export async function bulkUpdateTasks(
       })),
     );
     if (event) await emitForAll(supabase, orgId, changed, event, user.id);
+    emailTaskChanges(supabase, user.id, before, changed);
   }
   return { error: null, changed, conflicts };
 }

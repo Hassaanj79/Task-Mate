@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
+import { APP_NAME, PRODUCT } from "@/lib/brand";
 import { DownloadButtons } from "./download-buttons";
 
 export const metadata: Metadata = {
-  title: "Download Task Mate for Desktop",
+  title: `Download ${APP_NAME} for desktop`,
   description:
-    "Get the Task Mate desktop app for Mac, Windows, and Linux. Same workspace, native window, system tray, and notifications.",
+    "Get the desktop app for Mac, Windows, and Linux. Same workspace, native window, system tray, and notifications.",
 };
 
 const FEATURES = [
@@ -36,7 +37,7 @@ export default function DownloadPage() {
           Desktop App
         </span>
         <h1 className="mt-5 text-4xl font-bold tracking-tight sm:text-5xl">
-          Task Mate, right on your desktop
+          {PRODUCT}, right on your desktop
         </h1>
         <p className="mt-4 max-w-[460px] text-base text-muted-foreground">
           Your whole workspace in a focused native app. Install once, sign in,
@@ -61,7 +62,7 @@ export default function DownloadPage() {
       </section>
 
       <footer className="px-6 py-6 text-center text-xs text-muted-foreground">
-        Task Mate · works on macOS, Windows, and Linux
+        {APP_NAME} · works on macOS, Windows, and Linux
       </footer>
     </main>
   );

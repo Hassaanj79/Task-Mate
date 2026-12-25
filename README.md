@@ -1,6 +1,7 @@
-# Task Mate
+# GetRepair Task Manager
 
-A multi-tenant task-management SaaS (a simpler ClickUp / Jira / Notion). Organizations
+The GetRepair team's task manager (a simpler ClickUp / Jira / Notion). Sign-up is by
+invitation only; other apps connect through a REST API and an MCP server. Organizations
 are hard-isolated from each other by Postgres **Row Level Security**; each org has
 projects, each project has tasks shown in **Board** (Kanban, drag-and-drop), **List**
 (grouped, inline and bulk editing), **Calendar** and **Timeline** (Gantt) views that can be
@@ -10,7 +11,7 @@ activity history, and **real-time** updates.
 ## Stack
 
 - **Next.js (App Router, TypeScript)** — Server Components + Server Actions
-- **Tailwind CSS v4 + shadcn/ui** — warm-light "Task Mate" theme, coral accent, Inter
+- **Tailwind CSS v4 + shadcn/ui** — warm-light theme, GetRepair red accent, Inter
 - **Supabase** — Auth, Postgres (+ RLS), Realtime, Storage — via `@supabase/ssr`
 - **dnd-kit** (Kanban) · **Tiptap** (rich text) · **TanStack Query** (server state) ·
   **React Hook Form + Zod** · **lucide-react** · **sonner**
@@ -35,14 +36,21 @@ At [supabase.com](https://supabase.com), create a project. From **Settings → A
 
 ### 2. Environment variables
 
-Copy `.env.local.example` to `.env.local` and fill in:
+Create `.env.local` (and set the same variables on your host):
 
 ```bash
 NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co     # the API URL, NOT the dashboard URL
 NEXT_PUBLIC_SUPABASE_ANON_KEY=...
-SUPABASE_SERVICE_ROLE_KEY=...                          # server only; not used by the app today
-NEXT_PUBLIC_SITE_URL=http://localhost:3000
+NEXT_PUBLIC_SITE_URL=http://localhost:3000             # the public address when deployed
+
+# Server only. Never prefix these with NEXT_PUBLIC_.
+SUPABASE_JWT_SECRET=...      # for the API and MCP: Project Settings → JWT Keys → Legacy JWT secret
+RESEND_API_KEY=...           # optional: sends invitations and task emails
+EMAIL_FROM="GetRepair Task Manager <tasks@your-domain>"   # a sender verified in Resend
 ```
+
+Without `SUPABASE_JWT_SECRET` the API answers 503. Without the last two, admins copy the
+invitation link and share it themselves.
 
 > The URL must be the API URL `https://<ref>.supabase.co` — not the
 > `https://supabase.com/dashboard/project/<ref>` dashboard link.
@@ -65,6 +73,10 @@ Open **Supabase Studio → SQL Editor** and run, in order:
 > `0020_phase1_foundation.sql` **before** deploying the matching app version. Keep
 > **Confirm email** enabled under Authentication → Email. `0021_saved_views.sql` can be
 > applied before or after deploying; until then, saving views is hidden.
+> `0022_api_keys_and_invite_only.sql` can be applied before or after too; from then on
+> only invited people can sign up. Existing accounts keep working.
+> `0023_task_emails.sql` can be applied before or after too; until then no task emails are
+> sent and the Follow button is hidden.
 
 (Or, with the Supabase CLI linked to your project: `supabase db push`.)
 
@@ -75,21 +87,66 @@ to the `supabase_realtime` publication. If your project needs it enabled in the
 dashboard too: **Database → Replication → `supabase_realtime`** and confirm those
 tables are included.
 
-### 5. Google sign-in (optional)
+### 5. Emails
+
+1. **Authentication → URL Configuration**: set **Site URL** to the app's address, and add
+   `https://<your domain>/**` to **Redirect URLs**.
+2. **Authentication → Emails → SMTP Settings**: use your own mail service (Resend works).
+   Supabase's built-in sender is only meant for testing.
+3. After the app is deployed, paste in the templates listed in
+   [supabase/templates/README.md](supabase/templates/README.md). Their links open
+   `/auth/confirm`, which older versions of the app don't have.
+4. **Authentication → Sign In / Providers → Email**: keep **Confirm email** on. Without it,
+   anyone who knows an invited address could sign up with it.
+
+To change an email, edit `lib/email/templates.ts` and run `npm run emails`.
+
+The app itself sends invitations and task emails (created, changed, mentioned) through
+Resend, using `RESEND_API_KEY` and `EMAIL_FROM`. Task emails go to a task's assignees,
+creator and followers, never to the person who made the change, and each person can turn
+them off in **Settings → Profile**. CSV imports and scheduled due-date automations send
+none. The layout is in `lib/email/task-templates.ts`.
+
+### 6. Google sign-in (optional)
 
 **Authentication → Providers → Google**: enable it and add your OAuth credentials.
 Add `http://localhost:3000/auth/callback` (and your production URL) to the provider's
 redirect allow-list and to **Authentication → URL Configuration → Redirect URLs**.
 
-### 6. Run
+### 7. Run
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Sign up — a profile, a first
-workspace, and an owner membership are created automatically by the signup trigger.
+Open [http://localhost:3000](http://localhost:3000). The first account of a new
+installation gets a workspace and owns it. Everyone after that has to be invited from
+**Settings → Members**.
+
+To let anyone sign up, run `update public.app_config set invite_only = false;` in the SQL
+editor.
+
+## API and MCP
+
+Admins create keys in **Settings → Integrations**, which also shows ready-to-copy
+examples. A key acts as the person who made it, in one workspace, and can be read-only. It
+stops working when it's deleted or its creator is no longer an owner or admin.
+
+- **REST**: `https://<your domain>/api/v1`, described by `/api/v1/openapi.json`. Send
+  `Authorization: Bearer grtm_…`. Errors look like `{"error": {"code", "message"}}`.
+- **MCP** (Streamable HTTP): `https://<your domain>/api/mcp`, with the same header. Clients
+  that only support signing in with OAuth can't connect.
+
+| Method | Path | |
+|---|---|---|
+| GET | `/me`, `/members`, `/labels`, `/projects`, `/projects/{id}` | A project includes its columns |
+| GET, POST | `/tasks` | Filter by project, status, assignee, label, dates, text… |
+| GET, PATCH, DELETE | `/tasks/{id}` | DELETE archives |
+| GET, POST | `/tasks/{id}/comments` | |
+
+Both are thin layers over `lib/api/service.ts`, so a change there reaches both. There are no
+webhooks or rate limits; poll with `updated_since`.
 
 ## Roles (RBAC)
 
@@ -108,9 +165,11 @@ hide controls users can't use.
 
 ```
 app/
-  (auth)/login | signup            # email/password + Google
+  (auth)/login | signup | forgot-password | reset-password
   auth/callback/route.ts           # OAuth + email-confirm code exchange
+  auth/confirm/                    # where links in emails lead
   invite/[token]/                  # accept an invitation
+  api/v1/[...path]/ | api/mcp/     # REST API, MCP server
   (app)/                           # protected; requires a session
     [orgSlug]/                     # active org in the URL
       page.tsx                     # dashboard (greeting, stats, project grid)
@@ -121,6 +180,8 @@ app/
 lib/
   supabase/{server,client,middleware}.ts
   auth.ts  rbac.ts  queries.ts  constants.ts  format.ts
+  api/                             # what the REST API and MCP share
+  email/                           # templates and sending
   actions/{auth,orgs,projects,members,tasks,comments,attachments}.ts
 components/{app,org,project,board,list,calendar,timeline,views,task,ui}/
 supabase/migrations/0001_init.sql  0002_storage.sql

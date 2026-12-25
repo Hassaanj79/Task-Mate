@@ -3,6 +3,9 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import { emitEvent } from "@/lib/automation/engine";
+import { emailTaskMention } from "@/lib/email/task-emails";
+import { richTextToPlain } from "@/lib/richtext";
+import type { RichText } from "@/lib/database.types";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function plainText(doc: any): string {
@@ -56,6 +59,7 @@ export async function addComment(
         body: snippet,
       })),
     );
+    emailTaskMention(supabase, user.id, taskId, recipients, richTextToPlain(body as RichText));
   }
 
   return { error: null, id: data.id };

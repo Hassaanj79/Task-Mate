@@ -2,15 +2,22 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
 import { emitEvent } from "@/lib/automation/engine";
+import {
+  emailTaskChanges,
+  emailTaskCreated,
+  emailTaskMention,
+  snapshotTasks,
+} from "@/lib/email/task-emails";
+import { handleMcp } from "@/lib/api/mcp";
+import { siteUrl } from "@/lib/site-url";
 
-// Authenticated write endpoint for the Task Mate MCP server (and other
-// token-bearing clients). Runs the same mutations as the app's server actions
-// AND fires the automation engine — which direct table writes can't do.
+// The MCP server (Streamable HTTP). Clients such as Claude Code connect here
+// with an API key; see lib/api/mcp.ts.
 //
-// Auth: Authorization: Bearer <supabase access token>. RLS still applies; the
-// token identifies the user, so cross-tenant writes are impossible.
+// It also still answers the older connector in mcp-server/, which sends
+// {action, args} with a Supabase access token. RLS applies either way.
 
-const URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const ANON = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
 function plainToDoc(text: string) {
@@ -26,12 +33,22 @@ function plainToDoc(text: string) {
 }
 
 export async function POST(request: Request) {
+  let json: unknown;
+  try {
+    json = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+  const first = Array.isArray(json) ? json[0] : json;
+  if (first && typeof first === "object" && "jsonrpc" in first)
+    return handleMcp(request, json, await siteUrl());
+
   const auth = request.headers.get("authorization") ?? "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7) : null;
   if (!token) return NextResponse.json({ error: "Missing bearer token" }, { status: 401 });
 
   // Client bound to the user's JWT — every query is RLS-scoped to them.
-  const supabase = createClient<Database>(URL, ANON, {
+  const supabase = createClient<Database>(SUPABASE_URL, ANON, {
     global: { headers: { Authorization: `Bearer ${token}` } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
@@ -40,12 +57,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid token" }, { status: 401 });
   const userId = userData.user.id;
 
-  let body: { action?: string; args?: Record<string, unknown> };
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
-  }
+  const body = (json ?? {}) as { action?: string; args?: Record<string, unknown> };
   const action = body.action;
   const a = body.args ?? {};
 
@@ -100,6 +112,7 @@ export async function POST(request: Request) {
         if (error) return NextResponse.json({ error: error.message }, { status: 400 });
         await logActivity(proj.org_id, created.id, "created");
         await emitEvent(supabase, { taskId: created.id, type: "task_created", actorId: userId });
+        emailTaskCreated(supabase, userId, created.id);
         return NextResponse.json({ id: created.id, created: true });
       }
 
@@ -113,6 +126,7 @@ export async function POST(request: Request) {
         if (Object.keys(patch).length === 0)
           return NextResponse.json({ error: "Nothing to update" }, { status: 400 });
 
+        const before = await snapshotTasks(supabase, [taskId]);
         const { data: t, error } = await supabase
           .from("tasks")
           .update(patch as never)
@@ -131,6 +145,7 @@ export async function POST(request: Request) {
           await emitEvent(supabase, { taskId, type: "priority_changed", actorId: userId });
         if ("due_date" in patch)
           await emitEvent(supabase, { taskId, type: "due_changed", actorId: userId });
+        emailTaskChanges(supabase, userId, before);
         return NextResponse.json({ updated: true });
       }
 
@@ -172,6 +187,7 @@ export async function POST(request: Request) {
           );
         }
         await emitEvent(supabase, { taskId, type: "comment_added", actorId: userId });
+        emailTaskMention(supabase, userId, taskId, mentionIds, text);
         return NextResponse.json({ id: c.id, added: true, notified: mentionIds.length });
       }
 

@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getActiveOrg, getUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { emailConfigured } from "@/lib/email/send";
 import { canManageMembers } from "@/lib/rbac";
 import { MembersManager } from "@/components/org/members-manager";
 import { SettingsLayout } from "@/components/settings/settings-layout";
@@ -45,6 +46,7 @@ export default async function MembersPage({
             profile: m.profiles as unknown as Profile,
           }))}
           invites={invites ?? []}
+          sendsEmail={emailConfigured()}
         />
       </div>
     </SettingsLayout>

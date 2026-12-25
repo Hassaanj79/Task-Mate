@@ -8,9 +8,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import { Combobox } from "@/components/settings/combobox";
 import { ImageUpload } from "@/components/settings/image-upload";
-import { updateProfile, setAvatar } from "@/lib/actions/profile";
+import { updateProfile, setAvatar, setEmailNotifications } from "@/lib/actions/profile";
 import { initials, displayName } from "@/lib/format";
 import { orgColor } from "@/lib/format";
 import { toast } from "sonner";
@@ -37,6 +38,7 @@ export function ProfileSettings({
   const router = useRouter();
   const [pending, start] = useTransition();
   const [timezone, setTimezone] = useState(profile.timezone ?? "");
+  const [emails, setEmails] = useState(profile.email_notifications ?? true);
   const tzList = useMemo(() => timezones(), []);
 
   function save(formData: FormData) {
@@ -138,6 +140,34 @@ export function ProfileSettings({
           Save changes
         </Button>
       </form>
+
+      {/* Missing until migration 0023 is applied. */}
+      {profile.email_notifications !== undefined && (
+        <div className="flex max-w-2xl items-center justify-between gap-6 border-t pt-6">
+          <div>
+            <Label htmlFor="task-emails" className="text-[15px] font-bold">
+              Task emails
+            </Label>
+            <p className="text-sm text-muted-foreground">
+              When someone mentions you, or changes a task you created, follow or are assigned to.
+            </p>
+          </div>
+          <Switch
+            id="task-emails"
+            checked={emails}
+            onCheckedChange={(on) => {
+              setEmails(on);
+              start(async () => {
+                const res = await setEmailNotifications(on);
+                if (res.error) {
+                  setEmails(!on);
+                  toast.error(res.error);
+                }
+              });
+            }}
+          />
+        </div>
+      )}
     </div>
   );
 }

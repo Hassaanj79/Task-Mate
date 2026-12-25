@@ -79,6 +79,16 @@ export async function fetchSubtasks(parentId: string): Promise<TaskWithLabels[]>
   return (data ?? []).map(shapeTask);
 }
 
+/** Ids of the people following a task. */
+export async function fetchFollowers(taskId: string): Promise<string[]> {
+  const { data, error } = await createClient()
+    .from("task_followers")
+    .select("user_id")
+    .eq("task_id", taskId);
+  if (error) throw error;
+  return (data ?? []).map((f) => f.user_id);
+}
+
 export type CommentWithAuthor = Comment & { author: Profile | null };
 
 export async function fetchComments(taskId: string): Promise<CommentWithAuthor[]> {

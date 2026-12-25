@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_NAME } from "@/lib/brand";
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -44,7 +45,7 @@ export function NotificationsListener() {
             Notification.permission === "granted"
           ) {
             try {
-              new Notification("Task Mate", {
+              new Notification(APP_NAME, {
                 body: row.body ? `${message}: ${row.body}` : message,
               });
             } catch {

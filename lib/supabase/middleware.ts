@@ -43,8 +43,12 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith("/auth") ||
     pathname.startsWith("/invite") ||
     pathname.startsWith("/download") ||
-    // Token-authenticated: the route verifies the bearer token itself.
-    pathname === "/api/mcp";
+    pathname === "/forgot-password" ||
+    // Token-authenticated: these routes check the caller themselves.
+    pathname === "/api/mcp" ||
+    pathname.startsWith("/api/v1/") ||
+    // MCP clients look here for OAuth; a 404 tells them to use the key.
+    pathname.startsWith("/.well-known/");
 
   // Not signed in and hitting a protected route -> send to login.
   if (!user && !isPublic) {
