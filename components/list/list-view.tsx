@@ -1,303 +1,356 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import {
-  flexRender,
-  getCoreRowModel,
-  getSortedRowModel,
-  getFilteredRowModel,
-  useReactTable,
-  type ColumnDef,
-  type SortingState,
-} from "@tanstack/react-table";
-import { ArrowUpDown, ChevronDown } from "lucide-react";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  PriorityFlag,
-  DueDateBadge,
-  AvatarStack,
-} from "@/components/task/task-bits";
+import { useCallback, useMemo, useRef, useState, useTransition } from "react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, Plus } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { BulkBar } from "@/components/list/bulk-bar";
+import { ListRow } from "@/components/list/list-row";
 import { useProject } from "@/components/project/project-context";
-import { QuickAddTask } from "@/components/board/quick-add-task";
+import { ViewToolbar } from "@/components/views/view-toolbar";
+import { NewTaskShortcut } from "@/components/views/new-task-dialog";
+import { useProjectView, type ProjectViewProps } from "@/components/views/use-project-view";
+import { useTaskMutations } from "@/components/views/use-task-mutations";
+import { createTask } from "@/lib/actions/tasks";
+import { canWrite } from "@/lib/rbac";
+import { openStatusId } from "@/lib/status";
+import { cn } from "@/lib/utils";
 import {
-  fetchStatuses,
-  fetchTasks,
-  qk,
-  type TaskWithLabels,
-} from "@/lib/queries";
-import { doneStatusIds } from "@/lib/status";
-import { PRIORITY_RANK } from "@/lib/constants";
-import { displayName } from "@/lib/format";
-import type { Profile, TaskStatus } from "@/lib/database.types";
+  groupTasks,
+  sortTasks,
+  type SortField,
+  type TaskGroup,
+  type ViewConfig,
+} from "@/lib/view-config";
 
-function assigneesOf(task: TaskWithLabels, members: Profile[]): Profile[] {
-  return task.assignee_ids
-    .map((id) => members.find((m) => m.id === id))
-    .filter((m): m is Profile => Boolean(m));
-}
+/** Rows shown per group before "Show more", to keep long lists quick. */
+const PAGE = 50;
 
-export function ListView({
-  initialStatuses,
-  initialTasks,
-}: {
-  initialStatuses: TaskStatus[];
-  initialTasks: TaskWithLabels[];
-}) {
-  const { projectId, members, setOpenTaskId, addTick } = useProject();
-  const [sorting, setSorting] = useState<SortingState>([]);
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [assigneeFilter, setAssigneeFilter] = useState("all");
-  const [addOpen, setAddOpen] = useState(false);
+const COLUMNS: { label: string; sort?: SortField; width?: string }[] = [
+  { label: "Title", sort: "title" },
+  { label: "Status", sort: "status", width: "w-36" },
+  { label: "Assignee", sort: "assignee", width: "w-24" },
+  { label: "Priority", sort: "priority", width: "w-32" },
+  { label: "Type", width: "w-40" },
+  { label: "Start", sort: "start", width: "w-28" },
+  { label: "Due", sort: "due", width: "w-28" },
+];
 
-  useEffect(() => {
-    if (addTick > 0) setAddOpen(true);
-  }, [addTick]);
+export function ListView(props: ProjectViewProps) {
+  const { role, setOpenTaskId } = useProject();
+  const writable = canWrite(role);
+  const { view, setView, tasks, filtered, ctx, statuses, labels, members, today } =
+    useProjectView(props);
+  const mutations = useTaskMutations();
 
-  const { data: statuses = [] } = useQuery({
-    queryKey: qk.statuses(projectId),
-    queryFn: () => fetchStatuses(projectId),
-    initialData: initialStatuses,
-  });
-  const { data: tasks = [] } = useQuery({
-    queryKey: qk.tasks(projectId),
-    queryFn: () => fetchTasks(projectId),
-    initialData: initialTasks,
-  });
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  const [limits, setLimits] = useState<Record<string, number>>({});
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
 
-  const doneIds = useMemo(() => doneStatusIds(statuses), [statuses]);
+  const groups = useMemo(
+    () => groupTasks(sortTasks(filtered, view.sort, ctx), view.group, ctx),
+    [filtered, view.sort, view.group, ctx],
+  );
+  // Only what the filters let through: a bulk edit must never reach a task
+  // that isn't on screen.
+  const selected = useMemo(() => filtered.filter((t) => picked.has(t.id)), [filtered, picked]);
 
-  const statusName = useMemo(() => {
-    const m = new Map<string, TaskStatus>();
-    statuses.forEach((s) => m.set(s.id, s));
-    return m;
-  }, [statuses]);
+  // Rows currently on screen, for shift-click ranges.
+  const anchor = useRef<string | null>(null);
+  const shownIds = useRef<string[]>([]);
+  const limitOf = (g: TaskGroup) => limits[`${view.group}:${g.key}`] ?? PAGE;
+  const visibleIds = groups
+    .filter((g) => !collapsed.has(`${view.group}:${g.key}`))
+    .flatMap((g) => g.tasks.slice(0, limitOf(g)).map((t) => t.id));
 
-  const filtered = useMemo(() => {
-    return tasks.filter((t) => {
-      if (statusFilter !== "all" && t.status_id !== statusFilter) return false;
-      if (assigneeFilter !== "all") {
-        if (
-          assigneeFilter === "none"
-            ? t.assignee_ids.length > 0
-            : !t.assignee_ids.includes(assigneeFilter)
-        )
-          return false;
-      }
-      return true;
+  const pick = useCallback((ids: string[], on: boolean) => {
+    setPicked((old) => {
+      const next = new Set(old);
+      for (const id of ids) if (on) next.add(id); else next.delete(id);
+      return next;
     });
-  }, [tasks, statusFilter, assigneeFilter]);
+  }, []);
 
-  const columns = useMemo<ColumnDef<TaskWithLabels>[]>(
-    () => [
-      {
-        accessorKey: "title",
-        header: ({ column }) => (
-          <SortHeader column={column} label="Title" />
-        ),
-        cell: ({ row }) => (
-          <span className="font-medium">{row.original.title}</span>
-        ),
-      },
-      {
-        id: "status",
-        accessorFn: (t) => statusName.get(t.status_id ?? "")?.name ?? "",
-        header: ({ column }) => <SortHeader column={column} label="Status" />,
-        cell: ({ row }) => {
-          const s = statusName.get(row.original.status_id ?? "");
-          if (!s) return <span className="text-muted-foreground">—</span>;
-          return (
-            <span className="flex items-center gap-1.5 text-sm">
-              <span
-                className="size-2.5 rounded-full"
-                style={{ backgroundColor: s.color ?? "#94a3b8" }}
-              />
-              {s.name}
-            </span>
-          );
-        },
-      },
-      {
-        id: "priority",
-        accessorFn: (t) => PRIORITY_RANK[t.priority],
-        header: ({ column }) => <SortHeader column={column} label="Priority" />,
-        cell: ({ row }) => <PriorityFlag priority={row.original.priority} showLabel />,
-      },
-      {
-        id: "assignee",
-        accessorFn: (t) =>
-          assigneesOf(t, members).map((m) => displayName(m)).join(", "),
-        header: ({ column }) => <SortHeader column={column} label="Assignee" />,
-        cell: ({ row }) => {
-          const people = assigneesOf(row.original, members);
-          if (people.length === 0) return <span className="text-muted-foreground">—</span>;
-          return (
-            <span className="flex items-center gap-2 text-sm">
-              <AvatarStack profiles={people} max={3} />
-              {people.length === 1 && displayName(people[0])}
-            </span>
-          );
-        },
-      },
-      {
-        id: "due",
-        accessorFn: (t) => t.due_date ?? "",
-        header: ({ column }) => <SortHeader column={column} label="Due" />,
-        cell: ({ row }) =>
-          row.original.due_date ? (
-            <DueDateBadge
-              due={row.original.due_date}
-              done={doneIds.has(row.original.status_id ?? "")}
-            />
-          ) : (
-            <span className="text-muted-foreground">—</span>
-          ),
-      },
-    ],
-    [statusName, members, doneIds],
+  const onSelect = useCallback(
+    (id: string, on: boolean, range: boolean) => {
+      const ids = shownIds.current;
+      const from = anchor.current ? ids.indexOf(anchor.current) : -1;
+      const to = ids.indexOf(id);
+      anchor.current = id;
+      if (range && from >= 0 && to >= 0)
+        pick(ids.slice(Math.min(from, to), Math.max(from, to) + 1), on);
+      else pick([id], on);
+    },
+    [pick],
   );
 
-  const table = useReactTable({
-    data: filtered,
-    columns,
-    state: { sorting, globalFilter: search },
-    onSortingChange: setSorting,
-    onGlobalFilterChange: setSearch,
-    globalFilterFn: (row, _id, value) =>
-      row.original.title.toLowerCase().includes(String(value).toLowerCase()),
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
-  });
-
   return (
-    <div className="flex h-full flex-col gap-4 overflow-y-auto p-6">
-      <div className="flex flex-wrap items-center gap-2">
-        <Input
-          placeholder="Search tasks…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="h-9 max-w-xs"
-        />
-        <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="h-9 w-40">
-            <SelectValue placeholder="Status" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All statuses</SelectItem>
-            {statuses.map((s) => (
-              <SelectItem key={s.id} value={s.id}>
-                {s.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={assigneeFilter} onValueChange={setAssigneeFilter}>
-          <SelectTrigger className="h-9 w-40">
-            <SelectValue placeholder="Assignee" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Anyone</SelectItem>
-            <SelectItem value="none">Unassigned</SelectItem>
-            {members.map((m) => (
-              <SelectItem key={m.id} value={m.id}>
-                {displayName(m)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      <div className="rounded-lg border">
-        <Table>
-          <TableHeader>
-            {table.getHeaderGroups().map((hg) => (
-              <TableRow key={hg.id}>
-                {hg.headers.map((h) => (
-                  <TableHead key={h.id}>
-                    {h.isPlaceholder
-                      ? null
-                      : flexRender(h.column.columnDef.header, h.getContext())}
-                  </TableHead>
-                ))}
-              </TableRow>
-            ))}
-          </TableHeader>
-          <TableBody>
-            {table.getRowModel().rows.length === 0 ? (
-              <TableRow>
-                <TableCell
-                  colSpan={columns.length}
-                  className="h-24 text-center text-muted-foreground"
-                >
-                  No tasks match.
-                </TableCell>
-              </TableRow>
-            ) : (
-              table.getRowModel().rows.map((row) => (
-                <TableRow
-                  key={row.id}
-                  className="cursor-pointer"
-                  onClick={() => setOpenTaskId(row.original.id)}
-                >
-                  {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id}>
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </div>
-
-      <QuickAddTask
-        key={addOpen ? "open" : "closed"}
-        open={addOpen}
-        onOpenChange={setAddOpen}
+    <div className="relative flex h-full flex-col">
+      <ViewToolbar
+        view={view}
+        setView={setView}
+        statuses={statuses}
+        labels={labels}
+        members={members}
+        grouping
+        shown={filtered.length}
+        total={tasks.length}
       />
+
+      <div
+        className={cn("min-h-0 flex-1 overflow-auto", selected.length > 0 && "pb-20")}
+        onClickCapture={() => {
+          shownIds.current = visibleIds;
+        }}
+      >
+        <table className="w-full min-w-[980px] table-fixed border-separate border-spacing-0 [&_td]:border-b">
+          <thead className="sticky top-0 z-10 bg-background">
+            <tr className="[&>th]:border-b">
+              <th className="w-10 pl-3 text-left">
+                {writable && filtered.length > 0 && (
+                  <Checkbox
+                    aria-label="Select all tasks"
+                    checked={
+                      selected.length === 0
+                        ? false
+                        : selected.length === filtered.length || "indeterminate"
+                    }
+                    onCheckedChange={() =>
+                      pick(
+                        filtered.map((t) => t.id),
+                        selected.length < filtered.length,
+                      )
+                    }
+                  />
+                )}
+              </th>
+              {COLUMNS.map((c) => (
+                <SortHeader key={c.label} column={c} sort={view.sort} setView={setView} />
+              ))}
+            </tr>
+          </thead>
+          {groups.map((g) => {
+            const id = `${view.group}:${g.key}`;
+            const open = !collapsed.has(id);
+            const limit = limitOf(g);
+            const chosen = g.tasks.filter((t) => picked.has(t.id)).length;
+            return (
+              <tbody key={id}>
+                <tr>
+                  <td className="bg-muted pl-3">
+                    {writable && g.tasks.length > 0 && (
+                      <Checkbox
+                        aria-label={`Select all in ${g.name}`}
+                        checked={
+                          chosen === 0 ? false : chosen === g.tasks.length || "indeterminate"
+                        }
+                        onCheckedChange={() =>
+                          pick(
+                            g.tasks.map((t) => t.id),
+                            chosen < g.tasks.length,
+                          )
+                        }
+                      />
+                    )}
+                  </td>
+                  <td colSpan={COLUMNS.length} className="bg-muted">
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      onClick={() =>
+                        setCollapsed((old) => {
+                          const next = new Set(old);
+                          if (!next.delete(id)) next.add(id);
+                          return next;
+                        })
+                      }
+                      className="flex w-full items-center gap-2 px-1 py-2 text-left text-[13px] font-semibold"
+                    >
+                      <ChevronRight
+                        className={cn("size-4 transition-transform", open && "rotate-90")}
+                      />
+                      {g.color && (
+                        <span
+                          className="size-2.5 rounded-full"
+                          style={{ backgroundColor: g.color }}
+                        />
+                      )}
+                      {g.name}
+                      <span className="font-medium text-muted-foreground">{g.tasks.length}</span>
+                    </button>
+                  </td>
+                </tr>
+                {open &&
+                  g.tasks
+                    .slice(0, limit)
+                    .map((t) => (
+                      <ListRow
+                        key={t.id}
+                        task={t}
+                        ctx={ctx}
+                        writable={writable}
+                        selected={picked.has(t.id)}
+                        onSelect={onSelect}
+                        onOpen={setOpenTaskId}
+                        mutations={mutations}
+                      />
+                    ))}
+                {open && g.tasks.length > limit && (
+                  <tr>
+                    <td />
+                    <td colSpan={COLUMNS.length}>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setLimits((l) => ({ ...l, [id]: limit + 200 }))}
+                      >
+                        Show more ({g.tasks.length - limit} hidden)
+                      </Button>
+                    </td>
+                  </tr>
+                )}
+                {open && writable && g.preset && (
+                  <tr>
+                    <td />
+                    <td colSpan={COLUMNS.length}>
+                      <AddRow
+                        group={g}
+                        fallbackStatus={openStatusId(statuses)}
+                        onAdded={mutations.refresh}
+                      />
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            );
+          })}
+        </table>
+        {filtered.length === 0 && tasks.length > 0 && (
+          <p className="p-10 text-center text-sm text-muted-foreground">
+            No tasks match these filters.
+          </p>
+        )}
+      </div>
+
+      {writable && selected.length > 0 && (
+        <BulkBar
+          selected={selected}
+          statuses={statuses}
+          labels={labels}
+          today={today}
+          onClear={() => setPicked(new Set())}
+        />
+      )}
+      <NewTaskShortcut />
     </div>
   );
 }
 
 function SortHeader({
   column,
-  label,
+  sort,
+  setView,
 }: {
-  column: import("@tanstack/react-table").Column<TaskWithLabels, unknown>;
-  label: string;
+  column: (typeof COLUMNS)[number];
+  sort: ViewConfig["sort"];
+  setView: (v: Partial<ViewConfig>) => void;
 }) {
-  const sorted = column.getIsSorted();
+  const field = column.sort;
+  const active = field !== undefined && sort?.field === field;
+  // Priority is most useful with urgent on top, so it starts descending.
+  const firstDesc = field === "priority";
+  const Icon = !active ? ArrowUpDown : sort!.desc ? ArrowDown : ArrowUp;
   return (
-    <button
-      className="flex items-center gap-1 font-medium hover:text-foreground"
-      onClick={() => column.toggleSorting(sorted === "asc")}
-    >
-      {label}
-      {sorted ? (
-        <ChevronDown
-          className={sorted === "asc" ? "size-3.5 rotate-180" : "size-3.5"}
-        />
-      ) : (
-        <ArrowUpDown className="size-3 opacity-40" />
+    <th
+      aria-sort={active ? (sort!.desc ? "descending" : "ascending") : undefined}
+      className={cn(
+        "h-9 px-3 text-left text-xs font-medium text-muted-foreground",
+        column.width,
       )}
-    </button>
+    >
+      {field ? (
+        <button
+          type="button"
+          className={cn("flex items-center gap-1 hover:text-foreground", active && "text-foreground")}
+          onClick={() =>
+            setView({
+              sort: !active
+                ? { field, desc: firstDesc }
+                : sort!.desc === firstDesc
+                  ? { field, desc: !firstDesc }
+                  : null,
+            })
+          }
+        >
+          {column.label}
+          <Icon className={cn("size-3", !active && "opacity-40")} />
+        </button>
+      ) : (
+        column.label
+      )}
+    </th>
+  );
+}
+
+/** "Add task" line; the new task takes on the group's value. */
+function AddRow({
+  group,
+  fallbackStatus,
+  onAdded,
+}: {
+  group: TaskGroup;
+  fallbackStatus: string | null;
+  onAdded: () => void;
+}) {
+  const { orgId, projectId } = useProject();
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState("");
+  const [pending, start] = useTransition();
+
+  if (!open)
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="flex w-full items-center gap-1.5 px-2 py-2 text-left text-sm text-muted-foreground hover:text-foreground"
+      >
+        <Plus className="size-4" /> Add task
+      </button>
+    );
+
+  return (
+    <input
+      autoFocus
+      aria-label={`New task in ${group.name}`}
+      placeholder="What needs to be done? Enter to add, Esc to close"
+      value={title}
+      readOnly={pending}
+      onChange={(e) => setTitle(e.target.value)}
+      onBlur={() => !title.trim() && setOpen(false)}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          setTitle("");
+          setOpen(false);
+        }
+        if (e.key !== "Enter" || !title.trim() || pending) return;
+        const { status_id, ...preset } = group.preset ?? {};
+        start(async () => {
+          const res = await createTask({
+            orgId,
+            projectId,
+            statusId: status_id ?? fallbackStatus,
+            title,
+            preset,
+          });
+          if (res.error) toast.error(res.error);
+          else {
+            setTitle("");
+            onAdded();
+          }
+        });
+      }}
+      className="my-1 w-full rounded-md border bg-card px-2 py-1.5 text-sm outline-none focus:border-ring"
+    />
   );
 }

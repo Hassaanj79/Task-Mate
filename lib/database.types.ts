@@ -201,6 +201,19 @@ export type ActivityLog = {
   created_at: string;
 }
 
+export type SavedView = {
+  id: string;
+  org_id: string;
+  project_id: string;
+  name: string;
+  layout: "board" | "list" | "calendar" | "timeline";
+  /** URL parameters of the view; read with viewFromRecord. */
+  config: Record<string, string>;
+  shared: boolean;
+  created_by: string;
+  created_at: string;
+}
+
 type Row<T> = T;
 type Insert<T, Optional extends keyof T = never> = Omit<
   Partial<Pick<T, Optional>> & Omit<T, Optional>,
@@ -322,6 +335,11 @@ export type Database = {
           "id" | "actor_id" | "task_id" | "comment_id" | "body" | "read" | "created_at"
         >;
         Update: Update<Notification>;
+      };
+      saved_views: {
+        Row: Row<SavedView>;
+        Insert: Insert<SavedView, "id" | "config" | "shared" | "created_at">;
+        Update: Update<SavedView>;
       };
       automations: {
         Row: Row<Automation>;

@@ -2,8 +2,9 @@
 
 A multi-tenant task-management SaaS (a simpler ClickUp / Jira / Notion). Organizations
 are hard-isolated from each other by Postgres **Row Level Security**; each org has
-projects, each project has tasks shown in **Board** (Kanban, drag-and-drop) and **List**
-(sortable table) views, with members, roles, comments, labels, subtasks, attachments,
+projects, each project has tasks shown in **Board** (Kanban, drag-and-drop), **List**
+(grouped, inline and bulk editing), **Calendar** and **Timeline** (Gantt) views that can be
+filtered and saved, with members, roles, comments, labels, subtasks, attachments,
 activity history, and **real-time** updates.
 
 ## Stack
@@ -12,7 +13,7 @@ activity history, and **real-time** updates.
 - **Tailwind CSS v4 + shadcn/ui** — warm-light "Task Mate" theme, coral accent, Inter
 - **Supabase** — Auth, Postgres (+ RLS), Realtime, Storage — via `@supabase/ssr`
 - **dnd-kit** (Kanban) · **Tiptap** (rich text) · **TanStack Query** (server state) ·
-  **TanStack Table** (list) · **React Hook Form + Zod** · **lucide-react** · **sonner**
+  **React Hook Form + Zod** · **lucide-react** · **sonner**
 
 ## Architecture
 
@@ -62,7 +63,8 @@ Open **Supabase Studio → SQL Editor** and run, in order:
 
 > Upgrading an existing database: apply `0019_security_fixes.sql` and
 > `0020_phase1_foundation.sql` **before** deploying the matching app version. Keep
-> **Confirm email** enabled under Authentication → Email.
+> **Confirm email** enabled under Authentication → Email. `0021_saved_views.sql` can be
+> applied before or after deploying; until then, saving views is hidden.
 
 (Or, with the Supabase CLI linked to your project: `supabase db push`.)
 
@@ -114,12 +116,13 @@ app/
       page.tsx                     # dashboard (greeting, stats, project grid)
       settings/members | general
       projects/[projectId]/board   # Kanban
-      projects/[projectId]/list    # table
+      projects/[projectId]/list    # grouped list, bulk actions
+      projects/[projectId]/calendar | timeline
 lib/
   supabase/{server,client,middleware}.ts
   auth.ts  rbac.ts  queries.ts  constants.ts  format.ts
   actions/{auth,orgs,projects,members,tasks,comments,attachments}.ts
-components/{app,org,project,board,task,list,ui}/
+components/{app,org,project,board,list,calendar,timeline,views,task,ui}/
 supabase/migrations/0001_init.sql  0002_storage.sql
 middleware.ts                       # session refresh + route guard
 ```
@@ -134,5 +137,7 @@ middleware.ts                       # session refresh + route guard
   kept in step by triggers. Writing `assignee_id` directly replaces the whole set.
 - Start and due dates are calendar days. Use `lib/dates.ts`, not `new Date(value)`.
 - `?task=<id>` on a board or list URL opens that task (`lib/links.ts`).
+- Filters, grouping and sorting live in the URL (`lib/view-config.ts`). A saved view stores
+  those same parameters plus the layout.
 - Out of scope for v1 (clean seams left, not built): billing/Stripe, custom fields,
-  automations, time tracking.
+  time tracking.

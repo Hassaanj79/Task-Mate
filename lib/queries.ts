@@ -10,6 +10,7 @@ import type {
   Comment,
   Label,
   Profile,
+  SavedView,
   TaskStatus,
 } from "@/lib/database.types";
 
@@ -22,6 +23,7 @@ export const qk = {
   subtasks: (taskId: string) => ["subtasks", taskId] as const,
   attachments: (taskId: string) => ["attachments", taskId] as const,
   activity: (taskId: string) => ["activity", taskId] as const,
+  views: (projectId: string) => ["views", projectId] as const,
   taskLabels: (projectId: string) => ["task_labels", projectId] as const,
 };
 
@@ -34,6 +36,18 @@ export async function fetchStatuses(projectId: string): Promise<TaskStatus[]> {
     .select("*")
     .eq("project_id", projectId)
     .order("position", { ascending: true });
+  if (error) throw error;
+  return data ?? [];
+}
+
+/** null when the saved_views table isn't there yet (0021 not applied). */
+export async function fetchViews(projectId: string): Promise<SavedView[] | null> {
+  const { data, error } = await createClient()
+    .from("saved_views")
+    .select("*")
+    .eq("project_id", projectId)
+    .order("created_at", { ascending: true });
+  if (error?.code === "PGRST205" || error?.code === "42P01") return null;
   if (error) throw error;
   return data ?? [];
 }

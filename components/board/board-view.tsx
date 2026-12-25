@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   DndContext,
   DragOverlay,
@@ -22,108 +22,48 @@ import { TaskCard } from "@/components/board/task-card";
 import { AddColumn } from "@/components/board/add-column";
 import { ManageColumns } from "@/components/board/manage-columns";
 import { useProject } from "@/components/project/project-context";
-import {
-  fetchStatuses,
-  fetchTasks,
-  fetchLabels,
-  qk,
-  type TaskWithLabels,
-} from "@/lib/queries";
+import { qk, type TaskWithLabels } from "@/lib/queries";
 import { moveTask } from "@/lib/actions/tasks";
 import { reorderStatuses } from "@/lib/actions/statuses";
-import { POSITION_STEP, PRIORITIES } from "@/lib/constants";
+import { POSITION_STEP } from "@/lib/constants";
 import { canWrite } from "@/lib/rbac";
-import { doneStatusIds } from "@/lib/status";
-import { displayName } from "@/lib/format";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { X, Columns3 } from "lucide-react";
+import { ViewToolbar } from "@/components/views/view-toolbar";
+import { useProjectView, type ProjectViewProps } from "@/components/views/use-project-view";
+import { Columns3 } from "lucide-react";
 import { toast } from "sonner";
 import type { TaskStatus } from "@/lib/database.types";
 
-export function BoardView({
-  initialStatuses,
-  initialTasks,
-}: {
-  initialStatuses: TaskStatus[];
-  initialTasks: TaskWithLabels[];
-}) {
-  const { orgId, projectId, members, role, addTick } = useProject();
+export function BoardView(props: ProjectViewProps) {
+  const { orgId, projectId, role, addTick } = useProject();
+  const {
+    view,
+    setView,
+    tasks,
+    filtered: filteredTasks,
+    statuses,
+    labels,
+    members,
+    doneIds,
+  } = useProjectView(props);
   const queryClient = useQueryClient();
   const writable = canWrite(role);
   const [activeTask, setActiveTask] = useState<TaskWithLabels | null>(null);
   const [activeColumn, setActiveColumn] = useState<TaskStatus | null>(null);
   const [addingStatusId, setAddingStatusId] = useState<string | null>(null);
 
-  // Filters
-  const [search, setSearch] = useState("");
-  const [assignee, setAssignee] = useState("all");
-  const [priority, setPriority] = useState("all");
-  const [labelId, setLabelId] = useState("all");
   const [manageOpen, setManageOpen] = useState(false);
-  const filtersActive =
-    search !== "" || assignee !== "all" || priority !== "all" || labelId !== "all";
-  function clearFilters() {
-    setSearch("");
-    setAssignee("all");
-    setPriority("all");
-    setLabelId("all");
-  }
-
-  const { data: statuses = [] } = useQuery({
-    queryKey: qk.statuses(projectId),
-    queryFn: () => fetchStatuses(projectId),
-    initialData: initialStatuses,
-  });
-  const { data: tasks = [], isLoading } = useQuery({
-    queryKey: qk.tasks(projectId),
-    queryFn: () => fetchTasks(projectId),
-    initialData: initialTasks,
-  });
-  const { data: labels = [] } = useQuery({
-    queryKey: ["labels", orgId],
-    queryFn: () => fetchLabels(orgId),
-  });
-
-  const doneIds = useMemo(() => doneStatusIds(statuses), [statuses]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
   );
 
   // Header "New task" / `c` opens inline add in the first column.
-  useEffect(() => {
-    if (addTick > 0 && statuses.length > 0)
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setAddingStatusId(statuses[0].id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [addTick]);
-
-  const filteredTasks = useMemo(() => {
-    return tasks.filter((t) => {
-      if (search && !t.title.toLowerCase().includes(search.toLowerCase()))
-        return false;
-      if (assignee !== "all") {
-        if (
-          assignee === "none"
-            ? t.assignee_ids.length > 0
-            : !t.assignee_ids.includes(assignee)
-        )
-          return false;
-      }
-      if (priority !== "all" && t.priority !== priority) return false;
-      if (labelId !== "all" && !t.label_ids.includes(labelId)) return false;
-      return true;
-    });
-  }, [tasks, search, assignee, priority, labelId]);
+  const [seenTick, setSeenTick] = useState(addTick);
+  if (addTick !== seenTick) {
+    setSeenTick(addTick);
+    if (statuses.length > 0) setAddingStatusId(statuses[0].id);
+  }
 
   const byStatus = useMemo(() => {
     const map = new Map<string, TaskWithLabels[]>();
@@ -268,86 +208,23 @@ export function BoardView({
     });
   }
 
-  if (isLoading) {
-    return (
-      <div className="flex gap-4 overflow-x-auto p-6">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="w-72 space-y-2">
-            <Skeleton className="h-6 w-24" />
-            <Skeleton className="h-20 w-full" />
-            <Skeleton className="h-20 w-full" />
-          </div>
-        ))}
-      </div>
-    );
-  }
-
   return (
     <div className="flex h-full flex-col">
-      {/* Filter bar */}
-      <div className="flex flex-wrap items-center gap-2 border-b px-6 py-2.5">
-        <Input
-          placeholder="Filter tasks…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="h-8 max-w-[200px]"
-        />
-        <Select value={assignee} onValueChange={setAssignee}>
-          <SelectTrigger className="h-8 w-36">
-            <SelectValue placeholder="Assignee" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Anyone</SelectItem>
-            <SelectItem value="none">Unassigned</SelectItem>
-            {members.map((m) => (
-              <SelectItem key={m.id} value={m.id}>
-                {displayName(m)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={priority} onValueChange={setPriority}>
-          <SelectTrigger className="h-8 w-36">
-            <SelectValue placeholder="Priority" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Any priority</SelectItem>
-            {PRIORITIES.map((p) => (
-              <SelectItem key={p.value} value={p.value}>
-                {p.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={labelId} onValueChange={setLabelId}>
-          <SelectTrigger className="h-8 w-36">
-            <SelectValue placeholder="Type" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Any type</SelectItem>
-            {labels.map((l) => (
-              <SelectItem key={l.id} value={l.id}>
-                {l.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {filtersActive && (
-          <Button variant="ghost" size="sm" onClick={clearFilters}>
-            <X className="size-3.5" /> Clear
-          </Button>
-        )}
+      <ViewToolbar
+        view={view}
+        setView={setView}
+        statuses={statuses}
+        labels={labels}
+        members={members}
+        shown={filteredTasks.length}
+        total={tasks.length}
+      >
         {writable && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="ml-auto"
-            onClick={() => setManageOpen(true)}
-          >
+          <Button variant="outline" size="sm" onClick={() => setManageOpen(true)}>
             <Columns3 className="size-4" /> Columns
           </Button>
         )}
-      </div>
+      </ViewToolbar>
 
       <DndContext
         id="board-dnd"

@@ -24,16 +24,21 @@ import {
 import { useProject } from "@/components/project/project-context";
 import { fetchStatuses, qk } from "@/lib/queries";
 import { createTask } from "@/lib/actions/tasks";
+import { toLocalDay } from "@/lib/dates";
+import { format } from "date-fns";
 import { toast } from "sonner";
 
 export function QuickAddTask({
   open,
   onOpenChange,
   defaultStatusId,
+  dueDate,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   defaultStatusId?: string;
+  /** Calendar day (YYYY-MM-DD) the task is due. */
+  dueDate?: string;
 }) {
   const { orgId, projectId } = useProject();
   const queryClient = useQueryClient();
@@ -58,6 +63,7 @@ export function QuickAddTask({
         projectId,
         statusId: selected ?? null,
         title,
+        preset: dueDate ? { due_date: dueDate } : undefined,
       });
       if (res.error) {
         toast.error(res.error);
@@ -74,7 +80,11 @@ export function QuickAddTask({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>New task</DialogTitle>
-          <DialogDescription>Add a task to this project.</DialogDescription>
+          <DialogDescription>
+            {dueDate
+              ? `Due ${format(toLocalDay(dueDate), "EEEE, MMM d")}.`
+              : "Add a task to this project."}
+          </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-2">

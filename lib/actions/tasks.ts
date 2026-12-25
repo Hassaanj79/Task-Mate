@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import { POSITION_STEP } from "@/lib/constants";
 import { emitEvent } from "@/lib/automation/engine";
-import { dayKey } from "@/lib/dates";
+import { dayKey, dayToTimestamp } from "@/lib/dates";
 import type { TaskPriority, TaskType } from "@/lib/database.types";
 
 const EDITABLE_FIELDS = new Set([
@@ -41,6 +41,14 @@ export async function createTask(input: {
   statusId: string | null;
   title: string;
   parentId?: string | null;
+  /** Set when adding inside a group or on a calendar day. */
+  preset?: {
+    priority?: TaskPriority;
+    assignee_id?: string;
+    label_id?: string;
+    start_date?: string;
+    due_date?: string;
+  };
 }) {
   const user = await requireUser();
   const supabase = await createClient();
@@ -64,9 +72,14 @@ export async function createTask(input: {
     if (last) position = Number(last.position) + POSITION_STEP;
   }
 
+  const { priority, assignee_id, label_id, start_date, due_date } = input.preset ?? {};
   const { data, error } = await supabase
     .from("tasks")
     .insert({
+      ...(priority && { priority }),
+      ...(assignee_id && { assignee_id }),
+      ...(start_date && { start_date: dayKey(start_date) }),
+      ...(due_date && { due_date: dayToTimestamp(due_date) }),
       org_id: input.orgId,
       project_id: input.projectId,
       status_id: input.statusId,
@@ -79,6 +92,13 @@ export async function createTask(input: {
     .single();
 
   if (error || !data) return { error: error?.message ?? "Could not create task." };
+  if (label_id) {
+    // Before the event, so automations see it. The task exists either way.
+    const { error: labelError } = await supabase
+      .from("task_labels")
+      .insert({ task_id: data.id, label_id, org_id: input.orgId });
+    if (labelError) console.error("createTask: label not attached", labelError.message);
+  }
   await logActivity(supabase, input.orgId, data.id, user.id, "created");
   await emitEvent(supabase, { taskId: data.id, type: "task_created", actorId: user.id });
   return { error: null, id: data.id };
