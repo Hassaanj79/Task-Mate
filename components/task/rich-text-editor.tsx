@@ -1,11 +1,18 @@
 "use client";
 
-import { useEditor, EditorContent, type JSONContent } from "@tiptap/react";
+import { useEditor, useEditorState, EditorContent, type Editor, type JSONContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import "./rich-text.css";
 import {
   Bold,
+  Code,
+  Heading1,
+  Heading2,
+  Heading3,
+  Quote,
+  SquareCode,
   Italic,
   List,
   ListOrdered,
@@ -22,8 +29,7 @@ import {
   MAX_IMAGE_BYTES,
 } from "@/lib/editor-images";
 
-const baseClass =
-  "prose prose-sm dark:prose-invert max-w-none focus:outline-none [&_p]:my-1.5 [&_ul]:my-1.5 [&_ol]:my-1.5 [&_img]:rounded-md [&_img]:border [&_img]:my-2 [&_img]:max-h-[480px]";
+const baseClass = "tm-rich max-w-none focus:outline-none";
 
 // Pull image files out of a paste/drop payload (covers pasted screenshots).
 function imageFilesFrom(dt: DataTransfer | null): File[] {
@@ -52,6 +58,9 @@ export function RichTextEditor({
   mentionMembers,
   orgId,
   taskId,
+  label,
+  variant = "document",
+  actions,
 }: {
   value: JSONContent | null;
   editable?: boolean;
@@ -62,6 +71,12 @@ export function RichTextEditor({
   // Both required to enable inline images (path = orgId/taskId/file).
   orgId?: string;
   taskId?: string;
+  /** Heading shown on the same line as the formatting buttons. */
+  label?: string;
+  /** "composer" is a boxed editor with the buttons underneath. */
+  variant?: "document" | "composer";
+  /** Composer only: shown at the right of the buttons. */
+  actions?: React.ReactNode;
 }) {
   const imagesEnabled = Boolean(orgId && taskId);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -80,7 +95,7 @@ export function RichTextEditor({
     immediatelyRender: false,
     editorProps: {
       attributes: {
-        class: cn(baseClass, "min-h-[2rem]", className),
+        class: cn(baseClass, "min-h-6", className),
       },
       handlePaste: (_view, event) => {
         if (!imagesEnabled || !editable) return false;
@@ -140,7 +155,8 @@ export function RichTextEditor({
   }
 
   useEffect(() => {
-    editor?.setEditable(editable);
+    // Without `false` this counts as an edit, and opening a task would save it.
+    editor?.setEditable(editable, false);
   }, [editable, editor]);
 
   // On load, swap persisted storage paths for fresh signed URLs so images
@@ -174,103 +190,185 @@ export function RichTextEditor({
     // Re-run when the editor is created or the task changes.
   }, [editor, imagesEnabled, value]);
 
-  if (!editor) {
-    return <div className={cn(baseClass, "text-muted-foreground", className)}>…</div>;
-  }
+  const toolbar = editor && editable && (
+    <Toolbar editor={editor} compact={variant === "composer"}>
+      {imagesEnabled && (
+        <>
+          <span className="mx-0.5 h-4 w-px bg-border" />
+          <ToolbarButton
+            label="Insert image"
+            disabled={uploading > 0}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            {uploading > 0 ? <Loader2 className="animate-spin" /> : <ImagePlus />}
+          </ToolbarButton>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            className="hidden"
+            onChange={onPickFiles}
+          />
+        </>
+      )}
+    </Toolbar>
+  );
+  const text = editor ? (
+    <div className="relative">
+      {editable && placeholder && <Placeholder editor={editor} text={placeholder} />}
+      <EditorContent editor={editor} />
+    </div>
+  ) : (
+    <div className={cn(baseClass, "min-h-6 text-muted-foreground", className)}>…</div>
+  );
+
+  if (variant === "composer")
+    return (
+      <div className="rounded-xl border bg-card shadow-xs transition focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/15">
+        <div className="max-h-60 overflow-y-auto px-3 pt-2.5">{text}</div>
+        <div className="flex items-center justify-between gap-2 p-1.5">
+          {toolbar || <span />}
+          {actions}
+        </div>
+      </div>
+    );
 
   return (
-    <div>
-      {editable && (
-        <div className="mb-2 flex flex-wrap items-center gap-1 rounded-md border bg-muted/40 p-1">
-          <ToolbarButton
-            active={editor.isActive("bold")}
-            onClick={() => editor.chain().focus().toggleBold().run()}
-          >
-            <Bold className="size-4" />
-          </ToolbarButton>
-          <ToolbarButton
-            active={editor.isActive("italic")}
-            onClick={() => editor.chain().focus().toggleItalic().run()}
-          >
-            <Italic className="size-4" />
-          </ToolbarButton>
-          <ToolbarButton
-            active={editor.isActive("strike")}
-            onClick={() => editor.chain().focus().toggleStrike().run()}
-          >
-            <Strikethrough className="size-4" />
-          </ToolbarButton>
-          <ToolbarButton
-            active={editor.isActive("bulletList")}
-            onClick={() => editor.chain().focus().toggleBulletList().run()}
-          >
-            <List className="size-4" />
-          </ToolbarButton>
-          <ToolbarButton
-            active={editor.isActive("orderedList")}
-            onClick={() => editor.chain().focus().toggleOrderedList().run()}
-          >
-            <ListOrdered className="size-4" />
-          </ToolbarButton>
-          {imagesEnabled && (
-            <>
-              <span className="mx-0.5 h-5 w-px bg-border" />
-              <ToolbarButton
-                active={false}
-                disabled={uploading > 0}
-                onClick={() => fileInputRef.current?.click()}
-                title="Insert image"
-              >
-                {uploading > 0 ? (
-                  <Loader2 className="size-4 animate-spin" />
-                ) : (
-                  <ImagePlus className="size-4" />
-                )}
-              </ToolbarButton>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                multiple
-                className="hidden"
-                onChange={onPickFiles}
-              />
-            </>
-          )}
+    <div className="group/editor">
+      {(label || toolbar) && (
+        <div className="mb-2 flex min-h-7 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          {label && <h3 className="text-sm font-semibold">{label}</h3>}
+          {/* Fades in while writing, without moving the text. Always there on touch screens. */}
+          <div className="transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within/editor:opacity-100 [@media(hover:hover)]:group-hover/editor:opacity-100">
+            {toolbar}
+          </div>
         </div>
       )}
-      {editable && placeholder && editor.isEmpty && (
-        <p className="pointer-events-none -mb-7 text-sm text-muted-foreground">
-          {placeholder}
-        </p>
-      )}
-      <EditorContent editor={editor} />
+      {text}
     </div>
   );
 }
 
-function ToolbarButton({
+function Placeholder({ editor, text }: { editor: Editor; text: string }) {
+  const show = useEditorState({
+    editor,
+    selector: ({ editor: e }) => e.isEmpty && e.state.doc.firstChild?.type.name === "paragraph",
+  });
+  if (!show) return null;
+  return (
+    <p className="pointer-events-none absolute inset-x-0 top-0 text-sm leading-[1.6] text-muted-foreground">
+      {text}
+    </p>
+  );
+}
+
+/** Formatting buttons. `compact` leaves out headings and blocks. */
+export function Toolbar({
+  editor,
+  compact = false,
+  children,
+}: {
+  editor: Editor;
+  compact?: boolean;
+  children?: React.ReactNode;
+}) {
+  // Kept apart from the editor so typing only redraws the buttons.
+  const on = useEditorState({
+    editor,
+    selector: ({ editor: e }) => ({
+      h1: e.isActive("heading", { level: 1 }),
+      h2: e.isActive("heading", { level: 2 }),
+      h3: e.isActive("heading", { level: 3 }),
+      bold: e.isActive("bold"),
+      italic: e.isActive("italic"),
+      strike: e.isActive("strike"),
+      code: e.isActive("code"),
+      bullets: e.isActive("bulletList"),
+      numbers: e.isActive("orderedList"),
+      quote: e.isActive("blockquote"),
+      block: e.isActive("codeBlock"),
+    }),
+  });
+  const run = () => editor.chain().focus();
+  return (
+    <div role="toolbar" aria-label="Formatting" className="flex flex-wrap items-center gap-0.5">
+      {!compact && (
+        <>
+          <ToolbarButton label="Large heading" active={on.h1} onClick={() => run().toggleHeading({ level: 1 }).run()}>
+            <Heading1 />
+          </ToolbarButton>
+          <ToolbarButton label="Medium heading" active={on.h2} onClick={() => run().toggleHeading({ level: 2 }).run()}>
+            <Heading2 />
+          </ToolbarButton>
+          <ToolbarButton label="Small heading" active={on.h3} onClick={() => run().toggleHeading({ level: 3 }).run()}>
+            <Heading3 />
+          </ToolbarButton>
+          <span className="mx-0.5 h-4 w-px bg-border" />
+        </>
+      )}
+      <ToolbarButton label="Bold" active={on.bold} onClick={() => run().toggleBold().run()}>
+        <Bold />
+      </ToolbarButton>
+      <ToolbarButton label="Italic" active={on.italic} onClick={() => run().toggleItalic().run()}>
+        <Italic />
+      </ToolbarButton>
+      <ToolbarButton label="Strikethrough" active={on.strike} onClick={() => run().toggleStrike().run()}>
+        <Strikethrough />
+      </ToolbarButton>
+      <ToolbarButton label="Bulleted list" active={on.bullets} onClick={() => run().toggleBulletList().run()}>
+        <List />
+      </ToolbarButton>
+      <ToolbarButton label="Numbered list" active={on.numbers} onClick={() => run().toggleOrderedList().run()}>
+        <ListOrdered />
+      </ToolbarButton>
+      {!compact && (
+        <>
+          <span className="mx-0.5 h-4 w-px bg-border" />
+          <ToolbarButton label="Quote" active={on.quote} onClick={() => run().toggleBlockquote().run()}>
+            <Quote />
+          </ToolbarButton>
+          <ToolbarButton label="Inline code" active={on.code} onClick={() => run().toggleCode().run()}>
+            <Code />
+          </ToolbarButton>
+          <ToolbarButton label="Code block" active={on.block} onClick={() => run().toggleCodeBlock().run()}>
+            <SquareCode />
+          </ToolbarButton>
+        </>
+      )}
+      {children}
+    </div>
+  );
+}
+
+export function ToolbarButton({
+  label,
   active,
   onClick,
   children,
   disabled,
-  title,
 }: {
-  active: boolean;
+  label: string;
+  active?: boolean;
   onClick: () => void;
   children: React.ReactNode;
   disabled?: boolean;
-  title?: string;
 }) {
   return (
     <button
       type="button"
+      // Keep the cursor and the selection in the text.
+      onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
       disabled={disabled}
-      title={title}
+      title={label}
+      aria-label={label}
+      aria-pressed={active}
       className={cn(
-        "flex size-7 items-center justify-center rounded transition disabled:opacity-50",
-        active ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+        "flex size-7 items-center justify-center rounded-md transition disabled:opacity-50 [&_svg]:size-4",
+        active
+          ? "bg-accent text-accent-foreground"
+          : "text-muted-foreground hover:bg-muted hover:text-foreground",
       )}
     >
       {children}

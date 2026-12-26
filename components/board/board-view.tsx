@@ -29,6 +29,7 @@ import { reorderStatuses } from "@/lib/actions/statuses";
 import { POSITION_STEP } from "@/lib/constants";
 import { canWrite } from "@/lib/rbac";
 import { Button } from "@/components/ui/button";
+import { NewTaskShortcut } from "@/components/views/new-task-dialog";
 import { ViewToolbar } from "@/components/views/view-toolbar";
 import { useProjectView, type ProjectViewProps } from "@/components/views/use-project-view";
 import { Columns3 } from "lucide-react";
@@ -36,7 +37,7 @@ import { toast } from "sonner";
 import type { TaskStatus } from "@/lib/database.types";
 
 export function BoardView(props: ProjectViewProps) {
-  const { orgId, projectId, role, addTick } = useProject();
+  const { orgId, projectId, role } = useProject();
   const {
     view,
     setView,
@@ -58,13 +59,6 @@ export function BoardView(props: ProjectViewProps) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
   );
-
-  // Header "New task" / `c` opens inline add in the first column.
-  const [seenTick, setSeenTick] = useState(addTick);
-  if (addTick !== seenTick) {
-    setSeenTick(addTick);
-    if (statuses.length > 0) setAddingStatusId(statuses[0].id);
-  }
 
   const byStatus = useMemo(() => {
     const map = new Map<string, TaskWithLabels[]>();
@@ -288,6 +282,7 @@ export function BoardView(props: ProjectViewProps) {
         projectId={projectId}
         statuses={statuses}
       />
+      <NewTaskShortcut />
     </div>
   );
 }

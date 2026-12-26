@@ -6,7 +6,7 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
+import { Section } from "@/components/task/property-row";
 import {
   addChecklistItems,
   deleteChecklistItem,
@@ -79,16 +79,7 @@ export function Checklist({
   const done = items.filter((i) => i.done).length;
 
   return (
-    <>
-      <div role="group" aria-label="Checklist">
-        <h3 className="mb-2 text-sm font-medium">
-          Checklist
-          {items.length > 0 && (
-            <span className="ml-2 text-xs font-normal text-muted-foreground">
-              {done} / {items.length}
-            </span>
-          )}
-        </h3>
+    <Section title="Checklist" count={items.length > 0 ? `${done} / ${items.length}` : null}>
         {items.length > 0 && (
           <div className="mb-2 h-1 overflow-hidden rounded-full bg-muted">
             <div
@@ -175,9 +166,7 @@ export function Checklist({
             />
           </div>
         )}
-      </div>
-      <Separator />
-    </>
+    </Section>
   );
 }
 

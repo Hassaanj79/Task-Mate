@@ -253,7 +253,7 @@ function Options({
   );
 }
 
-function NewField({
+export function NewField({
   admin,
   run,
 }: {

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Plus, LayoutGrid, List, Pencil, CalendarDays, ChartGantt } from "lucide-react";
+import { Plus, LayoutGrid, List, Pencil, CalendarDays, ChartGantt, ClipboardList, FileText } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useProject } from "@/components/project/project-context";
@@ -58,7 +58,7 @@ export function ProjectHeader({
   const inSavedView = searchParams.has("view");
 
   const tab = (href: string, label: string, icon: React.ReactNode) => {
-    const active = pathname === href && !inSavedView;
+    const active = (pathname === href || pathname.startsWith(`${href}/`)) && !inSavedView;
     return (
       <Link
         href={query ? `${href}?${query}` : href}
@@ -130,6 +130,8 @@ export function ProjectHeader({
         {tab(`${base}/list`, "List", <List className="size-4" />)}
         {tab(`${base}/calendar`, "Calendar", <CalendarDays className="size-4" />)}
         {tab(`${base}/timeline`, "Timeline", <ChartGantt className="size-4" />)}
+        {tab(`${base}/docs`, "Docs", <FileText className="size-4" />)}
+        {tab(`${base}/forms`, "Forms", <ClipboardList className="size-4" />)}
         <SavedViews base={base} />
       </div>
     </div>

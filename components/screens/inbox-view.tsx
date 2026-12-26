@@ -3,13 +3,13 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Inbox as InboxIcon, ChevronRight } from "lucide-react";
+import { Inbox as InboxIcon, ChevronRight, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Topbar } from "@/components/app/topbar";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { fetchOrgActivity, fetchNotifications } from "@/lib/queries";
 import { markNotificationsRead } from "@/lib/actions/notifications";
-import { taskHref } from "@/lib/links";
+import { notificationTarget, taskHref, workflowNote } from "@/lib/links";
 import { actionLabel } from "@/lib/activity-text";
 import { initials, displayName, relativeTime } from "@/lib/format";
 import { useQueryClient } from "@tanstack/react-query";
@@ -50,10 +50,10 @@ export function InboxView({
   const mentionRows = notifications.map((n) => ({
     id: n.id,
     actor: n.actor,
-    action: n.type === "mention" ? "mentioned you in" : (n.body ?? "updated"),
-    title: n.task?.title ?? "a task",
-    taskId: n.task?.id ?? null,
-    projectId: n.task?.project_id ?? null,
+    /** Nobody did it themselves. */
+    auto: n.type === "workflow",
+    action: n.type === "mention" ? "mentioned you in" : n.type === "workflow" ? workflowNote(n.body) : (n.body ?? "updated"),
+    ...notificationTarget(orgSlug, n),
     created_at: n.created_at,
     body: n.type === "mention" ? n.body : null,
   }));
@@ -61,10 +61,10 @@ export function InboxView({
   const activityRows = events.map((e) => ({
     id: e.id,
     actor: e.actor,
+    auto: false,
     action: actionLabel(e.action),
     title: e.task?.title ?? "a task",
-    taskId: e.task?.id ?? null,
-    projectId: e.task?.project_id ?? null,
+    href: e.task ? taskHref(orgSlug, e.task.project_id, e.task.id) : null,
     created_at: e.created_at,
     body: null as string | null,
   }));
@@ -117,22 +117,19 @@ export function InboxView({
             shown.map((e) => (
               <button
                 key={e.id}
-                onClick={() =>
-                  e.projectId &&
-                  router.push(taskHref(orgSlug, e.projectId, e.taskId))
-                }
+                onClick={() => e.href && router.push(e.href)}
                 className="flex w-full items-start gap-3 rounded-[var(--radius)] px-3 py-3 text-left transition hover:bg-accent"
               >
                 <Avatar className="size-9">
                   <AvatarImage src={e.actor?.avatar_url ?? undefined} />
                   <AvatarFallback className="text-xs">
-                    {initials(e.actor?.full_name, e.actor?.email)}
+                    {e.auto ? <Zap className="size-3.5" /> : initials(e.actor?.full_name, e.actor?.email)}
                   </AvatarFallback>
                 </Avatar>
                 <div className="min-w-0 flex-1">
                   <p className="text-[13.5px] leading-snug text-secondary-foreground">
                     <span className="font-semibold text-foreground">
-                      {displayName(e.actor)}
+                      {e.auto ? "" : displayName(e.actor)}
                     </span>{" "}
                     {e.action}{" "}
                     <span className="font-medium text-foreground">{e.title}</span>

@@ -35,13 +35,18 @@ export function collectImagePaths(doc: JSONContent | null): string[] {
 
 // Remove transient signed-URL `src` from image nodes, keeping only `path`.
 // Used before persisting so the DB never stores an expiring, token-bearing URL.
+//
+// Every attrs object is copied too: the editor's have no prototype, and server
+// actions silently drop those, which lost the name and id of each @mention.
 export function stripImageSrc(doc: JSONContent): JSONContent {
   const clone = (node: JSONContent): JSONContent => {
     const next: JSONContent = { ...node };
-    if (next.type === "image" && next.attrs) {
-      const rest = { ...next.attrs };
-      delete rest.src;
-      next.attrs = rest;
+    if (next.attrs) next.attrs = { ...next.attrs };
+    if (next.type === "image") delete next.attrs?.src;
+    if (next.marks) {
+      next.marks = next.marks.map((mark) =>
+        mark.attrs ? { ...mark, attrs: { ...mark.attrs } } : mark,
+      );
     }
     if (next.content) next.content = next.content.map(clone);
     return next;

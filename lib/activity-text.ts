@@ -1,5 +1,6 @@
 export const ACTION_TEXT: Record<string, string> = {
   created: "created",
+  form_submitted: "used a form to make",
   status_changed: "moved",
   commented: "commented on",
   attached_file: "attached a file to",

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Archive, Plus } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { Section } from "@/components/task/property-row";
 import { Checkbox } from "@/components/ui/checkbox";
 import { AssigneePicker } from "@/components/task/assignee-picker";
 import { DueDateBadge, PriorityFlag } from "@/components/task/task-bits";
@@ -91,18 +92,21 @@ export function SubtaskList({
   const done = subtasks.filter((s) => isDone(s.status_id)).length;
 
   return (
-    <div className="space-y-1">
+    <Section title="Subtasks" count={subtasks.length > 0 ? `${done} / ${subtasks.length}` : null}>
       {subtasks.length > 0 && (
-        <p className="pb-1 text-xs text-muted-foreground">
-          {done} / {subtasks.length} complete
-        </p>
+        <div className="mb-2 h-1 overflow-hidden rounded-full bg-muted">
+          <div
+            className="h-full rounded-full bg-success transition-[width]"
+            style={{ width: `${(done / subtasks.length) * 100}%` }}
+          />
+        </div>
       )}
       {subtasks.map((s) => {
         const complete = isDone(s.status_id);
         return (
           <div
             key={s.id}
-            className="group -mx-1.5 flex items-center gap-2 rounded-md px-1.5 py-1 hover:bg-accent/50"
+            className="group flex min-h-10 items-center gap-2.5 border-b px-1.5 py-1 hover:bg-muted/60"
           >
             <Checkbox
               checked={complete}
@@ -145,7 +149,7 @@ export function SubtaskList({
         );
       })}
       {canWrite && (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 px-1.5 pt-1">
           <Plus className="size-4 text-muted-foreground" />
           <Input
             value={title}
@@ -161,6 +165,6 @@ export function SubtaskList({
           />
         </div>
       )}
-    </div>
+    </Section>
   );
 }

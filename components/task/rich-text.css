@@ -1,0 +1,89 @@
+/* Formatted text in task descriptions and comments. */
+.tm-rich {
+  font-size: 0.875rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.tm-rich > :first-child {
+  margin-top: 0;
+}
+.tm-rich > :last-child {
+  margin-bottom: 0;
+}
+.tm-rich p {
+  margin: 0.4rem 0;
+}
+.tm-rich :is(h1, h2, h3, h4, h5, h6) {
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  margin: 1.1rem 0 0.35rem;
+}
+.tm-rich h1 {
+  font-size: 1.25rem;
+}
+.tm-rich h2 {
+  font-size: 1.1rem;
+}
+.tm-rich :is(h3, h4, h5, h6) {
+  font-size: 0.975rem;
+}
+.tm-rich :is(ul, ol) {
+  margin: 0.4rem 0;
+  padding-left: 1.4rem;
+}
+.tm-rich ul {
+  list-style: disc;
+}
+.tm-rich ol {
+  list-style: decimal;
+}
+.tm-rich li::marker {
+  color: var(--muted-foreground);
+}
+.tm-rich li > p {
+  margin: 0.15rem 0;
+}
+.tm-rich a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.tm-rich code {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 0.85em;
+  background: var(--secondary);
+  border-radius: 5px;
+  padding: 0.12em 0.36em;
+}
+.tm-rich.tm-rich pre {
+  margin: 0.6rem 0;
+  padding: 0.75rem 0.9rem;
+  overflow-x: auto;
+  white-space: pre;
+  background: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  line-height: 1.55;
+}
+.tm-rich pre code {
+  font-size: 0.8rem;
+  background: none;
+  padding: 0;
+}
+.tm-rich blockquote {
+  margin: 0.6rem 0;
+  padding-left: 0.9rem;
+  border-left: 3px solid var(--brand);
+  color: var(--muted-foreground);
+}
+.tm-rich hr {
+  margin: 1rem 0;
+  border-color: var(--border);
+}
+.tm-rich img {
+  max-height: 480px;
+  margin: 0.5rem 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}

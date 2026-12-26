@@ -1,12 +1,11 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { fetchActivity, qk } from "@/lib/queries";
-import { initials, displayName, relativeTime } from "@/lib/format";
+import type { ActivityWithActor } from "@/lib/queries";
+import { displayName, relativeTime } from "@/lib/format";
 
 const ACTION_TEXT: Record<string, string> = {
   created: "created this task",
+  form_submitted: "made this task with a form",
   status_changed: "moved this task",
   commented: "commented",
   attached_file: "attached a file",
@@ -28,35 +27,16 @@ const ACTION_TEXT: Record<string, string> = {
   logged_time: "tracked time",
 };
 
-export function ActivityFeed({ taskId }: { taskId: string }) {
-  const { data: events = [] } = useQuery({
-    queryKey: qk.activity(taskId),
-    queryFn: () => fetchActivity(taskId),
-  });
-
-  if (events.length === 0) {
-    return <p className="text-sm text-muted-foreground">No activity yet.</p>;
-  }
-
+/** One change to the task, as a line in its activity. */
+export function ActivityLine({ event }: { event: ActivityWithActor }) {
   return (
-    <div className="space-y-3">
-      {events.map((e) => (
-        <div key={e.id} className="flex items-center gap-2 text-sm">
-          <Avatar className="size-5">
-            <AvatarImage src={e.actor?.avatar_url ?? undefined} />
-            <AvatarFallback className="text-[8px]">
-              {initials(e.actor?.full_name, e.actor?.email)}
-            </AvatarFallback>
-          </Avatar>
-          <span className="font-medium">{displayName(e.actor)}</span>
-          <span className="text-muted-foreground">
-            {ACTION_TEXT[e.action] ?? e.action}
-          </span>
-          <span className="ml-auto text-xs text-muted-foreground">
-            {relativeTime(e.created_at)}
-          </span>
-        </div>
-      ))}
+    <div className="flex items-baseline gap-2.5 pl-2.5 text-xs text-muted-foreground">
+      <span className="size-1.5 shrink-0 -translate-y-px rounded-full bg-border-strong" />
+      <p className="min-w-0 flex-1">
+        <span className="font-medium text-foreground">{event.actor || event.action !== "form_submitted" ? displayName(event.actor) : "Someone"}</span>{" "}
+        {ACTION_TEXT[event.action] ?? event.action.replaceAll("_", " ")}
+      </p>
+      <span className="shrink-0">{relativeTime(event.created_at)}</span>
     </div>
   );
 }

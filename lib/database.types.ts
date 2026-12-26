@@ -1,6 +1,8 @@
 // Hand-maintained types mirroring supabase/migrations/0001_init.sql.
 // Regenerate with `supabase gen types typescript` if the schema changes.
 
+import type { DocFunctions, DocTables } from "@/lib/docs/types";
+import type { FormFunctions, FormTables } from "@/lib/forms/types";
 import type { Report } from "@/lib/reports";
 
 export type OrgRole = "owner" | "admin" | "member" | "guest";
@@ -544,7 +546,7 @@ export type Database = {
         >;
         Update: Update<AutomationRun>;
       };
-    }>;
+    }> & AddRelationships<FormTables> & AddRelationships<DocTables>;
     Views: AddRelationships<{ task_extras: { Row: Row<TaskExtras> } }>;
     Functions: {
       is_org_member: { Args: { p_org: string }; Returns: boolean };
@@ -593,7 +595,7 @@ export type Database = {
         Args: { p_org: string; p_task: string; p_actor: string; p_action: unknown };
         Returns: undefined;
       };
-    };
+    } & FormFunctions & DocFunctions;
     Enums: {
       org_role: OrgRole;
       task_priority: TaskPriority;
