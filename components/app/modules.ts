@@ -93,7 +93,6 @@ export function useModuleMenu(module: Module): MenuSection[] {
           item("Companies", "/crm/companies", Building2),
           item("Deals", "/crm/deals", CircleDollarSign),
           item("Activities", "/crm/activities", ListChecks),
-          item("Tasks", "/crm/tasks", CheckSquare),
           item("Dashboards", "/crm/dashboards", LayoutDashboard),
           item("Reports", "/crm/reports", BarChart3),
           item("Performance", "/crm/performance", Trophy),

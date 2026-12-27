@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActivityComposer, ActivityItem } from "@/components/crm/activities";
@@ -5,6 +6,7 @@ import { ChangeItem } from "@/components/crm/changes";
 import { Badge, TextLink } from "@/components/crm/parts";
 import { ReachOut } from "@/components/crm/peek";
 import { EditableDetails, LifecycleSelect } from "@/components/crm/quick-edit";
+import { RecordCards, type RecordCard } from "@/components/crm/record-cards";
 import { RecordActions, StageBar } from "@/components/crm/record-header";
 import { RecordTasksCard } from "@/components/crm/record-tasks";
 import { RecordTabs } from "@/components/crm/record-tabs";
@@ -15,6 +17,7 @@ import { dayKey } from "@/lib/dates";
 import { allFields } from "@/lib/crm/fields";
 import { aboutRecord, fieldLabel, money, valueText } from "@/lib/crm/labels";
 import { namesIn, or404, pageNumber, readSearch, type Search } from "@/lib/crm/pages";
+import { layoutCookie } from "@/lib/crm/record-layout";
 import {
   fieldRows,
   getCompany,
@@ -183,60 +186,53 @@ export default async function RecordPage({
   );
   const getrepair = loaded.kind === "company" ? fieldSet(loaded.record.getrepair) : [];
 
-  return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
-      <header className="space-y-3 border-b bg-card px-3 py-4 md:px-5">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-3">
-          <Badge id={record.id} name={record.name} square={kind !== "contact"} size="lg" />
-          <div className="min-w-0 flex-1 basis-60">
-            <p className="text-xs text-muted-foreground">
-              <Link href={`${base}/${section}`} className="hover:text-foreground hover:underline">
-                {{ company: "Companies", contact: "Contacts", deal: "Deals" }[kind]}
-              </Link>
-              {loaded.kind === "deal" && ` / ${loaded.record.pipeline.name}`}
-            </p>
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-              <h2 className="text-lg leading-tight font-semibold tracking-tight break-words">{record.name}</h2>
-              {loaded.kind === "deal" ? (
-                loaded.record.amount !== null && (
-                  <span className="text-lg text-muted-foreground tabular-nums">{money(loaded.record.amount)}</span>
-                )
-              ) : (
-                <LifecycleSelect kind={loaded.kind} id={record.id} value={loaded.record.lifecycle} />
-              )}
-            </div>
+  const saved = (await cookies()).get(layoutCookie(kind))?.value ?? "";
+  // By the names in lib/crm/record-layout.ts.
+  const cards: Record<string, RecordCard> = {
+    details: {
+      title: "Details",
+      body: (
+        <Card title="Details" subtitle="Click a value to change it">
+          <EditableDetails kind={kind} record={record} />
+          <div className="border-t">
+            <Facts rows={facts(loaded)} />
           </div>
-          <div className="flex flex-wrap gap-2">
-            <ReachOut record={record} />
-            <RecordActions kind={kind} record={record} />
-          </div>
-        </div>
-        {loaded.kind === "deal" && <StageBar deal={loaded.record} />}
-      </header>
-      <div className="grid items-start gap-4 p-3 md:p-5 lg:grid-cols-[21rem_minmax(0,1fr)] 2xl:grid-cols-[24rem_minmax(0,1fr)]">
-        <div className="min-w-0 space-y-4">
-          <Card title="Details" subtitle="Click a value to change it">
-            <EditableDetails kind={kind} record={record} />
-            <div className="border-t">
-              <Facts rows={facts(loaded)} />
-            </div>
+        </Card>
+      ),
+    },
+    ...Object.fromEntries(
+      related.map((l) => [l.title.toLowerCase(), { title: l.title, body: <Related list={l} /> }]),
+    ),
+    ...(tasks && {
+      tasks: {
+        title: "Tasks",
+        body: <RecordTasksCard kind={kind} record={{ id: record.id, name: record.name }} tasks={tasks} />,
+      },
+    }),
+    ...(getrepair.length > 0 && {
+      getrepair: {
+        title: "GetRepair account",
+        body: (
+          <Card title="GetRepair account" subtitle="Kept up to date by the GetRepair app">
+            <Facts rows={getrepair} />
           </Card>
-          {related.map((l) => (
-            <Related key={l.title} list={l} />
-          ))}
-          {tasks && <RecordTasksCard kind={kind} record={{ id: record.id, name: record.name }} tasks={tasks} />}
-          {getrepair.length > 0 && (
-            <Card title="GetRepair account" subtitle="Kept up to date by the GetRepair app">
-              <Facts rows={getrepair} />
-            </Card>
-          )}
-          {other.length > 0 && (
-            <Card title="Other fields">
-              <Facts rows={other} />
-            </Card>
-          )}
-        </div>
-        <div className="min-w-0 space-y-3">
+        ),
+      },
+    }),
+    ...(other.length > 0 && {
+      other: {
+        title: "Other fields",
+        body: (
+          <Card title="Other fields">
+            <Facts rows={other} />
+          </Card>
+        ),
+      },
+    }),
+    activity: {
+      title: "Activity",
+      body: (
+        <div className="space-y-3">
           <RecordTabs timeline={timeline}>
           {changes && names ? (
             <div className="rounded-xl border bg-card px-4 py-1">
@@ -277,7 +273,41 @@ export default async function RecordPage({
           )}
           </RecordTabs>
         </div>
-      </div>
+      ),
+    },
+  };
+
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto">
+      <header className="space-y-3 border-b bg-card px-3 py-4 md:px-5">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-3">
+          <Badge id={record.id} name={record.name} square={kind !== "contact"} size="lg" />
+          <div className="min-w-0 flex-1 basis-60">
+            <p className="text-xs text-muted-foreground">
+              <Link href={`${base}/${section}`} className="hover:text-foreground hover:underline">
+                {{ company: "Companies", contact: "Contacts", deal: "Deals" }[kind]}
+              </Link>
+              {loaded.kind === "deal" && ` / ${loaded.record.pipeline.name}`}
+            </p>
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <h2 className="text-lg leading-tight font-semibold tracking-tight break-words">{record.name}</h2>
+              {loaded.kind === "deal" ? (
+                loaded.record.amount !== null && (
+                  <span className="text-lg text-muted-foreground tabular-nums">{money(loaded.record.amount)}</span>
+                )
+              ) : (
+                <LifecycleSelect kind={loaded.kind} id={record.id} value={loaded.record.lifecycle} />
+              )}
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <ReachOut record={record} />
+            <RecordActions kind={kind} record={record} />
+          </div>
+        </div>
+        {loaded.kind === "deal" && <StageBar deal={loaded.record} />}
+      </header>
+      <RecordCards key={kind} kind={kind} saved={saved} cards={cards} />
     </div>
   );
 }
