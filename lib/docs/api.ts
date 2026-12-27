@@ -1,3 +1,4 @@
+import { deliverNews } from "@/lib/push/ping";
 import { createClient } from "@/lib/supabase/client";
 import type { Profile } from "@/lib/database.types";
 import type { Doc, DocAccess, DocComment, DocEvent, DocMember, DocVersion } from "@/lib/docs/types";
@@ -149,7 +150,11 @@ type Args = {
 };
 
 /** Changes something about a document. An error in words, or null. */
+/** Changes that put something in people's bells. */
+const TELLS = new Set<keyof Args>(["comment_on_doc", "mention_in_doc", "share_doc"]);
+
 export async function changeDoc<K extends keyof Args>(change: K, args: Args[K]): Promise<string | null> {
   const { error } = await createClient().rpc(change, args as never);
+  if (!error && TELLS.has(change)) deliverNews();
   return words(error);
 }

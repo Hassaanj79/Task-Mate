@@ -7,6 +7,7 @@ import { ModuleLinks, Topbar } from "@/components/app/topbar";
 import { RunningTimerBar } from "@/components/task/timer";
 import { SearchPalette } from "@/components/app/search-palette";
 import { NotificationsListener } from "@/components/app/notifications-listener";
+import { ChatProvider } from "@/components/chat/chat-context";
 import { ShellProvider, useShell, type ShellData } from "@/components/app/shell-context";
 
 export function Shell({
@@ -18,7 +19,9 @@ export function Shell({
 }) {
   return (
     <ShellProvider data={data}>
-      <ShellInner>{children}</ShellInner>
+      <ChatProvider>
+        <ShellInner>{children}</ShellInner>
+      </ChatProvider>
     </ShellProvider>
   );
 }

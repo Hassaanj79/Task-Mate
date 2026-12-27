@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Plus, LayoutGrid, List, Pencil, CalendarDays, ChartGantt, ClipboardList, FileText } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { ProjectChat } from "@/components/chat/project-chat";
 import { useProject } from "@/components/project/project-context";
 import { ProjectIcon } from "@/components/project/project-icon";
 import { ProjectSwitcher } from "@/components/project/project-switcher";
@@ -104,16 +105,19 @@ export function ProjectHeader({
         </button>
           <ProjectSwitcher current={projectId} />
         </div>
-        {writable && (
-          <div className="flex shrink-0 items-center gap-2">
-            <ManageFields />
-            <Button size="sm" onClick={requestAdd}>
-              <Plus className="size-4" />
-              New task
-            </Button>
-            <TemplateMenu />
-          </div>
-        )}
+        <div className="flex shrink-0 items-center gap-2">
+          <ProjectChat id={projectId} name={projectName} />
+          {writable && (
+            <>
+              <ManageFields />
+              <Button size="sm" onClick={requestAdd}>
+                <Plus className="size-4" />
+                New task
+              </Button>
+              <TemplateMenu />
+            </>
+          )}
+        </div>
       </div>
 
       {editOpen && (

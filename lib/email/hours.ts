@@ -1,6 +1,6 @@
 // Which emails a person wants, and when the next one may arrive.
 
-export type EmailKind = "assigned" | "mentions" | "comments" | "updates";
+export type EmailKind = "assigned" | "mentions" | "comments" | "updates" | "messages";
 
 /** A person's choices. Missing until migration 0031 is applied: everything, right away. */
 export type EmailChoices = {

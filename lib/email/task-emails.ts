@@ -10,6 +10,7 @@ import { richTextToPlain } from "@/lib/richtext";
 import { siteUrl } from "@/lib/site-url";
 import { sendAt, wants, type EmailChoices } from "@/lib/email/hours";
 import { emailConfigured, sendEmails } from "@/lib/email/send";
+import { deliverNewsSoon } from "@/lib/push/deliver";
 import {
   taskDigestEmail,
   taskEmail,
@@ -199,6 +200,8 @@ export function emailTaskComment(
 // ---- Helpers ----
 
 function later(work: () => Promise<void>) {
+  // The same change may have put something in people's bells.
+  deliverNewsSoon();
   if (!emailConfigured()) return;
   try {
     after(async () => {

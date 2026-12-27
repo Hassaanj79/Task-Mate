@@ -17,6 +17,7 @@ export function ScreenSkeleton({ place: { path, search }, inner }: { place: Plac
 
   let body: React.ReactNode;
   if (module === "crm") body = <CrmBody section={id} record={!!sub} list={search.get("view") === "list"} />;
+  else if (module === "chat") body = <Chat />;
   else if (module === "settings") body = <Form />;
   else if (project) body = sub === "board" ? <Board /> : sub === "calendar" ? <Grid /> : <Rows />;
   else if (area === "" || area === "reports" || area === "workload") body = <Dashboard />;
@@ -138,6 +139,25 @@ const Board = () => (
       </div>
     ))}
   </div>
+);
+
+const Chat = () => (
+  <>
+    <div className="flex h-12 shrink-0 items-center border-b bg-card px-3 md:px-5">
+      <Skeleton className="h-4 w-32" />
+    </div>
+    <div className="flex flex-1 flex-col justify-end gap-5 overflow-hidden px-3 py-5 md:px-5">
+      {times(7, (i) => (
+        <div key={i} className="flex gap-3">
+          <Skeleton className="size-8 shrink-0 rounded-[28%]" />
+          <div className="flex-1 space-y-2 pt-0.5">
+            <Skeleton className="h-3 w-28" />
+            <Skeleton className={cn("h-3.5 max-w-lg", WIDTHS[i % 5])} />
+          </div>
+        </div>
+      ))}
+    </div>
+  </>
 );
 
 const Grid = () => (

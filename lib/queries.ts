@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/client";
+import type { ChatNote } from "@/lib/links";
 import {
   TASK_SELECT,
   fetchAll,
@@ -362,6 +363,8 @@ export type NotificationRow = {
   deal?: { id: string; name: string } | null;
   doc?: { id: string; title: string } | null;
   form?: { id: string; title: string; project_id: string } | null;
+  chat_message_id?: string | null;
+  chat?: ChatNote | null;
 };
 
 const NOTIFICATION =
@@ -378,9 +381,12 @@ export async function fetchNotifications(orgId: string): Promise<NotificationRow
       .eq("org_id", orgId)
       .order("created_at", { ascending: false })
       .limit(40);
+  const upToForms = `${NOTIFICATION}, ${ABOUT_CRM}, doc:docs(id, title), form:forms(id, title, project_id)`;
   let { data, error } = await read(
-    `${NOTIFICATION}, ${ABOUT_CRM}, doc:docs(id, title), form:forms(id, title, project_id)`,
+    `${upToForms}, chat_message_id, chat:chat_messages(id, thread_id, channel:chat_channels(id, name, kind))`,
   );
+  // Until migration 0044 is applied none are about chat.
+  if (error?.code === "PGRST200" || error?.code === "42703") ({ data, error } = await read(upToForms));
   // Until migration 0042 is applied none are about forms.
   if (error?.code === "PGRST200")
     ({ data, error } = await read(`${NOTIFICATION}, ${ABOUT_CRM}, doc:docs(id, title)`));

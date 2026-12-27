@@ -5,6 +5,7 @@ import { CircleCheck, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { QuestionInput } from "@/components/forms/form-fields";
 import { parseFieldInput } from "@/lib/fields";
+import { deliverNews } from "@/lib/push/ping";
 import { createClient } from "@/lib/supabase/client";
 import type { AnswerValue, ShownForm } from "@/lib/forms/types";
 
@@ -71,7 +72,10 @@ export function PublicForm({ token, form }: { token: string; form: Extract<Shown
     if (error)
       // P0001 is written for people.
       setFailed(error.code === "P0001" ? error.message : "Your answers weren't sent. Check your connection and try again.");
-    else setThanks(data.thanks);
+    else {
+      setThanks(data.thanks);
+      deliverNews();
+    }
   }
 
   if (thanks !== null)

@@ -23,3 +23,16 @@ export async function siteUrl(): Promise<string> {
     return configured;
   return current;
 }
+
+/**
+ * The same, for work that isn't done for whoever sent the request: what the
+ * request says about itself could be made up, so it isn't believed.
+ */
+export async function publicUrl(): Promise<string | null> {
+  const configured = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "");
+  if (configured?.startsWith("https://")) return configured;
+  const deployed = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  if (deployed) return `https://${deployed}`;
+  const current = await requestOrigin();
+  return /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(current) ? current : (configured ?? null);
+}

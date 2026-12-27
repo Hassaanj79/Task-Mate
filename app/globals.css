@@ -191,3 +191,55 @@
   padding: 0 4px;
   font-weight: 600;
 }
+
+/* ============================================================
+   Colours of the CRM: see lib/crm/tones.ts. White text is readable on
+   --tone and --tone-deep; --tone-ink is for text on the soft one.
+   ============================================================ */
+[data-tone="blue"] { --tone: #2563eb; --tone-deep: #1d4ed8; --tone-ink: #1d4ed8; }
+[data-tone="violet"] { --tone: #7c3aed; --tone-deep: #6d28d9; --tone-ink: #6d28d9; }
+[data-tone="pink"] { --tone: #db2777; --tone-deep: #be185d; --tone-ink: #be185d; }
+:root { --tone-mix: 8%; }
+.dark { --tone-mix: 24%; }
+:root,
+[data-tone="orange"] { --tone: #d1481f; --tone-deep: #b03a16; --tone-ink: #a8361f; }
+[data-tone="amber"] { --tone: #b45309; --tone-deep: #92400e; --tone-ink: #92400e; }
+[data-tone="teal"] { --tone: #0f766e; --tone-deep: #115e59; --tone-ink: #0f6a63; }
+[data-tone="green"] { --tone: #047857; --tone-deep: #065f46; --tone-ink: #046c4e; }
+[data-tone="slate"] { --tone: #475569; --tone-deep: #334155; --tone-ink: #475569; }
+[data-tone="red"] { --tone: #dc2626; --tone-deep: #b91c1c; --tone-ink: #b91c1c; }
+.dark [data-tone="blue"] { --tone-ink: #93c5fd; }
+.dark [data-tone="violet"] { --tone-ink: #c4b5fd; }
+.dark [data-tone="pink"] { --tone-ink: #f9a8d4; }
+.dark,
+.dark [data-tone="orange"] { --tone-ink: #fdba9b; }
+.dark [data-tone="amber"] { --tone-ink: #fcd34d; }
+.dark [data-tone="teal"] { --tone-ink: #5eead4; }
+.dark [data-tone="green"] { --tone-ink: #6ee7b7; }
+.dark [data-tone="slate"] { --tone-ink: #cbd5e1; }
+.dark [data-tone="red"] { --tone-ink: #fca5a5; }
+
+@utility tone-fill {
+  background: linear-gradient(135deg, var(--tone), var(--tone-deep));
+  color: #fff;
+}
+@utility tone-soft {
+  background: color-mix(in srgb, var(--tone) var(--tone-mix), var(--card));
+  color: var(--tone-ink);
+}
+@utility tone-wash {
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--tone) var(--tone-mix), var(--background)), var(--background));
+}
+@utility tone-strong {
+  background: var(--tone-ink);
+  color: var(--card);
+}
+@utility tone-dot {
+  background: var(--tone);
+}
+@utility tone-text {
+  color: var(--tone-ink);
+}
+@utility tone-border {
+  border-color: color-mix(in srgb, var(--tone) 28%, var(--card));
+}

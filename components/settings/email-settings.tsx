@@ -13,8 +13,13 @@ import { timezones } from "@/lib/timezones";
 import { cn } from "@/lib/utils";
 
 const KINDS: { kind: EmailKind; title: string; text: string }[] = [
+  {
+    kind: "messages",
+    title: "Direct messages",
+    text: "When you haven't read one in chat after ten minutes. At most one email an hour, with all of them.",
+  },
   { kind: "assigned", title: "Assigned to you", text: "Tasks, deals, companies, contacts and follow-ups." },
-  { kind: "mentions", title: "Mentions", text: "When someone tags you with @ in a comment or a CRM note." },
+  { kind: "mentions", title: "Mentions", text: "When someone tags you with @ in a comment or a CRM note, or in chat and you haven't read it after ten minutes." },
   {
     kind: "comments",
     title: "Comments and notes",
@@ -42,6 +47,8 @@ export function EmailSettingsForm({ profile }: { profile: Profile }) {
   const [, start] = useTransition();
   // Missing until migration 0031 is applied: then there's only on and off.
   const full = profile.email_off !== undefined;
+  // Until migration 0045 there are no emails about chat.
+  const chat = profile.push_off !== undefined;
   const [s, set] = useState({
     email_notifications: profile.email_notifications ?? true,
     email_off: (profile.email_off ?? []) as EmailKind[],
@@ -76,7 +83,7 @@ export function EmailSettingsForm({ profile }: { profile: Profile }) {
     <div className="space-y-8">
       <div className="flex items-start justify-between gap-6">
         <div>
-          <h1 className="text-[21px] font-semibold tracking-[-0.025em]">Email notifications</h1>
+          <h2 className="text-[21px] font-semibold tracking-[-0.025em]">Email notifications</h2>
           <p className="text-sm text-muted-foreground">
             Sent to {profile.email}. Your own changes are never emailed to you. Changes here save right away.
           </p>
@@ -92,9 +99,9 @@ export function EmailSettingsForm({ profile }: { profile: Profile }) {
       {full && on && (
         <>
           <section className="space-y-1">
-            <h2 className="text-[15px] font-semibold">What to email me</h2>
+            <h3 className="text-[15px] font-semibold">What to email me</h3>
             <div className="divide-y">
-              {KINDS.map(({ kind, title, text }) => (
+              {KINDS.filter((k) => k.kind !== "messages" || chat).map(({ kind, title, text }) => (
                 <div key={kind} className="flex items-center justify-between gap-6 py-3">
                   <div>
                     <Label htmlFor={`email-${kind}`}>{title}</Label>

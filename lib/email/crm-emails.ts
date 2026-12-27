@@ -4,6 +4,7 @@ import type { ApiContext } from "@/lib/api/auth";
 import { crmDigestEmail, crmEmail, type CrmNews } from "@/lib/email/crm-templates";
 import { sendAt, wants, type EmailKind } from "@/lib/email/hours";
 import { emailConfigured, sendEmails } from "@/lib/email/send";
+import { deliverNews } from "@/lib/push/deliver";
 import { displayName } from "@/lib/format";
 import { siteUrl } from "@/lib/site-url";
 
@@ -38,6 +39,7 @@ export function tell(ctx: CrmContext, ...events: CrmEvent[]) {
     after(async () => {
       const results = await Promise.allSettled([ring(ctx, real), email(ctx, real)]);
       for (const r of results) if (r.status === "rejected") console.error("crm news:", r.reason);
+      await deliverNews();
     });
   } catch (e) {
     console.error("crm news: not scheduled", e);

@@ -46,7 +46,8 @@ export async function setAvatar(avatarUrl: string | null) {
 
 const emailChoices = z.strictObject({
   email_notifications: z.boolean(),
-  email_off: z.array(z.enum(["assigned", "mentions", "comments", "updates"])).optional(),
+  email_off: z.array(z.enum(["assigned", "mentions", "comments", "updates", "messages"])).optional(),
+  push_off: z.array(z.enum(["assigned", "mentions", "messages", "updates"])).optional(),
   email_when: z.enum(["any", "work", "off"]).optional(),
   work_days: z.array(z.number().int().min(0).max(6)).min(1, "Choose at least one day.").max(7).optional(),
   work_start: z.string().regex(/^\d\d:\d\d$/).optional(),

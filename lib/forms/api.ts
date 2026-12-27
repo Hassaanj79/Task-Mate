@@ -1,3 +1,4 @@
+import { deliverNews } from "@/lib/push/ping";
 import { createClient } from "@/lib/supabase/client";
 import type { Form, FormAccess, FormFolder, FormMember, FormRole, FormSubmission } from "@/lib/forms/types";
 
@@ -79,6 +80,7 @@ export async function setFormAccess(id: string, access: Form["access"], role: Fo
 /** A null role takes the person off the list. */
 export async function shareForm(id: string, userId: string, role: FormRole | null) {
   const { error } = await createClient().rpc("share_form", { p_form: id, p_user: userId, p_role: role });
+  if (!error) deliverNews();
   return words(error);
 }
 

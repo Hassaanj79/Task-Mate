@@ -78,6 +78,8 @@ function createWindow() {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
       nodeIntegration: false,
+      // News keeps coming in while the window is closed.
+      backgroundThrottling: false,
     },
   });
 
@@ -166,8 +168,27 @@ function buildAppMenu() {
 }
 
 // ---- IPC: let the web app trigger native notifications ----
-ipcMain.handle("notify", (_e, { title, body }) => {
-  new Notification({ title: title || "Task Mate", body: body || "" }).show();
+// By tag: a newer one takes the place of the older. Kept, or a click on it gets lost.
+const shown = new Map();
+ipcMain.handle("notify", (_e, { title, body, url, tag }) => {
+  const key = tag || `${Date.now()}-${Math.random()}`;
+  shown.get(key)?.close();
+  const n = new Notification({ title: title || "Task Mate", body: body || "" });
+  const forget = () => {
+    if (shown.get(key) === n) shown.delete(key);
+  };
+  n.on("click", () => {
+    forget();
+    focusMainWindow();
+    // Only a path of the app itself.
+    if (typeof url === "string" && /^\/(?!\/)/.test(url)) mainWindow?.webContents.send("open", url);
+  });
+  n.on("close", forget);
+  shown.set(key, n);
+  n.show();
+});
+ipcMain.handle("badge", (_e, count) => {
+  app.setBadgeCount(Math.max(0, Number(count) || 0));
 });
 
 // ---- macOS deep link ----

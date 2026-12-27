@@ -5,9 +5,11 @@ import { HelpCircle, PanelLeft, PanelLeftClose, Settings } from "lucide-react";
 import { toast } from "sonner";
 import { MODULE_TITLE, useModuleMenu } from "@/components/app/modules";
 import { useShell } from "@/components/app/shell-context";
+import { ChatNav } from "@/components/chat/chat-nav";
 import { ProjectIcon } from "@/components/project/project-icon";
 import { ProjectMenu } from "@/components/project/project-menu";
 import { placeOf, useScreenPath } from "@/lib/navigating";
+import type { Tone } from "@/lib/crm/tones";
 import { cn } from "@/lib/utils";
 
 /** The left panel: the screens of the module that's open. */
@@ -43,6 +45,7 @@ export function SidebarContent({
         aria-label={MODULE_TITLE[module]}
         className={cn("min-h-0 flex-1 space-y-4 overflow-y-auto pb-3", c ? "px-1.5" : "px-2.5")}
       >
+        {module === "chat" && <ChatNav {...shared} />}
         {sections.map(({ title, items, projects }, i) => (
           <div key={title ?? i} role="group" aria-label={title} className="flex flex-col gap-px">
             {title && !c && (
@@ -51,13 +54,14 @@ export function SidebarContent({
               </span>
             )}
             {title && c && <span className="mx-1.5 mb-2 border-t" />}
-            {items?.map(({ href, label, icon: Icon, count, exact }) => (
+            {items?.map(({ href, label, icon: Icon, count, exact, tone }) => (
               <Item
                 key={href}
                 href={href}
                 label={label}
                 icon={<Icon className="size-[17px]" />}
                 count={count}
+                tone={tone}
                 active={path === href || (!exact && path.startsWith(`${href}/`))}
                 {...shared}
               />
@@ -115,6 +119,7 @@ function Item({
   menu = false,
   onNavigate,
   collapsed,
+  tone,
 }: {
   href: string;
   icon: React.ReactNode;
@@ -126,10 +131,12 @@ function Item({
   menu?: boolean;
   onNavigate?: () => void;
   collapsed: boolean;
+  tone?: Tone;
 }) {
   return (
     <Link
       href={href}
+      data-tone={tone}
       onClick={onNavigate}
       title={collapsed ? label : undefined}
       aria-label={collapsed ? label : undefined}
@@ -140,11 +147,11 @@ function Item({
         collapsed ? "justify-center" : "gap-2.5 px-2.5",
         menu && "pr-9",
         active
-          ? "bg-accent font-semibold text-accent-foreground"
+          ? cn("font-semibold", tone ? "tone-soft" : "bg-accent text-accent-foreground")
           : "font-medium text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
       )}
     >
-      <span className={cn("shrink-0", active && "text-primary")}>{icon}</span>
+      <span className={cn("shrink-0", tone ? "tone-text" : active && "text-primary")}>{icon}</span>
       {!collapsed && <span className="grow truncate">{label}</span>}
       {!!count &&
         (collapsed ? (

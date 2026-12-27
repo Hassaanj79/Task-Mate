@@ -92,6 +92,10 @@ const url = mac
 
 The preload exposes a bridge:
 ```js
-window.taskmateDesktop?.notify("Task assigned", "Ship the desktop app");
+window.taskmateDesktop?.notify("Task assigned", "Ship the desktop app", { url: "/acme/my-tasks", tag: "n1" });
+window.taskmateDesktop?.onOpen((url) => …); // a notification was clicked
+window.taskmateDesktop?.setBadge(3);
 ```
-Wire this into your existing notification flow when `isDesktop` is true.
+The web app uses it in `lib/push/device.ts`. Electron receives no web push, so
+notifications show while the app runs. Closing the window keeps it running in
+the tray; quitting ends them.

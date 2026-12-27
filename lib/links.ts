@@ -6,6 +6,8 @@ export function taskHref(orgSlug: string, projectId: string, taskId?: string | n
 
 type Named = { id: string; name: string } | null | undefined;
 
+export type ChatNote = { id: string; thread_id: string | null; channel: { id: string; name: string; kind: "channel" | "dm" } };
+
 /** What a notification is about, and where it leads. */
 export function notificationTarget(
   orgSlug: string,
@@ -16,6 +18,9 @@ export function notificationTarget(
     deal?: Named;
     doc?: { id: string; title: string } | null;
     form?: { id: string; title: string; project_id: string } | null;
+    chat_message_id?: string | null;
+    /** Gone for someone who left the channel. */
+    chat?: ChatNote | null;
     type: string;
   },
 ): { title: string; href: string } {
@@ -24,6 +29,12 @@ export function notificationTarget(
     if (record) return { title: record.name, href: `/${orgSlug}/crm/${section}/${record.id}` };
   if (n.doc) return { title: n.doc.title || "Untitled", href: `/${orgSlug}/docs/${n.doc.id}` };
   if (n.form) return { title: n.form.title, href: `/${orgSlug}/projects/${n.form.project_id}/forms/${n.form.id}` };
+  if (n.chat)
+    return {
+      title: n.chat.channel.kind === "dm" ? "a direct message" : `#${n.chat.channel.name}`,
+      href: `/${orgSlug}/chat/${n.chat.channel.id}?${n.chat.thread_id ? `thread=${n.chat.thread_id}&` : ""}m=${n.chat.id}`,
+    };
+  if (n.chat_message_id) return { title: "a chat you've left", href: `/${orgSlug}/chat` };
   // A follow-up that isn't about a record.
   if (n.type === "assigned") return { title: "", href: `/${orgSlug}/crm/activities` };
   if (n.type === "mention") return { title: "a follow-up", href: `/${orgSlug}/crm/activities` };

@@ -53,6 +53,7 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith("/api/oauth/") ||
     // Takes no input and says nothing: it only has waiting emails sent.
     pathname === "/api/crm/deliver" ||
+    pathname === "/api/notify" ||
     // MCP clients look here for how to sign in.
     pathname.startsWith("/.well-known/");
 

@@ -17,7 +17,7 @@ import {
   LayoutDashboard,
   IterationCw,
   ListChecks,
-  Mail,
+  Bell,
   MessagesSquare,
   Plug,
   Settings,
@@ -36,6 +36,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useShell } from "@/components/app/shell-context";
+import type { Tone } from "@/lib/crm/tones";
+import { useChatCount } from "@/components/chat/chat-context";
 import type { Module } from "@/lib/navigating";
 import { projectTree } from "@/lib/project-tree";
 import { canManageMembers, canWrite } from "@/lib/rbac";
@@ -47,6 +49,8 @@ export type MenuItem = {
   href: string;
   icon: LucideIcon;
   count?: number;
+  /** A colour of its own. */
+  tone?: Tone;
   /** Active only on its own page, not on those below it. */
   exact?: boolean;
 };
@@ -63,11 +67,12 @@ export const MODULE_TITLE: Record<Module, string> = {
 /** The modules this person has. */
 export function useModules(): (MenuItem & { module: Module })[] {
   const { activeSlug, role, counts } = useShell();
+  const chat = useChatCount();
   const base = `/${activeSlug}`;
   return [
     ...(canWrite(role) ? [{ module: "crm" as const, label: "CRM", href: `${base}/crm`, icon: Contact }] : []),
     { module: "tasks", label: "Tasks", href: base, icon: CheckSquare, count: counts.inbox },
-    { module: "chat", label: "Chat", href: `${base}/chat`, icon: MessagesSquare },
+    { module: "chat", label: "Chat", href: `${base}/chat`, icon: MessagesSquare, count: chat },
   ];
 }
 
@@ -101,7 +106,8 @@ export function useModuleMenu(module: Module): MenuSection[] {
       },
     ];
 
-  if (module === "chat") return [{ items: [item("Chat", "/chat", MessagesSquare)] }];
+  // Chat has a panel of its own: ChatNav.
+  if (module === "chat") return [];
 
   if (module === "settings")
     return [
@@ -109,7 +115,7 @@ export function useModuleMenu(module: Module): MenuSection[] {
         title: "Workspace",
         items: [
           item("My profile", "/settings/profile", User),
-          item("Email notifications", "/settings/notifications", Mail),
+          item("Notifications", "/settings/notifications", Bell),
           item("Workspace settings", "/settings/general", Settings),
           ...(admin
             ? [

@@ -1,6 +1,8 @@
 // Hand-maintained types mirroring supabase/migrations/0001_init.sql.
 // Regenerate with `supabase gen types typescript` if the schema changes.
 
+import type { ChatFunctions, ChatTables } from "@/lib/chat/types";
+import type { PushFunctions } from "@/lib/push/types";
 import type { CrmFunctions, CrmTables } from "@/lib/crm/types";
 import type { DocFunctions, DocTables } from "@/lib/docs/types";
 import type { EmailChoices } from "@/lib/email/hours";
@@ -30,6 +32,8 @@ export type Profile = {
   email_notifications?: boolean;
   /** Which emails and when: see lib/email/hours.ts. Missing until migration 0031. */
   email_off?: string[];
+  /** What not to push: see lib/push/kinds.ts. Missing until migration 0045. */
+  push_off?: string[];
   email_when?: "any" | "work" | "off";
   work_days?: number[];
   work_start?: string;
@@ -650,7 +654,7 @@ export type Database = {
         >;
         Update: Update<AutomationRun>;
       };
-    }> & AddRelationships<CrmTables> & AddRelationships<FormTables> & AddRelationships<DocTables>;
+    }> & AddRelationships<CrmTables> & AddRelationships<FormTables> & AddRelationships<DocTables> & AddRelationships<ChatTables>;
     Views: AddRelationships<{ task_extras: { Row: Row<TaskExtras> } }>;
     Functions: {
       is_org_member: { Args: { p_org: string }; Returns: boolean };
@@ -736,7 +740,7 @@ export type Database = {
         Args: { p_org: string; p_task: string; p_actor: string; p_action: unknown };
         Returns: undefined;
       };
-    } & CrmFunctions & FormFunctions & DocFunctions;
+    } & CrmFunctions & FormFunctions & DocFunctions & ChatFunctions & PushFunctions;
     Enums: {
       org_role: OrgRole;
       task_priority: TaskPriority;

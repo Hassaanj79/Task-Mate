@@ -51,7 +51,8 @@ function signToken(userId: string | null, secret: string, via: Via, keyId?: stri
   return `${body}.${createHmac("sha256", secret).update(body).digest("base64url")}`;
 }
 
-/** For the app's own jobs: may only fetch the emails that workflows left to send. */
+/** For the app's own jobs: may only fetch what waits to be sent, the emails of
+ * workflows and people's notifications. */
 export function workerClient() {
   const secret = process.env.SUPABASE_JWT_SECRET;
   return secret ? client(signToken(null, secret, "worker")) : null;
