@@ -4,7 +4,7 @@ import type { CrmField, FieldEntity } from "@/lib/crm/types";
 
 // What workflows, lead routing and reports are made of: the fields they can
 // use, conditions, steps and report definitions. The database does the work;
-// keep the fields in step with crm_field() in migration 0033.
+// keep the fields in step with crm_field() in migration 0061.
 
 export type Source = "lead" | "contact" | "company" | "deal" | "activity";
 export type RouteEntity = "lead" | "company" | "deal";
@@ -111,6 +111,62 @@ const OWN_KIND: Partial<Record<CrmField["type"] & string, QueryKind>> = {
   number: "number", money: "money", date: "date", select: "choice", yesno: "yesno",
 };
 
+// What the GetRepair app sends about a company. In migration 0061 these are looked up by name.
+const FACTS: QueryField[] = (
+  [
+    ["last_login", "Last login", "date"],
+    ["logins_30d", "Logins in 30 days", "number"],
+    ["active_days_30d", "Active days in 30 days", "number"],
+    ["tickets_30d", "Tickets in 30 days", "number"],
+    ["ticket_count", "Tickets in all", "number"],
+    ["sales_30d", "Sales in 30 days", "number"],
+    ["sales_count", "Sales in all", "number"],
+    ["iris_spend_4h", "Iris use in 4 hours", "money"],
+    ["iris_spend_week", "Iris use this week", "money"],
+    ["iris_percent_week", "Iris weekly limit used (%)", "number"],
+    ["iris_spend_total", "Iris use in all", "money"],
+    ["active_modules", "Modules in use", "text"],
+    ["plan", "Plan", "text"],
+    ["status", "Account status", "text"],
+    ["subscription_status", "Subscription", "text"],
+    ["billing_interval", "Billed", "text"],
+    ["mrr", "Monthly revenue", "money"],
+    ["trial_mrr", "Monthly after the trial", "money"],
+    ["total_paid", "Paid so far", "money"],
+    ["paid_invoice_count", "Paid invoices", "number"],
+    ["last_invoice_date", "Last invoice date", "date"],
+    ["last_invoice_amount", "Last invoice amount", "money"],
+    ["last_invoice_status", "Last invoice status", "text"],
+    ["card_on_file", "Card on file", "yesno"],
+    ["signup_date", "Signed up", "date"],
+    ["trial_end", "Trial end", "date"],
+    ["trial_inactive", "Not using the trial", "yesno"],
+    ["renewal_date", "Renewal date", "date"],
+    ["cancels_at_period_end", "Cancels at the end of the period", "yesno"],
+    ["canceled_on", "Cancelled on", "date"],
+    ["grace_until", "Grace period until", "date"],
+    ["account_active", "Account is on", "yesno"],
+    ["onboarding_completed", "Setup finished", "yesno"],
+    ["user_count", "Users", "number"],
+    ["seat_limit", "User limit", "number"],
+    ["store_count", "Stores", "number"],
+    ["store_limit", "Store limit", "number"],
+  ] as [string, string, QueryKind][]
+).map(([key, label, kind]) => ({ key: `g:${key}`, label, kind, loose: key === "active_modules", derived: true }));
+
+// The same about one person, kept in the contact's properties.
+const PERSON_FACTS: QueryField[] = (
+  [
+    ["last_login", "Person's last login", "date"],
+    ["logins_30d", "Person's logins in 30 days", "number"],
+    ["active_days_30d", "Person's active days in 30 days", "number"],
+    ["role", "Role in GetRepair", "text"],
+  ] as [string, string, QueryKind][]
+).map(([key, label, kind]) => ({ key: `p:getrepair_${key}`, label, kind, derived: true }));
+
+/** Whether a field comes from the GetRepair app. */
+export const isFact = (key: string) => /^(company:)?g:|^p:getrepair_/.test(key);
+
 /** Every field of a source: the built-in ones, under this workspace's names, and its own. */
 export function queryFields(source: Source, rows: CrmField[]): QueryField[] {
   const entity = source === "lead" ? "contact" : source;
@@ -125,13 +181,17 @@ export function queryFields(source: Source, rows: CrmField[]): QueryField[] {
       loose: ["area", "url", "email", "tel"].includes(f.type),
       derived: !!prefix,
     }));
+  const mine = own(entity as FieldEntity);
   return [
     ...FIELDS[entity].map((f) => {
       const named = known.find((k) => k.renamed && (k.prop ? `p:${k.prop}` : k.key.replace(/^(owner|stage)$/, "$1_id")) === f.key);
       return named ? { ...f, label: named.label } : f;
     }),
-    ...own(entity as FieldEntity),
-    ...(entity === "company" ? [] : [...OF_COMPANY, ...own("company", "company:", "Company")]),
+    ...mine,
+    ...(entity === "contact" ? PERSON_FACTS.filter((f) => !mine.some((m) => m.key === f.key)) : []),
+    ...(entity === "company"
+      ? FACTS
+      : [...OF_COMPANY, ...own("company", "company:", "Company"), ...FACTS.map((f) => ({ ...f, key: `company:${f.key}` }))]),
   ];
 }
 
@@ -195,7 +255,9 @@ export function settable(entity: FieldEntity, rows: CrmField[]): QueryField[] {
     contact: ["lifecycle", "job_title", "description"],
     company: ["lifecycle", "industry", "city", "state", "zip", "country", "description", "p:payments"],
   }[entity];
-  return queryFields(entity, rows).filter((f) => plain.includes(f.key) || (f.key.startsWith("p:") && !plain.includes(f.key)));
+  // Rules would put back what a workflow makes of their field.
+  const ruled = allFields(entity, rows).filter((f) => f.rules).map((f) => `p:${f.prop}`);
+  return queryFields(entity, rows).filter((f) => plain.includes(f.key) || (f.key.startsWith("p:") && !f.derived && !ruled.includes(f.key)));
 }
 
 /** Words that can be used in texts, as {{name}}. */

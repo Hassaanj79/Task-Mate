@@ -131,6 +131,14 @@ export async function switchWorkflow(ctx: ApiContext, id: string, enabled: boole
     throw adminsOnly();
 }
 
+/** For what meets its conditions already. Returns how many records, at most 200 at a time when it runs. */
+export async function runNow(ctx: ApiContext, id: string, onlyCount: boolean): Promise<number> {
+  if (!onlyCount) requireWrite(ctx);
+  const { data, error } = await ctx.db.rpc("run_crm_workflow", { p_id: id, p_only_count: onlyCount });
+  if (error) throw crmError(error);
+  return Number(data);
+}
+
 export async function removeAutomation(ctx: ApiContext, table: "crm_routes" | "crm_workflows", id: string) {
   requireWrite(ctx);
   if (ok(await ctx.db.from(table as "crm_routes").delete().eq("org_id", ctx.orgId).eq("id", id).select("id")).length === 0)

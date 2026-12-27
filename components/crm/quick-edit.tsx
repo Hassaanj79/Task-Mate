@@ -190,6 +190,12 @@ function Row({
         onSaved={onSaved}
       />
     );
+  else if (field.rules)
+    content = (
+      <span title="Filled in by its rules, within five minutes of a change" className={cn("py-1 break-words", !value && "text-muted-foreground/70")}>
+        {shown(field, value) || "Doesn't apply"}
+      </span>
+    );
   else if (editing !== undefined) {
     const picker = field.type === "company" || field.type === "contact";
     content = (

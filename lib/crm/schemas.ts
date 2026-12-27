@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { id, pageInput } from "@/lib/api/schemas";
+import { conditions } from "@/lib/crm/build-schemas";
 
 // What can be sent to the CRM, by the app, the REST API and the MCP tools.
 // The descriptions end up in the OpenAPI document and in what an AI model sees.
@@ -196,6 +197,11 @@ const choices = z
   .array(z.string().trim().min(1).max(100))
   .max(200)
   .transform((all) => [...new Set(all)]);
+const fieldRules = z.strictObject({
+  only: conditions,
+  set: z.array(z.strictObject({ value: z.string().min(1, "choose a value for each rule").max(100), conditions })).min(1, "add at least one rule").max(20),
+  otherwise: z.string().max(100).nullable(),
+});
 const fieldChoices = {
   label,
   options: choices.optional(),
@@ -204,6 +210,8 @@ const fieldChoices = {
   applies_to: z.enum(["all", "leads", "others"]).optional(),
   /** The card it's in on the record's page; null for the details. */
   section: z.string().trim().min(1).max(60).nullable().optional(),
+  /** What fills it in by itself; null: people do. */
+  rules: fieldRules.nullable().optional(),
 };
 const entity = z.enum(["company", "contact", "deal"]);
 export const fieldInput = z.strictObject({

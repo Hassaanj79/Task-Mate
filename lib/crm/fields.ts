@@ -1,4 +1,4 @@
-import type { CrmField, FieldEntity, FieldFor, FieldType } from "@/lib/crm/types";
+import type { CrmField, FieldEntity, FieldFor, FieldRules, FieldType } from "@/lib/crm/types";
 
 // The fields of companies, contacts and deals: the built-in ones, as this
 // workspace changed them, and its own.
@@ -21,6 +21,8 @@ export type Field = {
   applies?: FieldFor;
   /** The card it's in on the record's page; without one, the details. */
   section?: string;
+  /** What fills it in by itself: it can't be changed by hand. */
+  rules?: FieldRules;
   /** Set on the workspace's own fields. */
   id?: string;
   renamed?: boolean;
@@ -122,6 +124,7 @@ export function allFields(entity: FieldEntity, rows: CrmField[]): Field[] {
           hidden: r.hidden,
           applies: r.applies_to,
           section: r.section?.trim() || undefined,
+          rules: r.rules ?? undefined,
           wide: r.type === "area",
           always: true,
         } satisfies Field,

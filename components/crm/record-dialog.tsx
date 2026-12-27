@@ -59,7 +59,7 @@ export function RecordDialog({
             <DialogDescription className="sr-only">Details of the {kind}.</DialogDescription>
           </DialogHeader>
           <div className="grid gap-3 sm:grid-cols-2">
-            {shownFields(kind, crm.fields, kind === "contact" ? (values.lifecycle as string) : undefined).map((f) => (
+            {shownFields(kind, crm.fields, kind === "contact" ? (values.lifecycle as string) : undefined).filter((f) => !f.rules).map((f) => (
               <div key={f.key} className={f.wide ? "min-w-0 sm:col-span-2" : "min-w-0"}>
                 <label htmlFor={`crm-${f.key}`} className="mb-1.5 block text-sm font-medium">
                   {f.label}

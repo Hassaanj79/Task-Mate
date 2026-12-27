@@ -103,6 +103,9 @@ export type FieldType =
   | "text" | "area" | "number" | "money" | "date" | "select" | "yesno" | "url" | "email" | "tel";
 export type FieldFor = "all" | "leads" | "others";
 
+/** The first of `set` that fits gives the value; records outside `only` have none. */
+export type FieldRules = { only: Conditions; set: { value: string; conditions: Conditions }[]; otherwise: string | null };
+
 export type CrmField = {
   id: string;
   org_id: string;
@@ -118,6 +121,8 @@ export type CrmField = {
   applies_to: FieldFor;
   /** Migration 0060. */
   section?: string | null;
+  /** What fills it in by itself. Migration 0061. */
+  rules?: FieldRules | null;
   position: number | null;
   created_at: string;
 };
@@ -354,6 +359,7 @@ export type CrmFunctions = {
     Returns: { entity: FieldEntity; key: string; records: number }[];
   };
   crm_count: { Args: { p_org: string; p_source: string; p_conditions: Conditions; p_tz?: string }; Returns: number };
+  run_crm_workflow: { Args: { p_id: string; p_only_count?: boolean }; Returns: number };
   crm_route_waiting: { Args: { p_org: string; p_entity: string }; Returns: number };
   set_crm_away: { Args: { p_org: string; p_away: boolean }; Returns: undefined };
   crm_workflow_totals: {

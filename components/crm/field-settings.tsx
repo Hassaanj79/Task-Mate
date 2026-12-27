@@ -2,11 +2,12 @@
 
 import { PageTitle } from "@/components/app/page-header";
 import { useState, useTransition } from "react";
-import { ArrowDown, ArrowUp, Eye, EyeOff, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Eye, EyeOff, Pencil, Plus, Trash2, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDelete } from "@/components/crm/confirm";
 import { useCrm } from "@/components/crm/crm-context";
-import { Pill, selectClass } from "@/components/crm/parts";
+import { HEALTH, NO_RULES, readyRules, RulesEditor, rulesMissing } from "@/components/crm/field-rules";
+import { Pill, selectClass, TextLink } from "@/components/crm/parts";
 import { Notice } from "@/components/reports/parts";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,7 +25,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { addField, deleteField, editField, orderFields } from "@/lib/actions/crm";
 import { allFields, canRequire, sectionsOf, storedKey, TYPE_LABEL, type Field } from "@/lib/crm/fields";
 import { fieldLabel } from "@/lib/crm/labels";
-import type { FieldEntity, FieldFor, FieldType } from "@/lib/crm/types";
+import type { FieldEntity, FieldFor, FieldRules, FieldType } from "@/lib/crm/types";
 import { cn } from "@/lib/utils";
 
 const TABS = [
@@ -43,7 +44,7 @@ const records = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "record
 
 type Counts = { entity: FieldEntity; key: string; records: number }[];
 /** The field being edited, or what a new one starts with. */
-type Form = { field: Field | null; key?: string; label?: string };
+type Form = { field: Field | null; key?: string; label?: string; health?: boolean };
 
 export function FieldSettings({ counts }: { counts: Counts | null }) {
   const { orgSlug, fields: rows } = useCrm();
@@ -114,6 +115,19 @@ export function FieldSettings({ counts }: { counts: Counts | null }) {
         </p>
       )}
 
+      {entity === "company" && !every.some((f) => f.rules || f.label.toLowerCase() === "health") && (
+        <section className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-4">
+          <Zap className="size-4 shrink-0 text-primary" />
+          <div className="min-w-0 flex-1 basis-60">
+            <h2 className="text-[13.5px] font-medium">Customer health that fills itself in</h2>
+            <p className="text-xs text-muted-foreground">
+              Good, Watch or Risky, by the last login, tickets, Iris use or anything else GetRepair sends. You decide the rules.
+            </p>
+          </div>
+          <Button size="sm" variant="outline" onClick={() => setForm({ field: null, health: true })}>Set up Health</Button>
+        </section>
+      )}
+
       <ul className={cn("divide-y rounded-xl border bg-card transition-opacity", busy && "opacity-60")}>
         {listed.map((f, i) => (
           <li key={f.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 pr-2 pl-4">
@@ -125,12 +139,18 @@ export function FieldSettings({ counts }: { counts: Counts | null }) {
                 {f.applies === "leads" && <Pill>Leads only</Pill>}
                 {f.applies === "others" && <Pill>Not on leads</Pill>}
                 {f.section && <Pill tone="info">{f.section}</Pill>}
+                {f.rules && <Pill tone="good">Fills itself in</Pill>}
               </p>
               <p className="truncate text-xs text-muted-foreground">
                 {TYPE_LABEL[f.type]}
                 {f.type === "select" && `: ${f.options!.join(", ")}`}
                 {!f.id && " · Built in"}
               </p>
+              {f.rules && (
+                <p className="text-xs">
+                  <TextLink href={`/${orgSlug}/settings/crm/workflows/new?field=${f.id}`}>Create a task when it changes</TextLink>
+                </p>
+              )}
             </div>
             <div className="flex shrink-0">
               <Icon label={`Move ${f.label} up`} disabled={busy || i === 0} onClick={() => move(i, -1)}>
@@ -212,25 +232,35 @@ function Icon({ label, ...props }: { label: string } & React.ComponentProps<type
 function FieldDialog({ entity, form, onClose }: { entity: FieldEntity; form: Form; onClose: () => void }) {
   const { orgSlug, fields: rows } = useCrm();
   const { field } = form;
-  const [label, setLabel] = useState(field?.label ?? form.label ?? "");
-  const [type, setType] = useState<Field["type"]>(field?.type ?? "text");
-  const [options, setOptions] = useState(field?.options?.join("\n") ?? "");
+  const builtIn = !!field && !field.id;
+  const start = form.health ? HEALTH : null;
+  const [label, setLabel] = useState(field?.label ?? form.label ?? start?.label ?? "");
+  const [type, setType] = useState<Field["type"]>(field?.type ?? (start ? "select" : "text"));
+  const [options, setOptions] = useState((field?.options ?? start?.options)?.join("\n") ?? "");
   const [required, setRequired] = useState(field?.required ?? false);
   const [applies, setApplies] = useState<FieldFor>(field?.applies ?? "all");
-  const [section, setSection] = useState(field?.section ?? "");
+  const [section, setSection] = useState(field?.section ?? start?.section ?? "");
+  const [rules, setRules] = useState<FieldRules | null>(field?.rules ?? start?.rules ?? null);
+  const list = [...new Set(options.split("\n").map((o) => o.trim()).filter(Boolean))];
+  /** Only the workspace's own fields with choices can have rules. */
+  const canRule = type === "select" && !builtIn;
   const sections = sectionsOf(allFields(entity, rows));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const builtIn = !!field && !field.id;
   // A record can't exist without these, whatever is set here.
   const always = builtIn && field.locked;
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
+    const wrong = canRule && rules && rulesMissing(rules, list);
+    if (wrong) return setError(wrong);
+    const next = canRule && rules ? readyRules(rules) : null;
     const input = {
       ...(label.trim() !== field?.label && { label }),
-      ...(type === "select" && { options: options.split("\n").map((o) => o.trim()).filter(Boolean) }),
-      ...(canRequire({ type }) && !always && { required }),
+      ...(type === "select" && { options: list }),
+      ...(canRequire({ type }) && !always && { required: next ? false : required }),
+      // Left out when nothing changed: it needs migration 0061.
+      ...(JSON.stringify(next) !== JSON.stringify(field?.rules ? readyRules(field.rules) : null) && { rules: next }),
       ...(entity === "contact" && !always && { applies_to: applies }),
       ...(section.trim() !== (field?.section ?? "") && { section: section.trim() || null }),
     };
@@ -240,13 +270,13 @@ function FieldDialog({ entity, form, onClose }: { entity: FieldEntity; form: For
       : await addField(orgSlug, { ...input, entity, type, ...(form.key && { key: form.key }) });
     setBusy(false);
     if (result.error !== null) return setError(result.error);
-    toast.success(field ? "Field saved" : "Field added");
+    toast.success(next ? "Saved, and filled in for all records" : field ? "Field saved" : "Field added");
     onClose();
   }
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+      <DialogContent className={cn("max-h-[90dvh] overflow-y-auto", canRule && rules ? "sm:max-w-2xl" : "sm:max-w-md")}>
         <form onSubmit={save} className="grid gap-4">
           <DialogHeader>
             <DialogTitle>{field ? "Edit field" : "Add field"}</DialogTitle>
@@ -286,6 +316,21 @@ function FieldDialog({ entity, form, onClose }: { entity: FieldEntity; form: For
               )}
             </div>
           )}
+          {canRule && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <Label htmlFor="field-rules">Fill it in by rules</Label>
+                  <p className="text-xs text-muted-foreground">
+                    {field && !field.rules && rules ? "This replaces the values records have now." : "For example Risky when the last login was more than 14 days ago."}
+                  </p>
+                </div>
+                <Switch id="field-rules" checked={!!rules} onCheckedChange={(on) => setRules(on ? (field?.rules ?? NO_RULES) : null)} />
+              </div>
+              {rules && <RulesEditor entity={entity} fieldKey={field?.prop} options={list} value={rules} onChange={setRules} />}
+              {field?.rules && !rules && <p className="text-xs text-muted-foreground">Records keep the value they have, and people can change it again.</p>}
+            </div>
+          )}
           {entity === "contact" && !always && (
             <div className="space-y-1.5">
               <Label htmlFor="field-for">Shown on</Label>
@@ -306,7 +351,7 @@ function FieldDialog({ entity, form, onClose }: { entity: FieldEntity; form: For
               For example Health. Fields with the same section share a card, which you can drag to any side of the page. Empty: with the details.
             </p>
           </div>
-          {canRequire({ type }) && !always && (
+          {canRequire({ type }) && !always && !(canRule && rules) && (
             <div className="flex items-center justify-between gap-4">
               <div>
                 <Label htmlFor="field-required">Required</Label>

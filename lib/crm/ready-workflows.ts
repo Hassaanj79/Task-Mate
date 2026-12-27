@@ -1,5 +1,6 @@
 import { NO_CONDITIONS, type Conditions } from "@/lib/crm/query";
 import type { WorkflowInput } from "@/lib/crm/build-schemas";
+import type { CrmField } from "@/lib/crm/types";
 
 // Starting points for workflows. They open in the editor and are off until saved and turned on.
 
@@ -13,6 +14,18 @@ export const BLANK: WorkflowInput = {
   ...base, name: "", entity: "contact", trigger: { type: "added" }, conditions: NO_CONDITIONS,
   steps: [{ type: "followup", title: "", who: "owner", days: 1 }],
 };
+
+/** For a field that fills itself in: a task as soon as it gets the value of its first rule. */
+export function workflowFor(field: CrmField): WorkflowInput | null {
+  const value = field.rules?.set[0]?.value;
+  if (!value) return null;
+  return {
+    ...base, name: `${field.label} is ${value}`.slice(0, 80), entity: field.entity,
+    trigger: { type: "changed", fields: [`p:${field.key}`] },
+    conditions: { match: "all", rules: [{ field: `p:${field.key}`, op: "is", value: [value] }] },
+    steps: [{ type: "task", project_id: "", title: `{{name}}: ${field.label} is ${value}`, who: "owner", days: 1, priority: "high" }],
+  };
+}
 
 export const READY_WORKFLOWS: { key: string; about: string; workflow: WorkflowInput }[] = [
   {

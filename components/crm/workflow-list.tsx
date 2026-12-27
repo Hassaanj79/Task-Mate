@@ -2,21 +2,21 @@
 
 import { PageTitle } from "@/components/app/page-header";
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { History, Pencil, Plus, Trash2, Zap } from "lucide-react";
+import { History, Pencil, Play, Plus, Trash2, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDelete } from "@/components/crm/confirm";
 import { useCrm } from "@/components/crm/crm-context";
 import { Pill, TextLink } from "@/components/crm/parts";
 import { triggerText } from "@/components/crm/workflow-editor";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
-import { deleteAutomation, loadRuns, switchWorkflow } from "@/lib/actions/crm-automation";
+import { deleteAutomation, loadRuns, runWorkflowNow, switchWorkflow } from "@/lib/actions/crm-automation";
 import type { WorkflowRow } from "@/lib/crm/automation";
 import { queryFields } from "@/lib/crm/query";
-import { READY_WORKFLOWS } from "@/lib/crm/ready-workflows";
+import { READY_WORKFLOWS, workflowFor } from "@/lib/crm/ready-workflows";
 import type { CrmRun, RunStatus } from "@/lib/crm/types";
 import { relativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -30,6 +30,11 @@ export function WorkflowList({ workflows }: { workflows: WorkflowRow[] }) {
   const [busy, start] = useTransition();
   const [deleting, setDeleting] = useState<WorkflowRow | null>(null);
   const [history, setHistory] = useState<WorkflowRow | null>(null);
+  const [now, setNow] = useState<WorkflowRow | null>(null);
+  const ruled = fields.flatMap((f) => {
+    const workflow = workflowFor(f);
+    return workflow ? [{ id: f.id, workflow }] : [];
+  });
   const act = (work: () => Promise<{ error: string | null }>) =>
     start(async () => {
       const { error } = await work();
@@ -66,6 +71,13 @@ export function WorkflowList({ workflows }: { workflows: WorkflowRow[] }) {
                 onCheckedChange={(on) => act(() => switchWorkflow(orgSlug, w.id, on))}
               />
               <div className="flex">
+                {/* The others start at a time of their own. */}
+                {["added", "changed"].includes(w.trigger.type) && (
+                  <Button
+                    variant="ghost" size="icon-sm" disabled={!w.enabled} aria-label={`Run ${w.name} for what meets it already`}
+                    title={w.enabled ? "Run for what meets it already" : "Turn it on to run it"} onClick={() => setNow(w)}
+                  ><Play /></Button>
+                )}
                 <Button variant="ghost" size="icon-sm" aria-label={`Edit ${w.name}`} title="Edit" onClick={() => router.push(`${base}/${w.id}`)}><Pencil /></Button>
                 <Button variant="ghost" size="icon-sm" aria-label={`History of ${w.name}`} title="History" onClick={() => setHistory(w)}><History /></Button>
                 <Button variant="ghost" size="icon-sm" aria-label={`Delete ${w.name}`} title="Delete" onClick={() => setDeleting(w)}><Trash2 /></Button>
@@ -78,6 +90,17 @@ export function WorkflowList({ workflows }: { workflows: WorkflowRow[] }) {
       <section>
         <h2 className="mb-2 text-sm font-semibold">Start from a ready-made one</h2>
         <ul className="grid gap-3 sm:grid-cols-2">
+          {ruled.map(({ id, workflow }) => (
+            <li key={id}>
+              <Link href={`${base}/new?field=${id}`} className="flex h-full gap-3 rounded-xl border bg-card p-4 transition hover:border-border-strong hover:shadow-sm">
+                <Zap className="mt-0.5 size-4 shrink-0 text-primary" />
+                <span>
+                  <span className="block text-[13.5px] font-medium">{workflow.name}</span>
+                  <span className="text-xs text-muted-foreground">Creates a task for the owner as soon as it changes, linked to the record.</span>
+                </span>
+              </Link>
+            </li>
+          ))}
           {READY_WORKFLOWS.map(({ key, about, workflow }) => (
             <li key={key}>
               <Link href={`${base}/new?from=${key}`} className="flex h-full gap-3 rounded-xl border bg-card p-4 transition hover:border-border-strong hover:shadow-sm">
@@ -99,6 +122,7 @@ export function WorkflowList({ workflows }: { workflows: WorkflowRow[] }) {
           onClose={() => setDeleting(null)} onConfirm={() => act(() => deleteAutomation(orgSlug, "workflow", deleting.id))}
         />
       )}
+      {now && <RunNow key={now.id} workflow={now} onClose={() => setNow(null)} />}
       {history && <Runs key={history.id} workflow={history} onClose={() => setHistory(null)} />}
     </div>
   );
@@ -112,6 +136,54 @@ const STATUS: Record<RunStatus, [string, "good" | "info" | "neutral" | "warn"]> 
   failed: ["Had a problem", "warn"],
 };
 const SECTION = { contact: "contacts", company: "companies", deal: "deals" };
+
+function RunNow({ workflow, onClose }: { workflow: WorkflowRow; onClose: () => void }) {
+  const { orgSlug } = useCrm();
+  const [count, setCount] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, start] = useTransition();
+  useEffect(() => {
+    let current = true;
+    void runWorkflowNow(orgSlug, workflow.id, true).then((r) => {
+      if (!current) return;
+      if (r.error === null) setCount(r.data);
+      else setError(r.error);
+    });
+    return () => {
+      current = false;
+    };
+  }, [orgSlug, workflow.id]);
+  const records = (v: number) => `${n(v)} ${v === 1 ? "record" : "records"}`;
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Run {workflow.name} now?</DialogTitle>
+          <DialogDescription>
+            {count === null ? "Counting…"
+              : count === 0 ? "Nothing meets its conditions that it hasn't run for already."
+              : `${records(count)} ${count === 1 ? "meets" : "meet"} its conditions already. All its steps are done for ${count === 1 ? "it" : "each of them"}${count > 200 ? ", 200 at a time" : ""}. What it ran for before is left out.`}
+          </DialogDescription>
+        </DialogHeader>
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button
+            disabled={busy || !count}
+            onClick={() => start(async () => {
+              const result = await runWorkflowNow(orgSlug, workflow.id, false);
+              if (result.error !== null) return setError(result.error);
+              toast.success(`Ran for ${records(result.data)}`);
+              onClose();
+            })}
+          >
+            {count ? `Run for ${records(Math.min(count, 200))}` : "Run"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 function Runs({ workflow, onClose }: { workflow: WorkflowRow; onClose: () => void }) {
   const { orgSlug } = useCrm();

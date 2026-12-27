@@ -18,7 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { saveWorkflow } from "@/lib/actions/crm-automation";
 import type { WorkflowInput } from "@/lib/crm/build-schemas";
 import {
-  isNumber, NO_CONDITIONS, PLACEHOLDERS, queryFields, settable, STEP,
+  isFact, isNumber, NO_CONDITIONS, PLACEHOLDERS, queryFields, settable, STEP,
   type QueryField, type Step, type Trigger,
 } from "@/lib/crm/query";
 import type { FieldEntity } from "@/lib/crm/types";
@@ -74,7 +74,7 @@ export function WorkflowEditor({
   const base = `/${orgSlug}/settings/crm/workflows`;
   const fields = queryFields(w.entity, rows);
   const watchable = fields.filter((f) => !f.derived);
-  const dates = fields.filter((f) => f.kind === "date" && (!f.derived || f.key === "created_at") && !f.key.startsWith("company:"));
+  const dates = fields.filter((f) => f.kind === "date" && (!f.derived || f.key === "created_at" || isFact(f.key)) && !f.key.startsWith("company:"));
   const change = (patch: Partial<WorkflowInput>) => setW({ ...w, ...patch });
   const trigger = w.trigger as Trigger;
 

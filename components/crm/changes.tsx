@@ -38,6 +38,7 @@ function Fields({ change, names }: { change: Change; names: Names }) {
     return [[field, before, after] as const];
   });
   const show = (field: string, value: unknown) => {
+    if (change.entity === "field" && field === "rules") return value ? (value === change.changes.rules?.[0] ? "earlier rules" : "new rules") : "none";
     if (typeof value === "string" && REFERENCE.has(field))
       return names.get(value) ?? (field === "owner_id" ? "a former member" : "a deleted record");
     const text = changedText(field, value);

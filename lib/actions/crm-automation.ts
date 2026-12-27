@@ -76,6 +76,17 @@ export async function switchWorkflow(orgSlug: string, workflowId: string, enable
   return result;
 }
 
+/** Runs a workflow for the records that meet its conditions now, or only counts them. */
+export async function runWorkflowNow(orgSlug: string, workflowId: string, onlyCount: boolean): Promise<Result<number>> {
+  const result = await run(orgSlug, async (ctx) => {
+    const n = await auto.runNow(ctx, check(id, workflowId), onlyCount !== false);
+    if (onlyCount === false) deliverSoon(ctx);
+    return n;
+  });
+  if (onlyCount === false) refresh();
+  return result;
+}
+
 export async function deleteAutomation(orgSlug: string, kind: "route" | "workflow", itemId: string): Promise<Result<unknown>> {
   const result = await run(orgSlug, (ctx) =>
     auto.removeAutomation(ctx, kind === "route" ? "crm_routes" : "crm_workflows", check(id, itemId)),

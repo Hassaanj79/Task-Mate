@@ -267,6 +267,8 @@ export async function listFields(ctx: ApiContext) {
         hidden: f.hidden ?? false,
         applies_to: f.applies ?? "all",
         section: f.section ?? null,
+        /** Filled in by the workspace's rules: a value sent for it doesn't last. */
+        automatic: !!f.rules,
       })),
     ),
   };

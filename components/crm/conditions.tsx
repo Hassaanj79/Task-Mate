@@ -11,7 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { countMatching } from "@/lib/actions/crm-automation";
 import { ACTIVITY, KIND, LIFECYCLE } from "@/lib/crm/labels";
 import {
-  isNumber, needsValue, OP, opsFor, queryFields,
+  isFact, isNumber, needsValue, OP, opsFor, queryFields,
   type Conditions, type Op, type QueryField, type Rule, type Source,
 } from "@/lib/crm/query";
 import { cn } from "@/lib/utils";
@@ -51,17 +51,19 @@ export function FieldSelect({
   /** The text for no field at all. */
   empty?: string;
 }) {
-  const of = fields.filter((f) => !f.key.startsWith("company:"));
-  const company = fields.filter((f) => f.key.startsWith("company:"));
+  const facts = fields.filter((f) => isFact(f.key));
+  const of = fields.filter((f) => !f.key.startsWith("company:") && !isFact(f.key));
+  const company = fields.filter((f) => f.key.startsWith("company:") && !isFact(f.key));
   const option = (f: QueryField) => <option key={f.key} value={f.key}>{f.label}</option>;
   return (
     <select aria-label={label} className={selectClass} value={value} onChange={(e) => onChange(e.target.value)}>
       {empty !== undefined && <option value="">{empty}</option>}
       {value && !fields.some((f) => f.key === value) && <option value={value}>A deleted field</option>}
-      {company.length === 0 ? of.map(option) : (
+      {company.length + facts.length === 0 ? of.map(option) : (
         <>
           <optgroup label="The record">{of.map(option)}</optgroup>
-          <optgroup label="Its company">{company.map(option)}</optgroup>
+          {company.length > 0 && <optgroup label="Its company">{company.map(option)}</optgroup>}
+          {facts.length > 0 && <optgroup label="GetRepair account">{facts.map(option)}</optgroup>}
         </>
       )}
     </select>
@@ -183,7 +185,7 @@ export function missing(c: Conditions): string | null {
 }
 
 export function ConditionsEditor({
-  source, value, onChange, me = false, counts, always,
+  source, value, onChange, me = false, counts, always, without,
 }: {
   source: Source;
   value: Conditions;
@@ -194,9 +196,11 @@ export function ConditionsEditor({
   counts?: string;
   /** What it says without conditions. */
   always: string;
+  /** Fields that can't be used here. */
+  without?: string[];
 }) {
   const { fields: rows, orgSlug } = useCrm();
-  const fields = queryFields(source, rows);
+  const fields = queryFields(source, rows).filter((f) => !without?.includes(f.key));
   const [count, setCount] = useState<{ key: string; n: number } | null>(null);
   const key = JSON.stringify([source, ready(value)]);
   const complete = !missing(value);
