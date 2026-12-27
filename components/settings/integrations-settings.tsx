@@ -3,7 +3,7 @@
 import { PageTitle } from "@/components/app/page-header";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Bot, Check, Code2, Copy, KeyRound, Loader2, Trash2 } from "lucide-react";
+import { BookOpen, Bot, Check, Code2, Copy, KeyRound, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -128,17 +128,14 @@ export function IntegrationsSettings({
           <Code2 className="size-4" /> REST API
         </h2>
         <p className="text-sm text-muted-foreground">
-          Read and change projects, tasks and comments. Every endpoint is described in the{" "}
-          <a
-            href="/api/v1/openapi.json"
-            target="_blank"
-            rel="noreferrer"
-            className="font-medium text-primary underline-offset-2 hover:underline"
-          >
-            OpenAPI document
-          </a>
-          , which Postman, Zapier and most API tools can import.
+          Send customers from your admin panel, and read and change tasks and the CRM. The documentation explains it step
+          by step and opens without signing in, so you can share it with a developer.
         </p>
+        <Button asChild variant="outline">
+          <a href="/developers" target="_blank" rel="noreferrer">
+            <BookOpen /> Open the API documentation
+          </a>
+        </Button>
         <CopyBlock
           label="Open tasks, most urgent first"
           text={`curl "${appUrl}/api/v1/tasks?status=open&sort=priority" \\

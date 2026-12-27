@@ -3,6 +3,7 @@ import { requireWrite, type ApiContext } from "@/lib/api/auth";
 import { ApiError, fromDb, invalid, notFound } from "@/lib/api/errors";
 import { listMembers, UUID } from "@/lib/api/service";
 import { allFields, canRequire, storedKey, type Field } from "@/lib/crm/fields";
+import { nextKind } from "@/lib/crm/standing";
 import { activityNews, recordNews } from "@/lib/crm/news";
 import { dayToTimestamp } from "@/lib/dates";
 import type {
@@ -35,6 +36,7 @@ import type {
   CrmPipeline,
   CrmStage,
   FieldEntity,
+  Lifecycle,
   Properties,
   StageKind,
 } from "@/lib/crm/types";
@@ -877,9 +879,17 @@ export async function saveCustomer(ctx: ApiContext, input: CustomerInput) {
     const theirs = await getCompany(ctx, known.company.id);
     if (!theirs.getrepair_org_id) company = theirs;
   }
+  const before = company?.getrepair ?? null;
+  const account = merge(before);
+  // Whoever is new to the company hasn't been given a kind by its account yet.
+  const theirs = known?.company && known.company.id === company?.id ? before : null;
+  const kind = (now: Lifecycle | null, was: Properties | null) => {
+    const lifecycle = nextKind(now, was, account);
+    return lifecycle && { lifecycle };
+  };
   company = company
-    ? await updateCompany(ctx, company.id, { getrepair_org_id: input.account_id, getrepair: merge(company.getrepair) })
-    : await createCompany(ctx, { name: input.company ?? input.name ?? email, getrepair_org_id: input.account_id, getrepair: merge(null) });
+    ? await updateCompany(ctx, company.id, { getrepair_org_id: input.account_id, getrepair: account, ...kind(company.lifecycle, before) })
+    : await createCompany(ctx, { name: input.company ?? input.name ?? email, getrepair_org_id: input.account_id, getrepair: account, ...kind(null, null) });
 
   const [first, ...last] = input.name?.split(/\s+/) ?? [];
   const named = { ...(first && { first_name: first.slice(0, 120) }), ...(last.length && { last_name: last.join(" ").slice(0, 120) }) };
@@ -887,9 +897,10 @@ export async function saveCustomer(ctx: ApiContext, input: CustomerInput) {
     ? await updateContact(ctx, known.id, {
         ...(!known.first_name && !known.last_name && named),
         ...(input.phone && !known.phone && { phone: input.phone }),
+        ...kind(known.lifecycle, theirs),
         company_id: company.id,
       })
-    : await createContact(ctx, { email, ...named, phone: input.phone, company_id: company.id });
+    : await createContact(ctx, { email, ...named, phone: input.phone, company_id: company.id, ...kind(null, null) });
   return { contact, company };
 }
 

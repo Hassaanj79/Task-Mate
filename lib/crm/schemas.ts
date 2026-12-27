@@ -125,13 +125,13 @@ export const activityPatch = z.strictObject(activityFields).partial();
 
 /** One customer of the GetRepair app, sent whenever something about them changes. */
 export const customerInput = z.strictObject({
-  email: contactFields.email.unwrap().describe("The person's address; finds or makes the contact."),
+  account_id: z.string().trim().min(1).max(100).describe("Id of their account in the GetRepair app. Finds the company, or adds it."),
+  email: contactFields.email.unwrap().describe("The person's email address. Finds the contact, or adds one."),
   name: z.string().trim().min(1).max(240).optional().describe("The person's full name. Fills an empty name, never replaces one."),
-  phone: contactFields.phone.optional(),
-  account_id: z.string().trim().min(1).max(100).describe("Id of their account in the GetRepair app; finds or makes the company."),
-  company: companyFields.name.optional().describe("Name of the business. Used when the company is made."),
-  plan: z.string().trim().max(200).nullable().optional().describe("e.g. Pro"),
-  status: z.string().trim().max(200).nullable().optional().describe("e.g. active, trial, past_due, cancelled"),
+  phone: contactFields.phone.optional().describe("The person's phone number. Fills an empty one, never replaces one."),
+  company: companyFields.name.optional().describe("Name of the business. Only used when the company is added."),
+  plan: z.string().trim().max(200).nullable().optional().describe("The plan they're on, e.g. Pro. null when they have none."),
+  status: z.string().trim().max(200).nullable().optional().describe("How the account stands, e.g. active, trial, past_due or cancelled. null when unknown."),
   details: z.record(z.string().min(1).max(100), scalar).optional().describe("Anything else to show, e.g. {\"mrr\": 99, \"trial_end\": \"2026-01-31\"}. Only what's sent changes; null removes."),
 });
 export type CustomerInput = z.infer<typeof customerInput>;

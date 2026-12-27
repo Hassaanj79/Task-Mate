@@ -43,6 +43,8 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith("/auth") ||
     pathname.startsWith("/invite") ||
     pathname.startsWith("/download") ||
+    // How the API works, for whoever connects something to it.
+    pathname === "/developers" ||
     // Shared forms and documents: whoever has the link.
     pathname.startsWith("/f/") ||
     pathname.startsWith("/d/") ||

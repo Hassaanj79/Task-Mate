@@ -148,6 +148,7 @@ export function crmPaths({ op, jsonBody, queryParams }: Tools) {
     input: { list: z.ZodObject; create: z.ZodType; change: z.ZodType },
   ) => {
     const lower = one.toLowerCase();
+    const a = `${/^[aeiou]/.test(lower) ? "an" : "a"} ${lower}`;
     return {
       [`/crm/${path}`]: {
         get: op(`listCrm${many}`, `Find ${many.toLowerCase()}`, page(`Crm${one}`), {
@@ -155,7 +156,7 @@ export function crmPaths({ op, jsonBody, queryParams }: Tools) {
         }),
         post: op(
           `createCrm${one}`,
-          `Add: ${lower}`,
+          `Add ${a}`,
           ref(`Crm${one}`),
           { requestBody: jsonBody(input.create) },
           "201",
@@ -164,12 +165,12 @@ export function crmPaths({ op, jsonBody, queryParams }: Tools) {
       [`/crm/${path}/{id}`]: {
         ...idParam,
         get: op(`getCrm${one}`, `One ${lower}`, ref(`Crm${one}`)),
-        patch: op(`updateCrm${one}`, `Change: ${lower}. Only the fields sent change`, ref(`Crm${one}`), {
+        patch: op(`updateCrm${one}`, `Change ${a}. Only the fields sent change`, ref(`Crm${one}`), {
           requestBody: jsonBody(input.change),
         }),
         delete: op(
           `deleteCrm${one}`,
-          `Delete for good: ${lower}`,
+          `Delete ${a} for good`,
           object({ id: uuid, deleted: { type: "boolean" } }),
         ),
       },
