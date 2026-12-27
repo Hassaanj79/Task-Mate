@@ -83,7 +83,7 @@ export function EmailSettingsForm({ profile }: { profile: Profile }) {
     <div className="space-y-8">
       <div className="flex items-start justify-between gap-6">
         <div>
-          <h2 className="text-[21px] font-semibold tracking-[-0.025em]">Email notifications</h2>
+          <h2 className="text-lg font-semibold tracking-[-0.02em]">Email notifications</h2>
           <p className="text-sm text-muted-foreground">
             Sent to {profile.email}. Your own changes are never emailed to you. Changes here save right away.
           </p>

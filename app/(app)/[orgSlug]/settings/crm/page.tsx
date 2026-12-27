@@ -10,11 +10,9 @@ export default async function CrmSettingsPage({ params }: { params: Promise<{ or
   if (!canManageMembers((await getActiveOrg(orgSlug)).role)) redirect(`/${orgSlug}`);
   return (
     <SettingsLayout>
-      <div className="mx-auto max-w-3xl px-4 py-8 md:px-8">
-        <CrmGate orgSlug={orgSlug}>
-          <PipelineSettings />
-        </CrmGate>
-      </div>
+      <CrmGate orgSlug={orgSlug}>
+        <PipelineSettings />
+      </CrmGate>
     </SettingsLayout>
   );
 }

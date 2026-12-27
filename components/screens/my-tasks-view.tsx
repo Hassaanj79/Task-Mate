@@ -1,10 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { CheckSquare, AlertCircle, Circle, CheckCircle2 } from "lucide-react";
+import { Circle, CheckCircle2 } from "lucide-react";
+import { EmptyState } from "@/components/app/empty-state";
+import { PageBody, PageHeader } from "@/components/app/page-header";
+import { listClass, Section } from "@/components/app/section";
 import { PriorityFlag, DueDateBadge } from "@/components/task/task-bits";
 import { ProjectIcon } from "@/components/project/project-icon";
 import { dayKey, isOverdue, todayKey } from "@/lib/dates";
+import type { Tone } from "@/lib/crm/tones";
 import { taskHref } from "@/lib/links";
 import type { TaskPriority } from "@/lib/database.types";
 
@@ -33,11 +37,11 @@ export function MyTasksView({
   const router = useRouter();
   const today = todayKey();
 
-  const groups: { id: string; label: string; rows: MyTask[]; danger?: boolean }[] = [
+  const groups: { id: string; label: string; rows: MyTask[]; tone: Tone }[] = [
     {
       id: "overdue",
       label: "Overdue",
-      danger: true,
+      tone: "red",
       rows: tasks.filter(
         (t) => !t.done && t.due_date && isOverdue(t.due_date, today),
       ),
@@ -45,11 +49,13 @@ export function MyTasksView({
     {
       id: "today",
       label: "Today",
+      tone: "orange",
       rows: tasks.filter((t) => !t.done && t.due_date && dayKey(t.due_date) === today),
     },
     {
       id: "upcoming",
       label: "Upcoming",
+      tone: "blue",
       rows: tasks.filter(
         (t) => !t.done && t.due_date && dayKey(t.due_date) > today,
       ),
@@ -57,9 +63,10 @@ export function MyTasksView({
     {
       id: "nodate",
       label: "No due date",
+      tone: "slate",
       rows: tasks.filter((t) => !t.done && !t.due_date),
     },
-    { id: "done", label: "Completed", rows: tasks.filter((t) => t.done) },
+    { id: "done", label: "Completed", tone: "green", rows: tasks.filter((t) => t.done) },
   ];
 
   function open(t: MyTask) {
@@ -68,38 +75,21 @@ export function MyTasksView({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-3xl space-y-6 px-7 py-7">
-          {tasks.length === 0 && (
-            <div className="flex flex-col items-center gap-3 py-24 text-center text-muted-foreground">
-              <CheckSquare className="size-10" />
-              <p className="font-medium">Nothing assigned to you yet.</p>
-            </div>
-          )}
-          {groups.map((g) =>
-            g.rows.length === 0 ? null : (
-              <div key={g.id} className="space-y-2.5">
-                <div className="flex items-center gap-2">
-                  <span
-                    className={`flex items-center gap-1.5 text-[13px] font-semibold ${
-                      g.danger ? "text-destructive" : "text-foreground"
-                    }`}
-                  >
-                    {g.danger && <AlertCircle className="size-[15px]" />}
-                    {g.label}
-                  </span>
-                  <span className="rounded-full bg-secondary px-1.5 text-xs font-semibold text-muted-foreground">
-                    {g.rows.length}
-                  </span>
-                </div>
-                <div className="overflow-hidden rounded-[var(--radius)] border bg-card shadow-sm">
-                  {g.rows.map((t, i) => (
+      <PageHeader text="Everything assigned to you, in every project." />
+      <PageBody>
+        {tasks.length === 0 && (
+          <EmptyState title="Nothing assigned to you yet" text="Tasks show up here as soon as someone gives you one." />
+        )}
+        {groups.map(
+          (g) =>
+            g.rows.length > 0 && (
+              <Section key={g.id} title={g.label} count={g.rows.length} tone={g.tone}>
+                <div className={listClass}>
+                  {g.rows.map((t) => (
                     <button
                       key={t.id}
                       onClick={() => open(t)}
-                      className={`flex h-[46px] w-full items-center gap-3 px-4 text-left transition hover:bg-accent ${
-                        i < g.rows.length - 1 ? "border-b" : ""
-                      }`}
+                      className="flex h-11.5 w-full items-center gap-3 px-4 text-left transition hover:bg-muted"
                     >
                       {t.done ? (
                         <CheckCircle2
@@ -124,7 +114,7 @@ export function MyTasksView({
                           </span>
                         )}
                       </span>
-                      <span className="flex items-center gap-1.5 text-[11.5px] font-semibold text-muted-foreground">
+                      <span className="flex max-w-36 items-center gap-1.5 truncate text-xs font-medium text-muted-foreground max-sm:hidden">
                         <ProjectIcon
                           icon={t.projectIcon}
                           className="size-3.5"
@@ -137,11 +127,10 @@ export function MyTasksView({
                     </button>
                   ))}
                 </div>
-              </div>
+              </Section>
             ),
-          )}
-        </div>
-      </div>
+        )}
+      </PageBody>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { PageTitle } from "@/components/app/page-header";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Loader2, MoreHorizontal, Copy, Send, X } from "lucide-react";
@@ -104,20 +105,17 @@ export function MembersManager({
 
   return (
     <div className="space-y-8">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Members</h1>
-          <p className="text-sm text-muted-foreground">
-            Manage who has access to this workspace.
-          </p>
-        </div>
-        <Button onClick={() => setInviteOpen(true)}>
-          <Plus className="size-4" /> Invite
-        </Button>
-      </div>
+      <PageTitle
+        text="Manage who has access to this workspace."
+        action={
+          <Button size="sm" onClick={() => setInviteOpen(true)}>
+            <Plus className="size-4" /> Invite
+          </Button>
+        }
+      />
 
       {/* Members list */}
-      <div className="divide-y rounded-lg border">
+      <div className="divide-y rounded-xl border bg-card">
         {members.map((m) => {
           const isSelf = m.user_id === currentUserId;
           const canEditRole = !isSelf && m.role !== "owner";
@@ -125,7 +123,7 @@ export function MembersManager({
             <div key={m.id} className="flex items-center gap-3 px-4 py-3">
               <Avatar className="size-9">
                 <AvatarImage src={m.profile?.avatar_url ?? undefined} />
-                <AvatarFallback className="text-xs">
+                <AvatarFallback person={m.user_id} className="text-xs">
                   {initials(m.profile?.full_name, m.profile?.email)}
                 </AvatarFallback>
               </Avatar>

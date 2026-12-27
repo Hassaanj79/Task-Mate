@@ -67,7 +67,7 @@ export function NotificationsBell() {
                 >
                   <Avatar className="size-7">
                     <AvatarImage src={n.actor?.avatar_url ?? undefined} />
-                    <AvatarFallback className="text-[10px]">
+                    <AvatarFallback person={n.actor?.id} className="text-[10px]">
                       {n.type === "workflow" ? <Zap className="size-3.5" /> : initials(n.actor?.full_name, n.actor?.email)}
                     </AvatarFallback>
                   </Avatar>

@@ -7,10 +7,6 @@ import type { MyChannel } from "@/lib/chat/types";
 import { initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-const TONES = ["blue", "violet", "teal", "amber", "pink", "green", "orange"];
-/** Someone's initials always have the same colour. */
-const toneOf = (id: string | null) => TONES[parseInt(id?.slice(0, 6) ?? "0", 16) % TONES.length];
-
 /** Someone's picture, with a dot when they have the app open. */
 export function Face({ id, className, dot = true }: { id: string | null; className?: string; dot?: boolean }) {
   const { people, online, nameOf } = useChat();
@@ -19,7 +15,7 @@ export function Face({ id, className, dot = true }: { id: string | null; classNa
     <span className={cn("relative inline-flex size-5 shrink-0 text-[9px]", className)}>
       <Avatar className="size-full rounded-[28%] after:rounded-[28%]">
         <AvatarImage src={person?.avatar_url ?? undefined} className="rounded-[28%]" />
-        <AvatarFallback data-tone={toneOf(id)} className="tone-soft rounded-[28%] text-[length:inherit] font-semibold">
+        <AvatarFallback person={id} className="rounded-[28%] text-[length:inherit] font-semibold">
           {initials(person ? nameOf(person.id) : "?")}
         </AvatarFallback>
       </Avatar>

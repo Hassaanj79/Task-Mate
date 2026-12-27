@@ -8,6 +8,8 @@ import { RunningTimerBar } from "@/components/task/timer";
 import { SearchPalette } from "@/components/app/search-palette";
 import { NotificationsListener } from "@/components/app/notifications-listener";
 import { ChatProvider } from "@/components/chat/chat-context";
+import { screenTone } from "@/lib/crm/tones";
+import { useScreenPath } from "@/lib/navigating";
 import { ShellProvider, useShell, type ShellData } from "@/components/app/shell-context";
 
 export function Shell({
@@ -28,6 +30,7 @@ export function Shell({
 
 function ShellInner({ children }: { children: React.ReactNode }) {
   const { mobileOpen, setMobileOpen, collapsed } = useShell();
+  const tone = screenTone(useScreenPath());
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
       <Topbar />
@@ -40,7 +43,7 @@ function ShellInner({ children }: { children: React.ReactNode }) {
           <SidebarContent collapsed={collapsed} />
         </aside>
 
-        <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+        <main data-tone={tone} className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
           <Screen>{children}</Screen>
           <RunningTimerBar />
         </main>

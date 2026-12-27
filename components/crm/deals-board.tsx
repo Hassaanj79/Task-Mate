@@ -28,10 +28,10 @@ import { saveRecord } from "@/lib/actions/crm";
 import { isOverdue } from "@/lib/dates";
 import { money } from "@/lib/crm/labels";
 import type { Deal, Stage } from "@/lib/crm/service";
+import { stageTone, type Tone } from "@/lib/crm/tones";
 import { cn } from "@/lib/utils";
 
 type Column = { stage: Stage; deals: Deal[]; count: number; amount: number | null };
-const DOT = { open: "bg-info", won: "bg-success", lost: "bg-border-strong" };
 
 export function ViewSwitch({ view }: { view: "board" | "list" }) {
   const { orgSlug } = useCrm();
@@ -151,6 +151,7 @@ export function DealsBoard({
             <StageColumn
               key={c.stage.id}
               column={c}
+              tone={stageTone(c.stage, columns.map((x) => x.stage))}
               pipelineId={pipelineId}
               folded={(c.stage.kind === "open") === flipped.has(c.stage.id)}
               onFold={() => {
@@ -162,7 +163,13 @@ export function DealsBoard({
             />
           ))}
         </div>
-        <DragOverlay>{dragging && <DealCard deal={dragging} lifted />}</DragOverlay>
+        <DragOverlay>
+          {dragging && (
+            <div data-tone={stageTone(dragging.stage, columns.map((x) => x.stage))}>
+              <DealCard deal={dragging} lifted />
+            </div>
+          )}
+        </DragOverlay>
       </DndContext>
       {losing && moved && (
         <LoseDialog
@@ -188,12 +195,14 @@ export function DealsBoard({
 
 function StageColumn({
   column: { stage, deals, count, amount },
+  tone,
   pipelineId,
   folded,
   onFold,
   onAdd,
 }: {
   column: Column;
+  tone: Tone;
   pipelineId: string;
   folded: boolean;
   onFold: () => void;
@@ -204,22 +213,22 @@ function StageColumn({
   const { setNodeRef, isOver } = useDroppable({ id: stage.id });
   const more = new URLSearchParams({ view: "list", pipeline: pipelineId, stage: stage.id });
   for (const key of ["q", "owner"]) if (search.get(key)) more.set(key, search.get(key)!);
-  const over = isOver && "border-ring bg-accent ring-2 ring-ring/20";
+  const over = isOver && "ring-2 ring-(--tone)";
 
   if (folded)
     return (
-      <section ref={setNodeRef} aria-label={stage.name} className="flex shrink-0">
+      <section ref={setNodeRef} aria-label={stage.name} data-tone={tone} className="flex shrink-0">
         <button
           type="button"
           onClick={onFold}
           aria-label={`Show ${stage.name}`}
           className={cn(
-            "flex w-10 flex-col items-center gap-2.5 rounded-xl border border-transparent bg-secondary/60 py-3 text-[13px] hover:bg-secondary",
+            "tone-soft flex w-10 flex-col items-center gap-2.5 rounded-xl border border-transparent py-3 text-[13px] hover:brightness-95",
             over,
           )}
         >
           <ChevronsLeftRight className="size-3.5 text-muted-foreground" />
-          <span className={cn("size-2 rounded-full", DOT[stage.kind])} />
+          <span className={"tone-dot size-2 rounded-full"} />
           <span className="font-semibold [writing-mode:vertical-rl]">{stage.name}</span>
           <span className="text-xs text-muted-foreground tabular-nums [writing-mode:vertical-rl]">
             {count.toLocaleString("en-US")}
@@ -231,13 +240,13 @@ function StageColumn({
     <section
       ref={setNodeRef}
       aria-label={stage.name}
-      className={cn("flex w-62 shrink-0 flex-col rounded-xl border border-transparent bg-secondary/60", over)}
+      data-tone={tone}
+      className={cn("flex w-62 shrink-0 flex-col rounded-xl bg-[color-mix(in_srgb,var(--tone)_var(--tone-mix),var(--background))]", over)}
     >
-      <header className="group/head px-3 pt-2.5 pb-2">
+      <header className="group/head rounded-t-[10px] border-t-3 border-(--tone) px-3 pt-2 pb-2">
         <div className="flex h-6 items-center gap-2">
-          <span className={cn("size-2 shrink-0 rounded-full", DOT[stage.kind])} />
-          <h2 className="truncate text-[13px] font-semibold">{stage.name}</h2>
-          <span className="text-xs text-muted-foreground tabular-nums">{count.toLocaleString("en-US")}</span>
+          <h2 className="tone-text truncate text-[13px] font-semibold">{stage.name}</h2>
+          <span className="tone-fill rounded-full px-1.5 text-[11px] leading-4.5 font-semibold tabular-nums">{count.toLocaleString("en-US")}</span>
           <span className="ml-auto flex">
             <Button
               variant="ghost"
@@ -253,7 +262,7 @@ function StageColumn({
             </Button>
           </span>
         </div>
-        <p className="pl-4 text-xs text-muted-foreground tabular-nums">
+        <p className="text-xs text-muted-foreground tabular-nums">
           {amount !== null && money(amount)}
           {stage.kind === "open" && ` · ${stage.probability}% chance`}
         </p>
@@ -307,7 +316,7 @@ function DealCard({ deal, lifted = false }: { deal: Deal; lifted?: boolean }) {
   return (
     <div
       className={cn(
-        "cursor-pointer rounded-lg border bg-card p-3 text-[13px] shadow-xs transition hover:border-border-strong hover:shadow-sm",
+        "cursor-pointer rounded-lg border border-l-3 border-l-(--tone) bg-card p-3 text-[13px] shadow-xs transition hover:shadow-md",
         lifted && "rotate-1 cursor-grabbing shadow-lg",
       )}
     >

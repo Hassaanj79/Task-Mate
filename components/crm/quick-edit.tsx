@@ -101,7 +101,10 @@ export function StageSelect({ id, stage, onSaved }: One & { stage: Stage }) {
       onChange={(next) => save({ stage: next })}
       className="rounded-full hover:brightness-95"
     >
-      <StagePill stage={stage} />
+      <StagePill
+        stage={stage}
+        stages={pipelines.find((p) => p.stages.some((s) => s.id === stage.id))?.stages ?? []}
+      />
     </InlineSelect>
   );
 }

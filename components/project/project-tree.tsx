@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronDown, ChevronRight, FolderKanban, Plus } from "lucide-react";
+import { ChevronDown, ChevronRight, Plus } from "lucide-react";
+import { EmptyState } from "@/components/app/empty-state";
+import { PageBody, PageHeader } from "@/components/app/page-header";
 import { useShell } from "@/components/app/shell-context";
 import { ProjectDialog } from "@/components/project/project-dialog";
-import { ProjectIcon } from "@/components/project/project-icon";
+import { ProjectTile } from "@/components/project/project-icon";
 import { ProjectMenu } from "@/components/project/project-menu";
 import { Button } from "@/components/ui/button";
 import type { Project } from "@/lib/database.types";
@@ -23,23 +25,20 @@ export function ProjectTree() {
   const childrenOf = projectTree(projects);
 
   return (
-    <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-4xl space-y-4 px-4 py-6 md:px-6">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold tracking-[-0.02em]">
-            Projects <span className="text-muted-foreground">{projects.length}</span>
-          </h2>
-          {writable && (
+    <div className="flex h-full flex-col">
+      <PageHeader
+        text="Every project, with its sub-projects below it."
+        action={
+          writable && (
             <Button size="sm" onClick={() => setCreateOpen(true)}>
               <Plus className="size-4" /> New project
             </Button>
-          )}
-        </div>
+          )
+        }
+      />
+      <PageBody>
         {projects.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed py-16 text-center text-muted-foreground">
-            <FolderKanban className="size-10" />
-            <p className="font-medium">No projects yet</p>
-          </div>
+          <EmptyState title="No projects yet" text="Create a project to start adding tasks." />
         ) : (
           <div className="overflow-hidden rounded-xl border bg-card [&>:last-child]:border-b-0">
             {(childrenOf.get(null) ?? []).map((p) => (
@@ -53,7 +52,7 @@ export function ProjectTree() {
             ))}
           </div>
         )}
-      </div>
+      </PageBody>
 
       <ProjectDialog
         open={createOpen}
@@ -100,13 +99,9 @@ function ProjectRow({
       )}
       <Link
         href={href}
-        className="flex min-w-0 flex-1 items-center gap-2.5 py-3 pr-1 text-sm font-medium"
+        className="flex min-w-0 flex-1 items-center gap-2.5 py-2.5 pr-1 text-sm font-medium"
       >
-        <ProjectIcon
-          icon={project.icon}
-          className="size-4 shrink-0"
-          style={{ color: project.color ?? undefined }}
-        />
+        <ProjectTile color={project.color} icon={project.icon} />
         <span className="min-w-0 break-words">{project.name}</span>
       </Link>
       <ProjectMenu project={project} />

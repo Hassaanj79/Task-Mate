@@ -1,5 +1,8 @@
 import Link from "next/link";
-import { LayoutGrid } from "lucide-react";
+import { CalendarClock, CircleDollarSign, History, LayoutGrid, TrendingUp, UserPlus } from "lucide-react";
+import { PageBody, PageHeader } from "@/components/app/page-header";
+import { Stat } from "@/components/app/stat";
+import { ToneIcon } from "@/components/app/tone-icon";
 import { HomeEditor } from "@/components/crm/home-editor";
 import { NotReady } from "@/components/crm/not-ready";
 import { HomeChart } from "@/components/crm/home-chart";
@@ -19,24 +22,15 @@ import { addDays, todayKey } from "@/lib/dates";
 import { money } from "@/lib/crm/labels";
 import { namesIn, readSearch, type Search } from "@/lib/crm/pages";
 import { getOverview, listActivities, listChanges, listContacts, members } from "@/lib/crm/service";
+import { stageTone } from "@/lib/crm/tones";
 import { crmSession } from "@/lib/crm/session";
 import { relativeTime } from "@/lib/format";
 
-function Stat({ href, label, value, note }: { href: string; label: string; value: string; note: string }) {
-  return (
-    <Link
-      href={href}
-      className="block h-full rounded-xl border bg-card p-4 shadow-xs transition hover:border-border-strong hover:shadow-sm"
-    >
-      <p className="text-[13px] text-muted-foreground">{label}</p>
-      <p className="mt-1 text-[26px] leading-none font-semibold tracking-tight tabular-nums">{value}</p>
-      <p className="mt-2 text-xs text-muted-foreground">{note}</p>
-    </Link>
-  );
-}
+/** Too much for half a phone. */
+const LISTS = new Set(["pipelines", "my_followups", "newest_leads", "latest_changes"]);
 
 const ShowAll = ({ href }: { href: string }) => (
-  <Link href={href} className="text-xs font-medium text-muted-foreground hover:text-foreground">
+  <Link href={href} className="shrink-0 text-xs font-medium whitespace-nowrap text-muted-foreground hover:text-foreground">
     Show all
   </Link>
 );
@@ -97,6 +91,8 @@ export default async function CrmHome({
     followups_due: () => [
       <Stat
         key="due"
+        icon={CalendarClock}
+        tone="pink"
         href={`${base}/activities?done=false&owner=me`}
         label="My follow-ups due"
         value={count(due!.total)}
@@ -106,6 +102,8 @@ export default async function CrmHome({
     new_leads: () => [
       <Stat
         key="new"
+        icon={UserPlus}
+        tone="blue"
         href={`${base}/leads?created_from=${lastWeek}`}
         label="New leads"
         value={count(leads!.total)}
@@ -115,6 +113,8 @@ export default async function CrmHome({
     open_deals: () => [
       <Stat
         key="open"
+        icon={CircleDollarSign}
+        tone="green"
         href={`${base}/deals`}
         label="Open deals"
         value={count(sum("open_deals"))}
@@ -124,13 +124,15 @@ export default async function CrmHome({
     likely_income: () => [
       <Stat
         key="likely"
+        icon={TrendingUp}
+        tone="violet"
         href={`${base}/performance`}
         label="Likely income"
         value={money(sum("weighted_amount"))}
         note="Open deals × chance of winning"
       />,
     ],
-    my_followups: () => [<Card key="followups" title="My follow-ups" action={<ShowAll href={`${base}/activities?done=false&owner=me`} />}>
+    my_followups: () => [<Card key="followups" title="My follow-ups" icon={<ToneIcon icon={CalendarClock} tone="pink" />} action={<ShowAll href={`${base}/activities?done=false&owner=me`} />}>
               {followUps!.data.length === 0 ? (
                 <p className="py-8 text-center text-[13px] text-muted-foreground">
                   You&apos;re all caught up. Add a follow-up from any contact, company or deal.
@@ -143,7 +145,7 @@ export default async function CrmHome({
                 </div>
               )}
             </Card>],
-    newest_leads: () => [<Card key="leads" title="Newest leads" action={<ShowAll href={`${base}/leads`} />}>
+    newest_leads: () => [<Card key="leads" title="Newest leads" icon={<ToneIcon icon={UserPlus} tone="blue" />} action={<ShowAll href={`${base}/leads`} />}>
               {leads!.data.length === 0 && (
                 <p className="py-8 text-center text-[13px] text-muted-foreground">No new leads this week.</p>
               )}
@@ -171,20 +173,23 @@ export default async function CrmHome({
                 <Card
                   key={p.id}
                   title={p.name}
+                  icon={<ToneIcon icon={CircleDollarSign} tone="green" />}
                   subtitle={`${count(p.open_deals)} open · ${count(p.won_deals)} won${p.win_rate === null ? "" : ` · ${p.win_rate}% win rate`}`}
                   action={<ShowAll href={`${base}/deals?pipeline=${p.id}`} />}
                 >
-                  <ul className="space-y-0.5">
+                  {/* By the width of the card, which people choose: in a narrow one the bar goes below. */}
+                  <ul className="@container space-y-0.5">
                     {open.map((s) => (
                       <li key={s.id}>
                         <Link
                           href={`${base}/deals?view=list&pipeline=${p.id}&stage=${s.id}`}
-                          className="-mx-2 grid grid-cols-[8.5rem_minmax(0,1fr)_2.5rem_5.5rem] items-center gap-3 rounded-md px-2 py-1.5 text-[13px] hover:bg-muted"
+                          className="-mx-2 grid grid-cols-[minmax(0,1fr)_auto_minmax(3.5rem,auto)] items-center gap-x-3 gap-y-1 rounded-md @md:grid-cols-[8.5rem_minmax(0,1fr)_2.5rem_5.5rem] px-2 py-1.5 text-[13px] hover:bg-muted"
                         >
-                          <span className="truncate">{s.name}</span>
+                          <span className="truncate" title={s.name}>{s.name}</span>
                           <span
                             aria-hidden
-                            className="h-2 rounded-r-sm bg-(--series-1)"
+                            data-tone={stageTone(s, p.stages)}
+                            className="tone-dot order-last col-span-full h-1.5 rounded-r-sm @md:order-none @md:col-span-1 @md:h-2.5"
                             style={{ width: `${(s.deals / most) * 100}%` }}
                           />
                           <span className="text-right font-medium tabular-nums">{count(s.deals)}</span>
@@ -196,7 +201,7 @@ export default async function CrmHome({
                 </Card>
               );
             }),
-    latest_changes: () => [<Card key="changes" title="Latest changes" action={<ShowAll href={`${base}/changes`} />}>
+    latest_changes: () => [<Card key="changes" title="Latest changes" icon={<ToneIcon icon={History} tone="slate" />} action={<ShowAll href={`${base}/changes`} />}>
               <div className="-my-1 divide-y">
                 {changes!.data.map((c) => (
                   <ChangeItem key={c.id} change={c} names={names} base={base} withRecord brief />
@@ -205,8 +210,17 @@ export default async function CrmHome({
             </Card>],
   };
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto p-3 md:p-5">
-      <div className="mx-auto max-w-6xl">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <PageHeader
+        action={
+          canEdit && !editing && (
+            <Button asChild variant="outline" size="sm">
+              <Link href={`${base}?edit=me`}><LayoutGrid /> Customize</Link>
+            </Button>
+          )
+        }
+      />
+      <PageBody width="wide">
         {editing ? (
           homes ? (
             <HomeEditor
@@ -224,27 +238,18 @@ export default async function CrmHome({
             <NotReady what="A home page of your own" migration="0034" />
           )
         ) : (
-          <>
-            {canEdit && (
-              <div className="mb-3 flex justify-end">
-                <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
-                  <Link href={`${base}?edit=me`}><LayoutGrid /> Customize</Link>
-                </Button>
-              </div>
+          <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
+            {blocks.flatMap(({ block, chart }) =>
+              (chart
+                ? [<HomeChart key="chart" chart={chart} result={results.get(resultKey(block, chart))!} base={base} />]
+                : block.type === "report" ? [] : cards[block.type]()
+              ).map((card, i) => (
+                <div key={`${keyOf(block)}${i}`} className={cn("min-w-0 *:h-full", SPAN[block.width], !chart && LISTS.has(block.type) && "max-sm:col-span-2")}>{card}</div>
+              )),
             )}
-            <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
-              {blocks.flatMap(({ block, chart }) =>
-                (chart
-                  ? [<HomeChart key="chart" chart={chart} result={results.get(resultKey(block, chart))!} base={base} />]
-                  : block.type === "report" ? [] : cards[block.type]()
-                ).map((card, i) => (
-                  <div key={`${keyOf(block)}${i}`} className={cn("min-w-0 *:h-full", SPAN[block.width])}>{card}</div>
-                )),
-              )}
-            </div>
-          </>
+          </div>
         )}
-      </div>
+      </PageBody>
     </div>
   );
 }

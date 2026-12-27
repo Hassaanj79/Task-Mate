@@ -1,21 +1,36 @@
 "use client";
 
 import { useState } from "react";
-import { BarChart3, Table2 } from "lucide-react";
+import { BarChart3, Table2, type LucideIcon } from "lucide-react";
+import { EmptyState } from "@/components/app/empty-state";
 import { Plot, type Series } from "@/components/reports/plot";
 import { Button } from "@/components/ui/button";
 import { bucketTitle, shortDay } from "@/components/reports/format";
+import type { Tone } from "@/lib/crm/tones";
 import type { Bucket } from "@/lib/reports";
 import { cn } from "@/lib/utils";
 
 // Building blocks of the reports, sprint and workload pages.
 
-export function Tile({ label, value, note }: { label: string; value: string; note: string }) {
+export function Tile({ label, value, note, icon, tone, children }: {
+  label: string;
+  value: string;
+  note: string;
+  /** A ToneIcon; it takes the colour of the tile. */
+  icon: React.ReactNode;
+  tone: Tone;
+  /** Below the numbers, such as progress towards a target. */
+  children?: React.ReactNode;
+}) {
   return (
-    <div className="rounded-xl border bg-card p-4">
-      <dt className="text-[13px] text-muted-foreground">{label}</dt>
-      <dd className="mt-1 text-2xl font-semibold tracking-tight">{value}</dd>
+    <div data-tone={tone} className="tone-soft tone-border rounded-xl border p-4">
+      <dt className="flex items-center justify-between gap-2 text-[13px] font-medium">
+        {label}
+        {icon}
+      </dt>
+      <dd className="mt-1 text-2xl font-semibold tracking-tight text-foreground tabular-nums">{value}</dd>
       <dd className="mt-1 text-xs text-muted-foreground">{note}</dd>
+      {children}
     </div>
   );
 }
@@ -23,20 +38,26 @@ export function Tile({ label, value, note }: { label: string; value: string; not
 export function Card({
   title,
   subtitle,
+  icon,
   action,
   children,
 }: {
   title: string;
   subtitle?: string;
+  /** Before the title. */
+  icon?: React.ReactNode;
   action?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <section className="min-w-0 rounded-xl border bg-card p-4" aria-label={title}>
       <div className="mb-3 flex items-start justify-between gap-2">
-        <div>
-          <h2 className="text-sm font-semibold">{title}</h2>
-          {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
+        <div className="flex min-w-0 items-center gap-2.5">
+          {icon}
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold">{title}</h2>
+            {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
+          </div>
         </div>
         {action}
       </div>
@@ -172,10 +193,7 @@ export function Num({ className, children }: { className?: string; children: Rea
   );
 }
 
-export function Notice({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex flex-col items-center gap-3 rounded-xl border bg-card px-6 py-16 text-center text-sm text-muted-foreground">
-      {children}
-    </div>
-  );
+/** One sentence where the page would be. With something to do about it, use EmptyState. */
+export function Notice({ icon, children }: { icon?: LucideIcon; children: React.ReactNode }) {
+  return <EmptyState icon={icon} text={children} />;
 }

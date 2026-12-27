@@ -44,7 +44,7 @@ export function ChatHome() {
       {!first && (
         <div className="flex flex-1 max-md:hidden">
           <Centered>
-            <span className="flex size-14 items-center justify-center rounded-2xl bg-primary-solid text-white"><MessagesSquare className="size-7" /></span>
+            <span className="flex size-14 items-center justify-center rounded-2xl tone-fill"><MessagesSquare className="size-7" /></span>
             <p className="text-xl font-semibold text-foreground">Talk with your team</p>
             <p className="max-w-sm">
               Channels are for a subject, a team or a project. Direct messages are between the people in them.
@@ -66,9 +66,9 @@ function Page({ title, action, children }: { title: string; action?: React.React
   const { base } = useChat();
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-card px-3 md:px-5">
+      <header className="flex h-14 shrink-0 items-center gap-2 tone-wash border-b px-3 md:px-5">
         <Back href={base} />
-        <h1 className="text-[15px] font-semibold tracking-[-0.01em]">{title}</h1>
+        <h1 className="text-lg font-semibold tracking-[-0.02em]">{title}</h1>
         {action && <div className="ml-auto">{action}</div>}
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto">

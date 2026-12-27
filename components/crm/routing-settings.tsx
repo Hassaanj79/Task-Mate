@@ -1,5 +1,7 @@
 "use client";
 
+import { EmptyState } from "@/components/app/empty-state";
+import { PageTitle } from "@/components/app/page-header";
 import { useState, useTransition } from "react";
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -52,16 +54,10 @@ export function RoutingSettings({ routes, availability }: { routes: CrmRoute[]; 
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="max-w-xl">
-          <h1 className="text-lg font-semibold">Lead routing</h1>
-          <p className="text-[13px] text-muted-foreground">
-            Gives new records an owner as soon as they come in: from a form, the API or someone on the team. The first
-            rule that fits and has someone free decides. Records added with an owner, and imports, are left alone.
-          </p>
-        </div>
-        <Button size="sm" onClick={() => setForm("new")}><Plus /> Add rule</Button>
-      </div>
+      <PageTitle
+        text="Gives new records an owner as soon as they come in: from a form, the API or someone on the team. The first rule that fits and has someone free decides. Records added with an owner, and imports, are left alone."
+        action={<Button size="sm" onClick={() => setForm("new")}><Plus /> Add rule</Button>}
+      />
 
       <div role="group" aria-label="Rules for" className="flex gap-1 border-b">
         {TABS.map((t) => (
@@ -69,7 +65,7 @@ export function RoutingSettings({ routes, availability }: { routes: CrmRoute[]; 
             key={t.key} type="button" aria-pressed={t === tab} onClick={() => setTab(t)}
             className={cn(
               "-mb-px border-b-2 px-3 py-2 text-[13.5px] font-medium transition",
-              t === tab ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
+              t === tab ? "border-(--tone) text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
             )}
           >
             {t.label}
@@ -78,9 +74,7 @@ export function RoutingSettings({ routes, availability }: { routes: CrmRoute[]; 
       </div>
 
       {listed.length === 0 ? (
-        <div className="rounded-xl border bg-card px-6 py-12 text-center text-sm text-muted-foreground">
-          No rules yet, so new {many} have no owner until someone gives them one.
-        </div>
+        <EmptyState title="No rules yet" text={`New ${many} have no owner until someone gives them one.`} />
       ) : (
         <ol className={cn("divide-y rounded-xl border bg-card transition-opacity", busy && "opacity-60")}>
           {listed.map((r, i) => (

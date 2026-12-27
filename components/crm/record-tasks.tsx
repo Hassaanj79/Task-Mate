@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Bug, CheckCircle2, Circle, CircleDot, Link2, Plus, X } from "lucide-react";
+import { ArrowUpRight, Bug, CheckCircle2, Circle, CircleDot, Link2, Plus, SquareCheck, X } from "lucide-react";
+import { ToneIcon } from "@/components/app/tone-icon";
 import { toast } from "sonner";
 import { useCrm } from "@/components/crm/crm-context";
 import { LinkPicker, RecordSearch, type Linked } from "@/components/crm/link-picker";
@@ -134,7 +135,9 @@ export function RecordTasksCard({
   return (
     <section aria-label="Tasks" className={plain ? "" : "rounded-xl border bg-card p-4"}>
       <div className="mb-2 flex min-h-6 items-center justify-between">
-        <h2 className="text-sm font-semibold">
+        <h2 className="flex items-center gap-2.5 text-sm font-semibold">
+          <ToneIcon icon={SquareCheck} tone="blue" />
+          <span>
           Tasks
           {tasks.open_total > 0 && (
             <span className="ml-1.5 text-xs font-normal text-muted-foreground">
@@ -142,6 +145,7 @@ export function RecordTasksCard({
               {tasks.open_bugs > 0 && `, ${tasks.open_bugs.toLocaleString("en-US")} ${tasks.open_bugs === 1 ? "bug" : "bugs"}`}
             </span>
           )}
+          </span>
         </h2>
         <span className="flex gap-0.5">
           <Popover open={linking} onOpenChange={setLinking}>

@@ -1,6 +1,8 @@
+import { CircleDollarSign, Mail, Percent, Phone, TrendingUp, Trophy, UserPlus, Users } from "lucide-react";
 import { NotReady } from "@/components/crm/not-ready";
 import { StagePill } from "@/components/crm/parts";
 import { AwaySwitch, TargetsButton } from "@/components/crm/performance-parts";
+import { ToneIcon } from "@/components/app/tone-icon";
 import { Toolbar } from "@/components/crm/toolbar";
 import { count } from "@/components/reports/format";
 import { Card, HeadRow, Num, Scroller, Tile } from "@/components/reports/parts";
@@ -12,11 +14,20 @@ import { getPerformance, type PersonPerformance } from "@/lib/crm/reports";
 import { show } from "@/lib/crm/show";
 import { getOverview } from "@/lib/crm/service";
 import { crmSession } from "@/lib/crm/session";
+import { stageTone } from "@/lib/crm/tones";
 import { cn } from "@/lib/utils";
 
 const deals = (n: number) => `${count(n)} ${n === 1 ? "deal" : "deals"}`;
 const unit = (m: TargetMetric): Unit => (m === "won_amount" ? "money" : "number");
 const sum = (list: Record<TargetMetric, number>[], m: TargetMetric) => list.reduce((n, p) => n + p[m], 0);
+const METRIC = {
+  won_amount: { icon: CircleDollarSign, tone: "green" },
+  won: { icon: Trophy, tone: "amber" },
+  new_leads: { icon: UserPlus, tone: "blue" },
+  calls: { icon: Phone, tone: "teal" },
+  emails: { icon: Mail, tone: "violet" },
+  meetings: { icon: Users, tone: "pink" },
+} as const satisfies Record<TargetMetric, object>;
 /** This month first, as targets are per month. */
 const RANGES = ["this_month", ...Object.keys(RANGE).filter((r) => r !== "this_month")] as Range[];
 
@@ -60,11 +71,13 @@ export default async function PerformancePage({
           <>
             <h2 className="pt-2 text-sm font-semibold">{p.name} now</h2>
             <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <Tile label="Open" value={money(p.open_amount)} note={deals(p.open_deals)} />
-              <Tile label="Likely income" value={money(p.weighted_amount)} note="Open deals × their chance of winning" />
-              <Tile label="Won" value={money(p.won_amount)} note={`${deals(p.won_deals)} so far`} />
+              <Tile label="Open" tone="blue" value={money(p.open_amount)} note={deals(p.open_deals)} icon={<ToneIcon icon={CircleDollarSign} />} />
+              <Tile label="Likely income" tone="violet" value={money(p.weighted_amount)} note="Open deals × their chance of winning" icon={<ToneIcon icon={TrendingUp} />} />
+              <Tile label="Won" tone="green" value={money(p.won_amount)} note={`${deals(p.won_deals)} so far`} icon={<ToneIcon icon={Trophy} />} />
               <Tile
                 label="Win rate"
+                tone="amber"
+                icon={<ToneIcon icon={Percent} />}
                 value={p.win_rate === null ? "–" : `${p.win_rate}%`}
                 note={`${count(p.won_deals)} won, ${count(p.lost_deals)} lost`}
               />
@@ -78,12 +91,13 @@ export default async function PerformancePage({
                   {p.stages.map((s) => (
                     <tr key={s.id} className="border-t">
                       <td className="py-2 pr-3">
-                        <StagePill stage={s} />
+                        <StagePill stage={s} stages={p.stages} />
                       </td>
                       <td className="w-1/2 min-w-24">
                         <div
                           className="h-3 rounded-r-sm"
-                          style={{ width: `${(s.deals / most) * 100}%`, background: "var(--series-1)" }}
+                          data-tone={stageTone(s, p.stages)}
+                          style={{ width: `${(s.deals / most) * 100}%`, background: "var(--tone)" }}
                           aria-hidden
                         />
                       </td>
@@ -143,17 +157,21 @@ function People({ performance: { people, before, team_targets, months }, range }
           // Without one for the team, everyone's own together.
           const target = team_targets[m] ?? people.reduce((n, p) => n + (p.targets[m] ?? 0), 0);
           return (
-            <div key={m} className="rounded-xl border bg-card p-4">
-              <dt className="text-[13px] text-muted-foreground">{TARGET[m]}</dt>
-              <dd className="mt-1 text-2xl font-semibold tracking-tight">{show(now, unit(m))}</dd>
-              <dd className="mt-1 text-xs text-muted-foreground">{show(then, unit(m))} the period before</dd>
+            <Tile
+              key={m}
+              label={TARGET[m]}
+              tone={METRIC[m].tone}
+              icon={<ToneIcon icon={METRIC[m].icon} />}
+              value={show(now, unit(m))}
+              note={`${show(then, unit(m))} the period before`}
+            >
               {target > 0 && (
                 <dd className="mt-3 space-y-1 text-xs text-muted-foreground">
                   <Progress value={now} target={target} label={`${TARGET[m]} against the target`} />
                   <p>{Math.round((now / target) * 100)}% of {show(target, unit(m))}</p>
                 </dd>
               )}
-            </div>
+            </Tile>
           );
         })}
       </dl>

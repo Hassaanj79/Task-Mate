@@ -8,7 +8,9 @@ import { toast } from "sonner";
 import { useCrm } from "@/components/crm/crm-context";
 import { selectClass } from "@/components/crm/parts";
 import { SharedPill } from "@/components/crm/share-dialog";
-import { Notice } from "@/components/reports/parts";
+import { EmptyState } from "@/components/app/empty-state";
+import { PageBody, PageHeader } from "@/components/app/page-header";
+import { listClass, Section } from "@/components/app/section";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -20,19 +22,11 @@ import type { CrmDashboard, CrmReport } from "@/lib/crm/types";
 
 // The lists of dashboards and of reports: yours first, then what others share.
 
-function Page({ title, text, action, children }: { title: string; text: string; action: React.ReactNode; children: React.ReactNode }) {
+function Page({ text, action, children }: { text: string; action: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto p-3 md:p-5">
-      <div className="mx-auto max-w-5xl space-y-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-lg font-semibold">{title}</h1>
-            <p className="text-[13px] text-muted-foreground">{text}</p>
-          </div>
-          {action}
-        </div>
-        {children}
-      </div>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <PageHeader text={text} action={action} />
+      <PageBody className="space-y-6">{children}</PageBody>
     </div>
   );
 }
@@ -40,10 +34,9 @@ function Page({ title, text, action, children }: { title: string; text: string; 
 function List({ title, children }: { title: string; children: React.ReactNode[] }) {
   if (children.length === 0) return null;
   return (
-    <section aria-label={title}>
-      <h2 className="mb-2 text-sm font-semibold">{title}</h2>
-      <ul className="divide-y overflow-hidden rounded-xl border bg-card">{children}</ul>
-    </section>
+    <Section title={title} count={children.length}>
+      <ul className={listClass}>{children}</ul>
+    </Section>
   );
 }
 
@@ -53,7 +46,9 @@ function Item({ href, icon: Icon, name, note, children }: {
   return (
     <li>
       <Link href={href} className="flex items-center gap-3 px-4 py-3 outline-none hover:bg-muted focus-visible:bg-muted">
-        <Icon className="size-4 shrink-0 text-muted-foreground" />
+        <span aria-hidden className="tone-soft flex size-8 shrink-0 items-center justify-center rounded-lg">
+          <Icon className="size-4" />
+        </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{name}</span>
           {note && <span className="block truncate text-xs text-muted-foreground">{note}</span>}
@@ -74,7 +69,7 @@ export function ReportLibrary({ reports }: { reports: CrmReport[] }) {
   );
   return (
     <Page
-      title="Reports" text="Any numbers from the CRM, the way you want them. A new report is only yours until you share it."
+      text="Any numbers from the CRM, the way you want them. A new report is only yours until you share it."
       action={<Button asChild size="sm"><Link href={`${base}/new`}><Plus /> New report</Link></Button>}
     >
       <List title="Yours">{reports.filter((r) => r.created_by === me).map(row)}</List>
@@ -98,14 +93,13 @@ export function DashboardList({ dashboards }: { dashboards: CrmDashboard[] }) {
   );
   return (
     <Page
-      title="Dashboards" text="Reports side by side: for yourself, for a few people or for the whole team."
+      text="Reports side by side: for yourself, for a few people or for the whole team."
       action={<Button size="sm" onClick={() => setAdding(true)}><Plus /> New dashboard</Button>}
     >
       {dashboards.length === 0 && (
-        <Notice>
-          No dashboards yet. Start with the team&apos;s or your own numbers already on it.
+        <EmptyState title="No dashboards yet" text="Start with the team's or your own numbers already on it.">
           <Button size="sm" variant="outline" onClick={() => setAdding(true)}>Make the first one</Button>
-        </Notice>
+        </EmptyState>
       )}
       <List title="Yours">{dashboards.filter((d) => d.created_by === me).map(row)}</List>
       <List title="Shared with you">{dashboards.filter((d) => d.created_by !== me).map(row)}</List>

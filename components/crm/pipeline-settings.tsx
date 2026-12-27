@@ -1,5 +1,6 @@
 "use client";
 
+import { PageTitle } from "@/components/app/page-header";
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -29,16 +30,15 @@ export function PipelineSettings() {
   const [adding, setAdding] = useState(false);
   return (
     <div>
-      <h2 className="text-lg font-semibold">Pipelines</h2>
-      <div className="mt-1 space-y-4">
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-[13px] text-muted-foreground">
-            A pipeline is the list of stages a deal goes through. Only admins can change them.
-          </p>
-          <Button size="sm" disabled={adding} onClick={() => setAdding(true)}>
-            <Plus /> New pipeline
-          </Button>
-        </div>
+      <div className="space-y-5">
+        <PageTitle
+          text="A pipeline is the list of stages a deal goes through. Only admins can change them."
+          action={
+            <Button size="sm" disabled={adding} onClick={() => setAdding(true)}>
+              <Plus /> New pipeline
+            </Button>
+          }
+        />
         {adding && <Editor pipeline={null} onDone={() => setAdding(false)} />}
         {/* Starts afresh once what's saved has changed. */}
         {pipelines.map((p) => (

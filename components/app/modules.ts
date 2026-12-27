@@ -36,9 +36,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useShell } from "@/components/app/shell-context";
-import type { Tone } from "@/lib/crm/tones";
+import { screenTone, type Tone } from "@/lib/crm/tones";
 import { useChatCount } from "@/components/chat/chat-context";
-import type { Module } from "@/lib/navigating";
+import { placeOf, type Module } from "@/lib/navigating";
 import { projectTree } from "@/lib/project-tree";
 import { canManageMembers, canWrite } from "@/lib/rbac";
 
@@ -49,7 +49,7 @@ export type MenuItem = {
   href: string;
   icon: LucideIcon;
   count?: number;
-  /** A colour of its own. */
+  /** The colour of the screen; a module has none. */
   tone?: Tone;
   /** Active only on its own page, not on those below it. */
   exact?: boolean;
@@ -85,23 +85,26 @@ export function useModuleMenu(module: Module): MenuSection[] {
     label,
     href: `${base}${path}`,
     icon,
+    tone: screenTone(`${base}${path}`),
     ...more,
   });
 
+  const crm = (label: string, area: string, icon: LucideIcon, more?: Partial<MenuItem>) =>
+    item(label, area ? `/crm/${area}` : "/crm", icon, more);
   if (module === "crm")
     return [
       {
         items: [
-          item("Home", "/crm", Home, { exact: true }),
-          item("Leads", "/crm/leads", UserPlus),
-          item("Contacts", "/crm/contacts", Users),
-          item("Companies", "/crm/companies", Building2),
-          item("Deals", "/crm/deals", CircleDollarSign),
-          item("Activities", "/crm/activities", ListChecks),
-          item("Dashboards", "/crm/dashboards", LayoutDashboard),
-          item("Reports", "/crm/reports", BarChart3),
-          item("Performance", "/crm/performance", Trophy),
-          item("Change log", "/crm/changes", History),
+          crm("Home", "", Home, { exact: true }),
+          crm("Leads", "leads", UserPlus),
+          crm("Contacts", "contacts", Users),
+          crm("Companies", "companies", Building2),
+          crm("Deals", "deals", CircleDollarSign),
+          crm("Activities", "activities", ListChecks),
+          crm("Dashboards", "dashboards", LayoutDashboard),
+          crm("Reports", "reports", BarChart3),
+          crm("Performance", "performance", Trophy),
+          crm("Change log", "changes", History),
         ],
       },
     ];
@@ -167,4 +170,12 @@ export function useModuleMenu(module: Module): MenuSection[] {
     },
     ...(projects.length > 0 ? [{ title: "Projects", projects: below(null, 0) }] : []),
   ];
+}
+
+/** The screen of the menu an address is on or under: its name, icon and colour. */
+export function useMenuItem(path: string): MenuItem | undefined {
+  return useModuleMenu(placeOf(path).module)
+    .flatMap((s) => s.items ?? [])
+    .filter((i) => path === i.href || (!i.exact && path.startsWith(`${i.href}/`)))
+    .sort((a, b) => b.href.length - a.href.length)[0];
 }

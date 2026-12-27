@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowLeft, LayoutGrid, MoreHorizontal, Pencil, Plus, Share2, Trash2 } from "lucide-react";
+import { LayoutGrid, MoreHorizontal, Pencil, Plus, Share2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Arrange, PickList } from "@/components/crm/arrange";
 import { ConfirmDelete } from "@/components/crm/confirm";
@@ -11,7 +11,7 @@ import { ReportView } from "@/components/crm/report-view";
 import { SharedPill, ShareDialog } from "@/components/crm/share-dialog";
 import { Toolbar } from "@/components/crm/toolbar";
 import { shortDay } from "@/components/reports/format";
-import { Notice } from "@/components/reports/parts";
+import { EmptyState } from "@/components/app/empty-state";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -55,51 +55,43 @@ export function DashboardPage({ dashboard, items, rights, others, over }: {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <Toolbar
+        title={dashboard.name}
+        back={{ href: `/${orgSlug}/crm/dashboards`, label: "Dashboards" }}
+        after={<SharedPill item={dashboard} />}
         filters={[
           { key: "owner", label: "Person", options: [{ value: "me", label: "Me" }, ...people.filter((p) => p.id !== me).map((p) => ({ value: p.id, label: p.name }))] },
           { key: "range", label: "Period", any: "As each report is set", options: Object.entries(RANGE).map(([value, label]) => ({ value, label })) },
         ]}
-      />
+      >
+        {draft ? (
+          <>
+            <Button variant="outline" size="sm" onClick={() => setDraft(null)}>Cancel</Button>
+            <Button size="sm" disabled={busy} onClick={saveOrder}>Save layout</Button>
+          </>
+        ) : (
+          <>
+            {rights.manage && <Button variant="outline" size="sm" onClick={() => setOpen("share")}><Share2 /> Share</Button>}
+            {rights.edit && items.length > 0 && <Button variant="outline" size="sm" onClick={() => setDraft(items)}><LayoutGrid /> Arrange</Button>}
+            {rights.edit && <Button size="sm" onClick={() => setOpen("add")}><Plus /> Add report</Button>}
+            {rights.edit && (
+              <DropdownMenu modal={false}>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="icon-sm" aria-label="More"><MoreHorizontal /></Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-40">
+                  <DropdownMenuItem onSelect={() => setOpen("rename")}><Pencil /> Rename</DropdownMenuItem>
+                  {rights.manage && <DropdownMenuItem variant="destructive" onSelect={() => setOpen("delete")}><Trash2 /> Delete</DropdownMenuItem>}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </>
+        )}
+      </Toolbar>
       <div className="min-h-0 flex-1 overflow-y-auto p-3 md:p-5">
-        <div className="mb-4 flex flex-wrap items-center gap-2">
-          <div className="min-w-0 flex-1 basis-60">
-            <Link href={`/${orgSlug}/crm/dashboards`} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
-              <ArrowLeft className="size-3.5" /> Dashboards
-            </Link>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <h1 className="min-w-0 truncate text-lg font-semibold">{dashboard.name}</h1>
-              <SharedPill item={dashboard} />
-            </div>
-          </div>
-          {draft ? (
-            <>
-              <Button variant="outline" size="sm" onClick={() => setDraft(null)}>Cancel</Button>
-              <Button size="sm" disabled={busy} onClick={saveOrder}>Save layout</Button>
-            </>
-          ) : (
-            <>
-              {rights.manage && <Button variant="outline" size="sm" onClick={() => setOpen("share")}><Share2 /> Share</Button>}
-              {rights.edit && items.length > 0 && <Button variant="outline" size="sm" onClick={() => setDraft(items)}><LayoutGrid /> Arrange</Button>}
-              {rights.edit && <Button size="sm" onClick={() => setOpen("add")}><Plus /> Add report</Button>}
-              {rights.edit && (
-                <DropdownMenu modal={false}>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="icon-sm" aria-label="More"><MoreHorizontal /></Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-40">
-                    <DropdownMenuItem onSelect={() => setOpen("rename")}><Pencil /> Rename</DropdownMenuItem>
-                    {rights.manage && <DropdownMenuItem variant="destructive" onSelect={() => setOpen("delete")}><Trash2 /> Delete</DropdownMenuItem>}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-            </>
-          )}
-        </div>
         {list.length === 0 && (
-          <Notice>
-            No reports on this dashboard.
+          <EmptyState title="No reports on this dashboard">
             {rights.edit && !draft && <Button size="sm" variant="outline" onClick={() => setOpen("add")}>Add the first one</Button>}
-          </Notice>
+          </EmptyState>
         )}
         <div className="grid grid-cols-2 items-stretch gap-3 md:gap-4 xl:grid-cols-4">
           {list.map(({ report, width, result, error }, i) => {

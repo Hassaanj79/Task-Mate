@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Globe, Loader2, Lock, Plus, RotateCcw, Search, Trash2 } from "lucide-react";
+import { Globe, Loader2, Lock, Plus, RotateCcw, Search, Trash2, FileText } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -18,15 +18,16 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useShell } from "@/components/app/shell-context";
 import { DocIcon } from "@/components/docs/doc-icon";
-import { Empty } from "@/components/forms/forms-list";
+import { EmptyState } from "@/components/app/empty-state";
+import { PageBody, PageHeader } from "@/components/app/page-header";
+import { Lines } from "@/components/app/screen-skeleton";
+import { Chip, listClass } from "@/components/app/section";
 import { changeDoc, createDoc, docKeys, fetchDocs, fetchPeople, type DocRow } from "@/lib/docs/api";
 import { docTitle } from "@/lib/docs/types";
 import { displayName, relativeTime } from "@/lib/format";
 import { canManageMembers, canWrite } from "@/lib/rbac";
-import { cn } from "@/lib/utils";
 
 const TABS = [
   ["all", "All"],
@@ -87,69 +88,56 @@ export function DocsList({ projectId }: { projectId?: string }) {
     canManageMembers(role) || (d.root_id ? byId.get(d.root_id)?.created_by : d.created_by) === currentUserId;
 
   const newDoc = writable && (
-    <Button onClick={create} disabled={creating}>
+    <Button size="sm" onClick={create} disabled={creating}>
       {creating ? <Loader2 className="animate-spin" /> : <Plus />} New doc
     </Button>
   );
 
   return (
-    <div className="h-full overflow-y-auto">
-      <div className="mx-auto w-full max-w-5xl space-y-5 p-4 md:p-6">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            {!projectId && <h1 className="text-xl font-semibold tracking-[-0.025em]">Docs</h1>}
-            <p className="text-sm text-muted-foreground">Write together: guides, notes and plans, with pages inside.</p>
-          </div>
-          {data && newDoc}
-        </div>
-
-        {data && (
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex rounded-lg bg-secondary p-0.5 text-[13px] font-medium">
-              {TABS.map(([id, name]) => (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={tab === id}
-                  onClick={() => setTab(id)}
-                  className={cn(
-                    "rounded-md px-3 py-1 transition",
-                    tab === id ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {name}
-                </button>
-              ))}
-            </div>
-            <div className="relative ml-auto w-full sm:w-64">
-              <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                type="search"
-                aria-label="Find a doc"
-                placeholder="Find a doc"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="bg-card pl-8"
-              />
-            </div>
-          </div>
-        )}
-
+    <div className="flex h-full flex-col">
+      <PageHeader
+        inside={!!projectId}
+        title={projectId ? "Docs of this project" : undefined}
+        icon={FileText}
+        nav={
+          data &&
+          TABS.map(([id, name]) => (
+            <Chip key={id} active={tab === id} onClick={() => setTab(id)}>
+              {name}
+            </Chip>
+          ))
+        }
+        action={
+          data && (
+            <>
+              <div className="relative w-44 sm:w-64">
+                <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  type="search"
+                  aria-label="Find a doc"
+                  placeholder="Find a doc"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="pl-8"
+                />
+              </div>
+              {newDoc}
+            </>
+          )
+        }
+      />
+      <PageBody>
         {isLoading ? (
-          <div className="space-y-2">
-            {[0, 1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-14 rounded-xl" />
-            ))}
-          </div>
+          <Lines />
         ) : isError ? (
-          <Empty title="Couldn't load the docs" text="Check your connection and reload the page." />
+          <EmptyState title="Couldn't load the docs" text="Check your connection and reload the page." />
         ) : data === null ? (
-          <Empty
+          <EmptyState
             title="Docs aren't switched on yet"
             text="The database update for them (0041_docs.sql) still has to be applied."
           />
         ) : rows.length === 0 ? (
-          <Empty
+          <EmptyState
             title={q ? "Nothing found" : tab === "trash" ? "The trash is empty" : "No docs yet"}
             text={
               q
@@ -160,14 +148,14 @@ export function DocsList({ projectId }: { projectId?: string }) {
             }
           >
             {!q && tab !== "trash" && newDoc}
-          </Empty>
+          </EmptyState>
         ) : (
-          <ul className="divide-y rounded-xl border bg-card">
+          <ul className={listClass}>
             {rows.map((d) => {
               const root = d.root_id ? byId.get(d.root_id) : d;
               const project = projects.find((p) => p.id === d.project_id);
               return (
-                <li key={d.id} className="relative flex items-center gap-3 px-4 py-3 transition first:rounded-t-xl last:rounded-b-xl hover:bg-muted/50">
+                <li key={d.id} className="relative flex items-center gap-3 px-4 py-3 transition hover:bg-muted">
                   <DocIcon icon={d.icon} className="size-6 text-xl" />
                   <div className="min-w-0 flex-1">
                     <Link
@@ -230,7 +218,7 @@ export function DocsList({ projectId }: { projectId?: string }) {
             })}
           </ul>
         )}
-      </div>
+      </PageBody>
 
       <AlertDialog open={deleting !== null} onOpenChange={(o) => !o && setDeleting(null)}>
         <AlertDialogContent>

@@ -30,7 +30,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { Empty } from "@/components/forms/forms-list";
+import { EmptyState } from "@/components/app/empty-state";
 import { QuestionInput } from "@/components/forms/form-fields";
 import { FormAnswers } from "@/components/forms/form-answers";
 import { ShareForm } from "@/components/forms/share-form";
@@ -75,11 +75,11 @@ export function FormBuilder({ formId }: { formId: string }) {
   if (!form || form.project_id !== projectId)
     return (
       <div className="p-6">
-        <Empty title="This form isn't here" text="It was deleted, or you don't have access to it.">
+        <EmptyState title="This form isn't here" text="It was deleted, or you don't have access to it.">
           <Button asChild variant="outline">
             <Link href={`/${orgSlug}/projects/${projectId}/forms`}>All forms</Link>
           </Button>
-        </Empty>
+        </EmptyState>
       </div>
     );
   return <Builder key={form.id} initial={form} />;
@@ -148,7 +148,7 @@ function Builder({ initial }: { initial: OpenForm }) {
 
   return (
     <Tabs defaultValue="build" className="flex h-full min-h-0 flex-col gap-0">
-      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-2 md:px-6">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 tone-wash border-b px-3 py-2 md:px-5">
         <Button asChild variant="ghost" size="icon-sm" title="All forms">
           <Link href={`/${orgSlug}/projects/${projectId}/forms`} aria-label="All forms">
             <ArrowLeft />
@@ -215,7 +215,7 @@ function Questions({ form, writable, change }: { form: Form; writable: boolean; 
   return (
     <div className="mx-auto grid w-full max-w-6xl items-start gap-6 p-4 md:p-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
       <div className="space-y-3">
-        <div className="space-y-1 rounded-xl border border-t-4 border-t-primary bg-card p-5">
+        <div className="space-y-1 rounded-xl border border-t-4 border-t-(--tone) bg-card p-5">
           <input
             aria-label="Form title"
             value={form.title}
@@ -263,7 +263,7 @@ function Questions({ form, writable, change }: { form: Form; writable: boolean; 
           </SortableContext>
         </DndContext>
         {questions.length === 0 && (
-          <Empty title="No questions yet" text="Add the first one from the list on the right." />
+          <EmptyState title="No questions yet" text="Add the first one from the list on the right." />
         )}
       </div>
 

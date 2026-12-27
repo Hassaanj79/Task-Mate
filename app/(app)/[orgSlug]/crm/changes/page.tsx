@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/app/empty-state";
 import { ChangeItem } from "@/components/crm/changes";
 import { Pages } from "@/components/crm/pages-nav";
 import { Toolbar } from "@/components/crm/toolbar";
@@ -49,11 +50,16 @@ export default async function ChangesPage({
         ]}
       />
       <div className="min-h-0 flex-1 overflow-y-auto p-3 md:p-5">
-        <div className="mx-auto max-w-3xl divide-y rounded-xl border bg-card px-4 py-1">
-          {data.length === 0 && <p className="py-16 text-center text-sm text-muted-foreground">No changes found.</p>}
-          {data.map((c) => (
-            <ChangeItem key={c.id} change={c} names={names} base={`/${orgSlug}/crm`} withRecord />
-          ))}
+        <div className="mx-auto max-w-3xl">
+          {data.length === 0 ? (
+            <EmptyState title="No changes found" />
+          ) : (
+            <div className="divide-y rounded-xl border bg-card px-4 py-1">
+              {data.map((c) => (
+                <ChangeItem key={c.id} change={c} names={names} base={`/${orgSlug}/crm`} withRecord />
+              ))}
+            </div>
+          )}
         </div>
       </div>
       <Pages page={page} pages={Math.ceil(total / PAGE_SIZE)} />

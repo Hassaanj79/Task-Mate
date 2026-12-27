@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@/components/app/empty-state";
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import { ActivityComposer, ActivityItem } from "@/components/crm/activities";
@@ -42,14 +43,15 @@ export function ActivitiesScreen({
       <div className="min-h-0 flex-1 overflow-y-auto p-3 md:p-5">
         <div className="mx-auto max-w-3xl space-y-3">
           {adding && <ActivityComposer about={{}} onDone={() => setAdding(false)} />}
-          <div className="divide-y rounded-xl border bg-card px-4 py-1">
-            {activities.length === 0 && (
-              <p className="py-16 text-center text-sm text-muted-foreground">Nothing here.</p>
-            )}
-            {activities.map((a) => (
-              <ActivityItem key={a.id} activity={a} showLinks />
-            ))}
-          </div>
+          {activities.length === 0 ? (
+            <EmptyState title="Nothing here" text="Calls, emails, notes and follow-ups show up on this page." />
+          ) : (
+            <div className="divide-y rounded-xl border bg-card px-4 py-1">
+              {activities.map((a) => (
+                <ActivityItem key={a.id} activity={a} showLinks />
+              ))}
+            </div>
+          )}
         </div>
       </div>
       <Pages page={page} pages={Math.ceil(total / PAGE_SIZE)} />

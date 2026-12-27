@@ -191,7 +191,7 @@ function Movable({ id, column, title, bare, marked, onKeyDown, children }: {
         onKeyDown={onKeyDown}
         className={cn(
           "absolute flex h-6 cursor-grab touch-none items-center justify-center rounded text-muted-foreground/60 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50",
-          bare ? "top-1 right-0 w-6 hover:bg-secondary" : "top-3.5 left-0.5 w-3.5",
+          bare ? "top-1 right-0 w-6 hover:bg-secondary" : "top-4.5 left-px w-3.5",
         )}
       >
         <GripVertical className="size-3.5" />

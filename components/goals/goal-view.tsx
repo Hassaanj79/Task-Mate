@@ -1,10 +1,13 @@
 "use client";
 
+import { EmptyState } from "@/components/app/empty-state";
+import { PageBody, PageHeader } from "@/components/app/page-header";
+import { Lines } from "@/components/app/screen-skeleton";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, MoreHorizontal, Plus, X } from "lucide-react";
+import { MoreHorizontal, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { GoalBadge, ProgressBar, useGoals } from "@/components/goals/goal-bits";
 import { GoalDialog } from "@/components/goals/goal-dialog";
@@ -73,15 +76,8 @@ export function GoalView({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-11 shrink-0 items-center gap-2 border-b px-4 md:px-6">
-        <Link href={`/${orgSlug}/goals`} className="text-sm text-muted-foreground hover:underline">
-          Goals
-        </Link>
-        <span className="text-muted-foreground">/</span>
-        <h1 className="truncate text-[15.5px] font-semibold tracking-[-0.025em]">{goal?.name ?? "Goal"}</h1>
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-3xl space-y-5 px-4 py-6 md:px-6">
+      <PageHeader title={goal?.name ?? "Goal"} back={{ href: `/${orgSlug}/goals`, label: "Goals" }} />
+      <PageBody width="list">
           {data === null ? (
             <Notice>
               Goals aren&apos;t set up yet. Someone with access to the database needs to apply
@@ -90,21 +86,17 @@ export function GoalView({
           ) : data && goal ? (
             <GoalBody goal={goal} data={data} directory={directory} currentUserId={currentUserId} />
           ) : data ? (
-            <Notice>
-              This goal no longer exists.
+            <EmptyState title="This goal no longer exists">
               <Button asChild variant="outline" size="sm">
                 <Link href={`/${orgSlug}/goals`}>All goals</Link>
               </Button>
-            </Notice>
+            </EmptyState>
           ) : error ? (
             <Notice>Couldn&apos;t load the goal. Reload the page to try again.</Notice>
           ) : (
-            <div className="flex justify-center py-24">
-              <Loader2 className="size-5 animate-spin text-muted-foreground" />
-            </div>
+            <Lines />
           )}
-        </div>
-      </div>
+      </PageBody>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { PageTitle } from "@/components/app/page-header";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
@@ -43,12 +44,7 @@ export function ProfileSettings({
 
   return (
     <div className="space-y-7">
-      <div>
-        <h1 className="text-[21px] font-semibold tracking-[-0.025em]">Profile</h1>
-        <p className="text-sm text-muted-foreground">
-          Your personal information across every workspace.
-        </p>
-      </div>
+      <PageTitle text="Your personal information across every workspace." />
 
       <div className="space-y-3 border-b pb-6">
         <h2 className="text-[15px] font-semibold">Photo</h2>

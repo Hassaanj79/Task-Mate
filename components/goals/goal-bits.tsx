@@ -52,7 +52,7 @@ export function ProgressBar({
         className="h-2 overflow-hidden rounded-full bg-secondary"
       >
         <div
-          className={cn("h-full rounded-full", now === 100 ? "bg-success" : "bg-primary-solid")}
+          className={cn("h-full rounded-full", now === 100 ? "bg-success" : "tone-dot")}
           style={{ width: `${now}%` }}
         />
       </div>

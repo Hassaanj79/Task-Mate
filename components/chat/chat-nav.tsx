@@ -54,7 +54,7 @@ export function ChatNav({ collapsed = false, onNavigate }: { collapsed?: boolean
           className={cn(
             "relative flex items-center rounded-md py-1.5 text-[13.5px]",
             collapsed ? "justify-center" : "gap-2.5 px-2.5",
-            active ? "bg-accent font-semibold text-accent-foreground" : "hover:bg-secondary/70 hover:text-foreground",
+            active ? "tone-soft font-semibold" : "hover:bg-secondary/70 hover:text-foreground",
             !active && (o.bold ? "font-semibold text-foreground" : "font-medium text-muted-foreground"),
             o.muted && !active && "opacity-60",
           )}

@@ -123,14 +123,20 @@ export function KanbanColumn({
   return (
     <div
       ref={setSortableRef}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
+      style={
+        {
+          transform: CSS.Translate.toString(transform),
+          transition,
+          "--tone": status.color ?? "#94a3b8",
+        } as React.CSSProperties
+      }
       {...attributes}
       className={cn(
-        "group/col flex h-full min-h-0 w-64 shrink-0 flex-col",
+        "group/col flex h-full min-h-0 w-64 shrink-0 flex-col rounded-xl border-t-3 border-(--tone) bg-[color-mix(in_srgb,var(--tone)_var(--tone-mix),var(--background))]",
         isDragging && "opacity-50",
       )}
     >
-      <div className="mb-2 flex shrink-0 items-center justify-between px-1.5">
+      <div className="flex shrink-0 items-center justify-between px-3 pt-2 pb-1">
         <div className="flex min-w-0 items-center gap-1.5">
           {writable && (
             <button
@@ -164,7 +170,7 @@ export function KanbanColumn({
           ) : (
             <span className="truncate text-[13px] font-semibold">{status.name}</span>
           )}
-          <span className="rounded-full bg-secondary px-1.5 text-xs font-semibold text-muted-foreground">
+          <span className="rounded-full bg-card px-1.5 text-xs leading-5 font-semibold text-secondary-foreground tabular-nums">
             {tasks.length}
           </span>
         </div>
@@ -214,10 +220,8 @@ export function KanbanColumn({
       <div
         ref={setDropRef}
         className={cn(
-          "flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto rounded-[var(--radius)] p-1.5 transition-colors",
-          isOver
-            ? "border-[1.5px] border-primary/30 bg-accent"
-            : "border-[1.5px] border-transparent bg-muted dark:bg-card",
+          "flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto rounded-xl border-[1.5px] p-1.5 transition-colors",
+          isOver ? "border-(--tone)" : "border-transparent",
         )}
       >
         <SortableContext

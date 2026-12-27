@@ -1,5 +1,6 @@
 "use client";
 
+import { PageTitle } from "@/components/app/page-header";
 import Link from "next/link";
 import { useShell } from "@/components/app/shell-context";
 import { useChat } from "@/components/chat/chat-context";
@@ -12,12 +13,7 @@ export function ChatSettings() {
   if (!setUp) return <NotReady what="Team chat" migration="0044" />;
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-lg font-semibold">Chat settings</h1>
-        <p className="text-sm text-muted-foreground">
-          What a channel notifies you about is set per channel, with the bell at the top of it.
-        </p>
-      </div>
+      <PageTitle text="What a channel notifies you about is set per channel, with the bell at the top of it." />
       <DeviceNotifications />
       <p className="text-[13px] text-muted-foreground">
         What to push and email, for chat and the rest of the app, is under{" "}

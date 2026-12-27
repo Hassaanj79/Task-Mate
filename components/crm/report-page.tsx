@@ -1,12 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Download, Pencil, Share2, Trash2 } from "lucide-react";
+import { Download, Pencil, Share2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { ConditionsEditor, FieldSelect, missing, ready } from "@/components/crm/conditions";
 import { ConfirmDelete } from "@/components/crm/confirm";
+import { PageBody, PageHeader } from "@/components/app/page-header";
 import { useCrm } from "@/components/crm/crm-context";
 import { selectClass } from "@/components/crm/parts";
 import { ReportView } from "@/components/crm/report-view";
@@ -94,30 +94,24 @@ export function ReportPage({
   }
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto p-3 md:p-5">
-      <div className="mx-auto max-w-6xl space-y-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="min-w-0 flex-1 basis-60">
-            <Link href={back} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
-              <ArrowLeft className="size-3.5" /> {dashboard?.name ?? "Reports"}
-            </Link>
-            <h1 className="truncate text-lg font-semibold">{editing ? (report ? `Edit ${start.name}` : "New report") : name}</h1>
-            {!editing && (
-              <p className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
-                {describe(def, queryFields(def.source, rows))} {report && <SharedPill item={report} />}
-              </p>
-            )}
-          </div>
-          {!editing && report && (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <PageHeader
+        title={editing ? (report ? `Edit ${start.name}` : "New report") : name}
+        back={{ href: back, label: dashboard?.name ?? "Reports" }}
+        after={!editing && report && <SharedPill item={report} />}
+        text={!editing && describe(def, queryFields(def.source, rows))}
+        action={
+          !editing && report && (
             <>
               {rights.edit && <Button variant="outline" size="sm" onClick={() => setEditing(true)}><Pencil /> Edit</Button>}
               {rights.manage && <Button variant="outline" size="sm" onClick={() => setSharing(true)}><Share2 /> Share</Button>}
               {isAdmin && <Button variant="outline" size="sm" onClick={download}><Download /> Export</Button>}
               {rights.manage && <Button variant="outline" size="icon-sm" aria-label="Delete this report" title="Delete" onClick={() => setDeleting(true)}><Trash2 /></Button>}
             </>
-          )}
-        </div>
-
+          )
+        }
+      />
+      <PageBody width="wide">
         <div className={cn("grid items-start gap-4", editing && "lg:grid-cols-[22rem_minmax(0,1fr)]")}>
           {editing && (
             <form onSubmit={save} className="min-w-0 space-y-4 rounded-xl border bg-card p-4">
@@ -148,7 +142,7 @@ export function ReportPage({
               : <p className="py-10 text-center text-sm text-muted-foreground">{error ?? "Change the report to see numbers."}</p>}
           </section>
         </div>
-      </div>
+      </PageBody>
       {sharing && report && <ShareDialog kind="report" item={report} onClose={() => setSharing(false)} />}
       {deleting && report && (
         <ConfirmDelete

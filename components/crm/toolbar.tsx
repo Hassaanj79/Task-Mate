@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Bookmark, ChevronDown, LoaderCircle, Search, X } from "lucide-react";
 import { toast } from "sonner";
+import { PageHeader } from "@/components/app/page-header";
+import { Chip } from "@/components/app/section";
 import { useCrm } from "@/components/crm/crm-context";
 import { InlineSelect } from "@/components/crm/parts";
 import { Button } from "@/components/ui/button";
@@ -58,6 +60,7 @@ export function Toolbar({
   searchLabel,
   summary,
   children,
+  ...title
 }: {
   filters: Filter[];
   presets?: Preset[];
@@ -69,7 +72,7 @@ export function Toolbar({
   summary?: string;
   /** Buttons on the right. */
   children?: React.ReactNode;
-}) {
+} & Pick<React.ComponentProps<typeof PageHeader>, "title" | "icon" | "back" | "after">) {
   const { search, set, go, pending } = useFilters();
   const filtering = [...search.keys()].filter((k) => !LAYOUT.includes(k));
   const current = new URLSearchParams(search);
@@ -86,10 +89,11 @@ export function Toolbar({
   const someView = views.some((v) => v.params === current.toString());
 
   return (
-    <div className="shrink-0 space-y-2.5 border-b bg-background px-3 py-3 md:px-5">
-      {(presets.length > 0 || section || children) && (
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="-mx-1 flex min-w-0 items-center gap-1 overflow-x-auto px-1">
+    <PageHeader
+      {...title}
+      nav={
+        (presets.length > 0 || section) && (
+          <>
             {presets.map((p) => (
               <Chip key={p.label} active={!someView && isShown(p.params)} onClick={() => show(p.params)}>
                 {p.label}
@@ -106,10 +110,11 @@ export function Toolbar({
             {section && filtering.length > 0 && !someView && !presets.some((p) => isShown(p.params)) && (
               <SaveView section={section} params={current.toString()} />
             )}
-          </div>
-          <div className="ml-auto flex items-center gap-2">{children}</div>
-        </div>
-      )}
+          </>
+        )
+      }
+      action={children}
+    >
       <div className="flex flex-wrap items-center gap-2">
         {searchLabel && (
           <SearchBox
@@ -129,23 +134,7 @@ export function Toolbar({
         )}
         {summary && <p className="ml-auto text-[13px] text-muted-foreground tabular-nums">{summary}</p>}
       </div>
-    </div>
-  );
-}
-
-function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={cn(
-        "h-7 rounded-full px-3 text-[13px] font-medium whitespace-nowrap transition outline-none focus-visible:ring-3 focus-visible:ring-ring/40",
-        active ? "bg-foreground text-background" : "text-muted-foreground hover:bg-secondary hover:text-foreground",
-      )}
-    >
-      {children}
-    </button>
+    </PageHeader>
   );
 }
 

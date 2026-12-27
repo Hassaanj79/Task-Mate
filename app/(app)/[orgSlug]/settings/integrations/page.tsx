@@ -40,17 +40,15 @@ export default async function IntegrationsPage({
 
   return (
     <SettingsLayout>
-      <div className="mx-auto max-w-3xl px-8 py-8">
-        <IntegrationsSettings
-          orgId={org.id}
-          orgSlug={orgSlug}
-          appUrl={await siteUrl()}
-          keys={error || !isAdmin ? null : rows.filter((r) => !r.client_id)}
-          apps={canSignIn ? rows.filter((r) => r.client_id) : null}
-          isAdmin={isAdmin}
-          missing={missing}
-        />
-      </div>
+      <IntegrationsSettings
+        orgId={org.id}
+        orgSlug={orgSlug}
+        appUrl={await siteUrl()}
+        keys={error || !isAdmin ? null : rows.filter((r) => !r.client_id)}
+        apps={canSignIn ? rows.filter((r) => r.client_id) : null}
+        isAdmin={isAdmin}
+        missing={missing}
+      />
     </SettingsLayout>
   );
 }

@@ -156,7 +156,7 @@ export function AssigneeAvatar({
   return (
     <Avatar className={cls}>
       <AvatarImage src={profile.avatar_url ?? undefined} />
-      <AvatarFallback className="text-[9px]">
+      <AvatarFallback person={profile.id} className="text-[9px]">
         {initials(profile.full_name, profile.email)}
       </AvatarFallback>
     </Avatar>

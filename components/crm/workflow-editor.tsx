@@ -1,9 +1,10 @@
 "use client";
 
+import { PageTitle } from "@/components/app/page-header";
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowLeft, ArrowUp, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { ConditionsEditor, FieldSelect, missing, PickMany, ready, useChoices } from "@/components/crm/conditions";
 import { useCrm } from "@/components/crm/crm-context";
@@ -128,9 +129,7 @@ export function WorkflowEditor({
 
   return (
     <form onSubmit={save} className="space-y-5">
-      <Link href={base} className="inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-3.5" /> Workflows
-      </Link>
+      <PageTitle title={id ? start.name : "New workflow"} back={{ href: base, label: "Workflows" }} />
       <div className="space-y-1.5">
         <Label htmlFor="wf-name">Name</Label>
         <Input id="wf-name" required maxLength={80} autoFocus={!w.name} placeholder="New lead follow-up" value={w.name} onChange={(e) => change({ name: e.target.value })} />

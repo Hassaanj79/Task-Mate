@@ -1,8 +1,9 @@
 "use client";
 
+import { EmptyState } from "@/components/app/empty-state";
 import { useState } from "react";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { CheckSquare, Plus } from "lucide-react";
 import { useCrm } from "@/components/crm/crm-context";
 import { Pages } from "@/components/crm/pages-nav";
 import { TextLink } from "@/components/crm/parts";
@@ -34,6 +35,8 @@ export function TasksScreen({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <Toolbar
+        title="Tasks"
+        icon={CheckSquare}
         filters={filters}
         presets={presets}
         searchLabel="Search tasks"
@@ -45,9 +48,12 @@ export function TasksScreen({
       </Toolbar>
       <div className="min-h-0 flex-1 overflow-auto bg-card">
         {tasks.length === 0 ? (
-          <p className="px-6 py-24 text-center text-sm text-muted-foreground">
-            No tasks here. Tasks linked to a company, contact or deal show up on this page.
-          </p>
+          <EmptyState
+            className="border-0"
+            icon={CheckSquare}
+            title="No tasks here"
+            text="Tasks linked to a company, contact or deal show up on this page."
+          />
         ) : (
           <table className="w-full text-[13px]">
             <thead className="sticky top-0 z-10 bg-card shadow-[inset_0_-1px_0_var(--border)]">

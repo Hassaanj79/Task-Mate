@@ -1,5 +1,6 @@
 "use client";
 
+import { PageTitle } from "@/components/app/page-header";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Upload, Loader2, FileText } from "lucide-react";
@@ -179,13 +180,7 @@ export function ImportWizard({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-[21px] font-semibold tracking-[-0.025em]">Import tasks</h1>
-        <p className="text-sm text-muted-foreground">
-          Upload a CSV from Notion, ClickUp, or Jira. It becomes a project —
-          missing statuses are created as new columns, tags become types.
-        </p>
-      </div>
+      <PageTitle text="Upload a CSV from Notion, ClickUp, or Jira. It becomes a project — missing statuses are created as new columns, tags become types." />
 
       <div className="space-y-1.5">
         <Label className="text-[12.5px] font-semibold text-secondary-foreground">

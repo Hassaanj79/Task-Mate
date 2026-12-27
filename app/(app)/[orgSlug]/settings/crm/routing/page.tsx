@@ -13,11 +13,9 @@ export default async function RoutingPage({ params }: { params: Promise<{ orgSlu
   const data = await ifReady(Promise.all([listRoutes(ctx), listAvailability(ctx)]));
   return (
     <SettingsLayout>
-      <div className="mx-auto max-w-3xl px-4 py-8 md:px-8">
-        <CrmGate orgSlug={orgSlug}>
-          {data ? <RoutingSettings routes={data[0]} availability={data[1]} /> : <NotReady what="Lead routing" />}
-        </CrmGate>
-      </div>
+      <CrmGate orgSlug={orgSlug}>
+        {data ? <RoutingSettings routes={data[0]} availability={data[1]} /> : <NotReady what="Lead routing" />}
+      </CrmGate>
     </SettingsLayout>
   );
 }

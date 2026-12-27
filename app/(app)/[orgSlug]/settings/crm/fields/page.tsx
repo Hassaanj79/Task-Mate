@@ -11,11 +11,9 @@ export default async function CrmFieldsPage({ params }: { params: Promise<{ orgS
   if (!isAdmin) redirect(`/${orgSlug}`);
   return (
     <SettingsLayout>
-      <div className="mx-auto max-w-3xl px-4 py-8 md:px-8">
-        <CrmGate orgSlug={orgSlug}>
-          <FieldSettings counts={await propertyCounts(ctx)} />
-        </CrmGate>
-      </div>
+      <CrmGate orgSlug={orgSlug}>
+        <FieldSettings counts={await propertyCounts(ctx)} />
+      </CrmGate>
     </SettingsLayout>
   );
 }

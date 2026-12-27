@@ -23,7 +23,7 @@ export function UserMenu({ profile }: { profile: Profile | null }) {
       <DropdownMenuTrigger className="outline-none">
         <Avatar className="size-8 cursor-pointer transition hover:opacity-90">
           <AvatarImage src={profile?.avatar_url ?? undefined} />
-          <AvatarFallback className="text-xs">
+          <AvatarFallback person={profile?.id} className="text-xs">
             {initials(profile?.full_name, profile?.email)}
           </AvatarFallback>
         </Avatar>

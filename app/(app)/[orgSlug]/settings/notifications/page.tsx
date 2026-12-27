@@ -8,7 +8,7 @@ export default async function NotificationSettingsPage() {
   if (!profile) return null;
   return (
     <SettingsLayout>
-      <div className="mx-auto max-w-3xl space-y-12 px-4 py-8 md:px-8">
+      <div className="space-y-12">
         <PushSettings profile={profile} />
         <EmailSettingsForm profile={profile} />
       </div>

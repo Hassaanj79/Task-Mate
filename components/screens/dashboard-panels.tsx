@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { Circle } from "lucide-react";
+import { CalendarClock, Circle, History } from "lucide-react";
+import { ToneIcon } from "@/components/app/tone-icon";
+import { Card } from "@/components/reports/parts";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { DueDateBadge } from "@/components/task/task-bits";
 import { ProjectIcon } from "@/components/project/project-icon";
@@ -41,16 +43,17 @@ export function DashboardPanels({
   activity: Activity[];
 }) {
   return (
-    <div className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-[1.3fr_1fr]">
+    <div className="grid grid-cols-1 gap-3 md:gap-4 lg:grid-cols-[1.3fr_1fr]">
       {/* My upcoming tasks */}
-      <Panel
+      <Card
         title="My upcoming tasks"
+        icon={<ToneIcon icon={CalendarClock} tone="blue" />}
         action={
           <Link
             href={`/${orgSlug}/my-tasks`}
-            className="text-[12.5px] font-semibold text-primary"
+            className="shrink-0 text-xs font-medium whitespace-nowrap text-muted-foreground hover:text-foreground"
           >
-            View all
+            Show all
           </Link>
         }
       >
@@ -62,7 +65,7 @@ export function DashboardPanels({
               <Link
                 key={t.id}
                 href={taskHref(orgSlug, t.projectId, t.id)}
-                className={`flex items-center gap-2.5 rounded-md px-1.5 py-2.5 transition hover:bg-accent ${
+                className={`flex items-center gap-2.5 px-1.5 py-2.5 transition hover:bg-muted ${
                   i < upcoming.length - 1 ? "border-b" : ""
                 }`}
               >
@@ -86,10 +89,10 @@ export function DashboardPanels({
             ))}
           </div>
         )}
-      </Panel>
+      </Card>
 
       {/* Recent activity */}
-      <Panel title="Recent activity">
+      <Card title="Recent activity" icon={<ToneIcon icon={History} tone="slate" />}>
         {activity.length === 0 ? (
           <Empty text="No activity yet." />
         ) : (
@@ -98,7 +101,7 @@ export function DashboardPanels({
               <div key={a.id} className="flex items-start gap-2.5 px-1 py-2">
                 <Avatar className="size-[26px]">
                   <AvatarImage src={a.actor?.avatar_url ?? undefined} />
-                  <AvatarFallback className="text-[9px]">
+                  <AvatarFallback person={a.actor?.id} className="text-[9px]">
                     {initials(a.actor?.full_name, a.actor?.email)}
                   </AvatarFallback>
                 </Avatar>
@@ -119,7 +122,7 @@ export function DashboardPanels({
                       <span className="font-medium text-foreground">{a.taskTitle}</span>
                     )}
                   </p>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground" suppressHydrationWarning>
                     {relativeTime(a.created_at)}
                   </p>
                 </div>
@@ -127,31 +130,11 @@ export function DashboardPanels({
             ))}
           </div>
         )}
-      </Panel>
+      </Card>
     </div>
   );
 }
 
-function Panel({
-  title,
-  action,
-  children,
-}: {
-  title: string;
-  action?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
-      <div className="flex items-center justify-between border-b px-4 py-3">
-        <span className="text-[14px] font-semibold tracking-[-0.01em]">{title}</span>
-        {action}
-      </div>
-      <div className="px-3 py-1.5">{children}</div>
-    </div>
-  );
-}
-
-function Empty({ text }: { text: string }) {
-  return <p className="px-1.5 py-6 text-sm text-muted-foreground">{text}</p>;
-}
+const Empty = ({ text }: { text: string }) => (
+  <p className="py-8 text-center text-[13px] text-muted-foreground">{text}</p>
+);

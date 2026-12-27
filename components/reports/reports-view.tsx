@@ -4,8 +4,12 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Download, Loader2 } from "lucide-react";
+import { AlarmClock, CheckCircle2, CircleDashed, Download, Loader2, Timer } from "lucide-react";
 import { toast } from "sonner";
+import { EmptyState } from "@/components/app/empty-state";
+import { PageBody, PageHeader } from "@/components/app/page-header";
+import { DashboardSkeleton } from "@/components/app/screen-skeleton";
+import { ToneIcon } from "@/components/app/tone-icon";
 import { ProjectIcon } from "@/components/project/project-icon";
 import { count, date, shortDay, time } from "@/components/reports/format";
 import {
@@ -105,90 +109,86 @@ export function ReportsView({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-6xl space-y-5 px-4 py-6 md:px-6">
-          <div className="flex flex-wrap items-center gap-2">
-            <Select
-              value={period}
-              onValueChange={(value) =>
-                setParams(
-                  value === "custom"
-                    ? { period: null, from, to }
-                    : { period: value, from: null, to: null },
-                )
-              }
-            >
-              <SelectTrigger aria-label="Period">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {PERIODS.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {p.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {period === "custom" && (
-              <CustomDates
-                key={`${from}:${to}`}
-                from={from}
-                to={to}
-                onChange={(range) => setParams(range)}
-              />
-            )}
-            <Select
-              value={project?.id ?? EVERYONE}
-              onValueChange={(v) => setParams({ project: v === EVERYONE ? null : v })}
-            >
-              <SelectTrigger aria-label="Project" className="max-w-52">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={EVERYONE}>All projects</SelectItem>
-                {projects.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {p.name}
-                    {p.archived && " (archived)"}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select
-              value={person?.id ?? EVERYONE}
-              onValueChange={(v) => setParams({ person: v === EVERYONE ? null : v })}
-            >
-              <SelectTrigger aria-label="Person" className="max-w-52">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={EVERYONE}>Everyone</SelectItem>
-                {members.map((m) => (
-                  <SelectItem key={m.id} value={m.id}>
-                    {displayName(m)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {data && <ExportTime orgId={orgId} filter={filter} names={names} />}
-          </div>
-
+      <PageHeader action={data && <ExportTime orgId={orgId} filter={filter} names={names} />}>
+        <div className="flex flex-wrap items-center gap-2">
+          <Select
+            value={period}
+            onValueChange={(value) =>
+              setParams(
+                value === "custom"
+                  ? { period: null, from, to }
+                  : { period: value, from: null, to: null },
+              )
+            }
+          >
+            <SelectTrigger aria-label="Period">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {PERIODS.map((p) => (
+                <SelectItem key={p.id} value={p.id}>
+                  {p.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {period === "custom" && (
+            <CustomDates
+              key={`${from}:${to}`}
+              from={from}
+              to={to}
+              onChange={(range) => setParams(range)}
+            />
+          )}
+          <Select
+            value={project?.id ?? EVERYONE}
+            onValueChange={(v) => setParams({ project: v === EVERYONE ? null : v })}
+          >
+            <SelectTrigger aria-label="Project" className="max-w-52">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={EVERYONE}>All projects</SelectItem>
+              {projects.map((p) => (
+                <SelectItem key={p.id} value={p.id}>
+                  {p.name}
+                  {p.archived && " (archived)"}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
+            value={person?.id ?? EVERYONE}
+            onValueChange={(v) => setParams({ person: v === EVERYONE ? null : v })}
+          >
+            <SelectTrigger aria-label="Person" className="max-w-52">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={EVERYONE}>Everyone</SelectItem>
+              {members.map((m) => (
+                <SelectItem key={m.id} value={m.id}>
+                  {displayName(m)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </PageHeader>
+      <PageBody width="wide">
           {error ? (
-            <Notice>
-              Couldn&apos;t load the report.
+            <EmptyState title="Couldn't load the report" text="Check your connection and try again.">
               <Button variant="outline" size="sm" onClick={() => refetch()}>
                 Try again
               </Button>
-            </Notice>
+            </EmptyState>
           ) : data === null ? (
             <Notice>
               Reports aren&apos;t set up yet. Someone with access to the database needs to apply
               migration 0026.
             </Notice>
           ) : data === undefined ? (
-            <div className="flex justify-center py-24">
-              <Loader2 className="size-5 animate-spin text-muted-foreground" />
-            </div>
+            <DashboardSkeleton />
           ) : (
             <div
               className={cn("space-y-5 transition-opacity", isPlaceholderData && "opacity-60")}
@@ -197,8 +197,7 @@ export function ReportsView({
               <ReportBody report={data} names={names} />
             </div>
           )}
-        </div>
-      </div>
+      </PageBody>
     </div>
   );
 }
@@ -220,19 +219,25 @@ function ReportBody({ report, names }: { report: Report; names: Names }) {
   return (
     <>
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Tile label="Open tasks" value={count(totals.open)} note="Right now" />
+        <Tile label="Open tasks" tone="blue" icon={<ToneIcon icon={CircleDashed} />} value={count(totals.open)} note="Right now" />
         <Tile
           label="Overdue"
+          tone="red"
+          icon={<ToneIcon icon={AlarmClock} />}
           value={count(totals.overdue)}
           note={totals.open ? `${Math.round((totals.overdue / totals.open) * 100)}% of open tasks` : "Right now"}
         />
         <Tile
           label="Completed"
+          tone="green"
+          icon={<ToneIcon icon={CheckCircle2} />}
           value={count(totals.completed)}
           note={compare(totals.completed, totals.previous_completed, count, before)}
         />
         <Tile
           label="Time tracked"
+          tone="violet"
+          icon={<ToneIcon icon={Timer} />}
           value={formatDuration(totals.seconds)}
           note={compare(totals.seconds, totals.previous_seconds, formatDuration, before)}
         />
@@ -247,12 +252,12 @@ function ReportBody({ report, names }: { report: Report; names: Names }) {
           series={[
             {
               name: "Created",
-              color: "var(--chart-2)",
+              color: "var(--series-1)",
               values: sumInto(list, days, (d) => d.created),
             },
             {
               name: "Completed",
-              color: "var(--chart-1)",
+              color: "var(--series-3)",
               values: sumInto(list, days, (d) => d.completed),
             },
           ]}
@@ -267,7 +272,7 @@ function ReportBody({ report, names }: { report: Report; names: Names }) {
           series={[
             {
               name: "Tracked",
-              color: "var(--chart-1)",
+              color: "var(--chart-5)",
               values: sumInto(list, days, (d) => d.seconds / 3600),
             },
           ]}
@@ -433,7 +438,7 @@ function CountsTable({
                         className="h-full rounded-l-sm"
                         style={{
                           width: `${(r.open / most) * 100}%`,
-                          backgroundColor: "var(--chart-2)",
+                          backgroundColor: "var(--series-1)",
                         }}
                       />
                     </span>

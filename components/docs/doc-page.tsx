@@ -26,7 +26,7 @@ import { DocEditor } from "@/components/docs/doc-editor";
 import { DocActivity, DocVersions } from "@/components/docs/doc-history";
 import { DocIcon, IconPicker } from "@/components/docs/doc-icon";
 import { Person, ShareDoc } from "@/components/docs/share-doc";
-import { Empty } from "@/components/forms/forms-list";
+import { EmptyState } from "@/components/app/empty-state";
 import { changeDoc, createDoc, docKeys, fetchDoc, fetchPages, fetchPeople, type DocRow } from "@/lib/docs/api";
 import { DocSync } from "@/lib/docs/sync";
 import { docTitle, type DocAccess } from "@/lib/docs/types";
@@ -48,11 +48,11 @@ export function DocPage({ docId }: { docId: string }) {
   if (isError && !data)
     return (
       <div className="p-6">
-        <Empty title="Couldn't open this document" text="Check your connection and try again.">
+        <EmptyState title="Couldn't open this document" text="Check your connection and try again.">
           <Button variant="outline" onClick={() => refetch()}>
             Try again
           </Button>
-        </Empty>
+        </EmptyState>
       </div>
     );
   if (isLoading || !people)
@@ -65,14 +65,14 @@ export function DocPage({ docId }: { docId: string }) {
   if (!data || data.access === 0 || data.doc.org_id !== activeOrg.id)
     return (
       <div className="p-6">
-        <Empty
+        <EmptyState
           title="You can't open this document"
           text="It was deleted, or it isn't shared with you. Whoever sent you the link can share it."
         >
           <Button asChild variant="outline">
             <Link href={`/${activeSlug}/docs`}>All docs</Link>
           </Button>
-        </Empty>
+        </EmptyState>
       </div>
     );
   // Changing what someone may do starts the editor again.
@@ -204,7 +204,7 @@ function OpenDoc({ doc, access, people }: { doc: DocRow; access: DocAccess; peop
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b px-3 py-2 md:px-5">
+      <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 tone-wash border-b px-3 py-2 md:px-5">
         <Button asChild size="icon-sm" variant="ghost" title="All docs">
           <Link href={`/${activeSlug}/docs`} aria-label="All docs">
             <ArrowLeft />

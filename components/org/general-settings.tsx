@@ -1,5 +1,6 @@
 "use client";
 
+import { PageTitle } from "@/components/app/page-header";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
@@ -85,12 +86,7 @@ export function GeneralSettings({
 
   return (
     <div className="space-y-7">
-      <div>
-        <h1 className="text-[21px] font-semibold tracking-[-0.025em]">General</h1>
-        <p className="text-sm text-muted-foreground">
-          Manage your workspace profile and details.
-        </p>
-      </div>
+      <PageTitle text="Manage your workspace profile and details." />
 
       <Section title="Workspace logo" desc="Shown across the app and on invitations.">
         <ImageUpload

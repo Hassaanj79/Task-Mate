@@ -153,7 +153,7 @@ export function TaskActivity({
                   <header className="mb-1.5 flex items-center gap-2">
                     <Avatar className="size-6">
                       <AvatarImage src={c.author?.avatar_url ?? undefined} />
-                      <AvatarFallback className="text-[9px]">
+                      <AvatarFallback person={c.author?.id} className="text-[9px]">
                         {initials(c.author?.full_name, c.author?.email)}
                       </AvatarFallback>
                     </Avatar>

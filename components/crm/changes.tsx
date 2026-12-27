@@ -1,6 +1,6 @@
 "use client";
 
-import { History } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useCrm } from "@/components/crm/crm-context";
 import { TextLink } from "@/components/crm/parts";
 import { allFields } from "@/lib/crm/fields";
@@ -14,6 +14,8 @@ const SECTION: Partial<Record<Change["entity"], string>> = {
   deal: "deals",
 };
 const REFERENCE = new Set(["owner_id", "company_id", "contact_id", "deal_id", "pipeline_id", "stage_id"]);
+
+const LOOK = { created: [Plus, "green"], updated: [Pencil, "blue"], deleted: [Trash2, "red"] } as const;
 
 type Names = Map<string, string>;
 
@@ -77,10 +79,14 @@ export function ChangeItem({
   brief?: boolean;
 }) {
   const section = SECTION[c.entity];
+  const [Icon, tone] = LOOK[c.action];
   return (
     <article className="flex gap-3 py-3">
-      <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full border text-muted-foreground">
-        <History className="size-3.5" />
+      <span
+        data-tone={tone}
+        className="tone-soft mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full"
+      >
+        <Icon className="size-3.5" />
       </span>
       <div className="min-w-0 flex-1 text-[13px]">
         <p>

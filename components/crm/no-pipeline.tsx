@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { useCrm } from "@/components/crm/crm-context";
-import { Notice } from "@/components/reports/parts";
+import { EmptyState } from "@/components/app/empty-state";
 import { Button } from "@/components/ui/button";
 import { savePipeline } from "@/lib/actions/crm";
 
@@ -31,21 +31,21 @@ export function NoPipeline() {
   }
   return (
     <div className="p-4 md:p-6">
-      <Notice>
-        Deals move through the stages of a pipeline, and there isn&apos;t one yet.
-        {isAdmin ? (
-          <div className="flex flex-wrap justify-center gap-2">
+      <EmptyState
+        title="No pipeline yet"
+        text={`Deals move through the stages of a pipeline.${isAdmin ? "" : " Ask an admin to add one."}`}
+      >
+        {isAdmin && (
+          <>
             <Button size="sm" disabled={busy} onClick={add}>
               Add a sales pipeline
             </Button>
             <Button asChild size="sm" variant="outline">
               <Link href={`/${orgSlug}/settings/crm`}>Make my own</Link>
             </Button>
-          </div>
-        ) : (
-          " Ask an admin to add one."
+          </>
         )}
-      </Notice>
+      </EmptyState>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { PageTitle } from "@/components/app/page-header";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -37,15 +38,10 @@ export function WorkflowList({ workflows }: { workflows: WorkflowRow[] }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="max-w-xl">
-          <h1 className="text-lg font-semibold">Workflows</h1>
-          <p className="text-[13px] text-muted-foreground">
-            Work the CRM does by itself when something happens to a contact, company or deal. Imports never start one.
-          </p>
-        </div>
-        <Button asChild size="sm"><Link href={`${base}/new`}><Plus /> New workflow</Link></Button>
-      </div>
+      <PageTitle
+        text="Work the CRM does by itself when something happens to a contact, company or deal. Imports never start one."
+        action={<Button asChild size="sm"><Link href={`${base}/new`}><Plus /> New workflow</Link></Button>}
+      />
 
       {workflows.length > 0 && (
         <ul className={cn("divide-y rounded-xl border bg-card transition-opacity", busy && "opacity-60")}>

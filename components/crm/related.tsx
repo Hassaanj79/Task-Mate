@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Link2, Plus, X } from "lucide-react";
+import { Building2, CircleDollarSign, Link2, Plus, Users, X } from "lucide-react";
+import { ToneIcon } from "@/components/app/tone-icon";
 import Link from "next/link";
 import { useCrm } from "@/components/crm/crm-context";
 import { Badge, TextLink } from "@/components/crm/parts";
@@ -26,6 +27,11 @@ export type RelatedList = {
   more?: string;
 };
 
+const LOOK = {
+  company: { icon: Building2, tone: "orange" },
+  contact: { icon: Users, tone: "violet" },
+  deal: { icon: CircleDollarSign, tone: "green" },
+} as const;
 const PATH = { company: "companies", contact: "contacts", deal: "deals" };
 
 export function Related({ list }: { list: RelatedList }) {
@@ -42,13 +48,16 @@ export function Related({ list }: { list: RelatedList }) {
   return (
     <section aria-label={list.title} className="rounded-xl border bg-card p-4">
       <div className="mb-2 flex min-h-6 items-center justify-between">
-        <h2 className="text-sm font-semibold">
+        <h2 className="flex items-center gap-2.5 text-sm font-semibold">
+          <ToneIcon {...LOOK[list.kind]} />
+          <span>
           {list.title}
           {list.total > 0 && (
             <span className="ml-1.5 text-xs font-normal text-muted-foreground">
               {list.total.toLocaleString("en-US")}
             </span>
           )}
+          </span>
         </h2>
         <span className="flex gap-0.5">
           {list.link && (

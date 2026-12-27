@@ -3,6 +3,7 @@
 import * as React from "react"
 import { Avatar as AvatarPrimitive } from "radix-ui"
 
+import { personTone } from "@/lib/crm/tones"
 import { cn } from "@/lib/utils"
 
 function Avatar({
@@ -43,13 +44,19 @@ function AvatarImage({
 
 function AvatarFallback({
   className,
+  person,
   ...props
-}: React.ComponentProps<typeof AvatarPrimitive.Fallback>) {
+}: React.ComponentProps<typeof AvatarPrimitive.Fallback> & {
+  /** Whose initials these are, for their colour. */
+  person?: string | null
+}) {
   return (
     <AvatarPrimitive.Fallback
       data-slot="avatar-fallback"
+      data-tone={person ? personTone(person) : undefined}
       className={cn(
-        "flex size-full items-center justify-center rounded-full bg-muted text-sm text-muted-foreground group-data-[size=sm]/avatar:text-xs",
+        "flex size-full items-center justify-center rounded-full text-sm group-data-[size=sm]/avatar:text-xs",
+        person ? "tone-soft font-semibold" : "bg-muted text-muted-foreground",
         className
       )}
       {...props}

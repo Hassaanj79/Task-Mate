@@ -9,7 +9,7 @@ import { ChatNav } from "@/components/chat/chat-nav";
 import { ProjectIcon } from "@/components/project/project-icon";
 import { ProjectMenu } from "@/components/project/project-menu";
 import { placeOf, useScreenPath } from "@/lib/navigating";
-import type { Tone } from "@/lib/crm/tones";
+import { screenTone, type Tone } from "@/lib/crm/tones";
 import { cn } from "@/lib/utils";
 
 /** The left panel: the screens of the module that's open. */
@@ -45,7 +45,11 @@ export function SidebarContent({
         aria-label={MODULE_TITLE[module]}
         className={cn("min-h-0 flex-1 space-y-4 overflow-y-auto pb-3", c ? "px-1.5" : "px-2.5")}
       >
-        {module === "chat" && <ChatNav {...shared} />}
+        {module === "chat" && (
+          <div data-tone={screenTone(path)} className="contents">
+            <ChatNav {...shared} />
+          </div>
+        )}
         {sections.map(({ title, items, projects }, i) => (
           <div key={title ?? i} role="group" aria-label={title} className="flex flex-col gap-px">
             {title && !c && (
@@ -77,6 +81,7 @@ export function SidebarContent({
                   active={path.startsWith(`${base}/projects/${p.id}/`)}
                   depth={c ? 0 : p.depth}
                   menu={!c}
+                  color={p.color}
                   {...shared}
                 />
                 {!c && <ProjectMenu project={p} className="absolute top-1/2 right-1 -translate-y-1/2" />}
@@ -120,6 +125,7 @@ function Item({
   onNavigate,
   collapsed,
   tone,
+  color,
 }: {
   href: string;
   icon: React.ReactNode;
@@ -132,6 +138,8 @@ function Item({
   onNavigate?: () => void;
   collapsed: boolean;
   tone?: Tone;
+  /** The colour of a project. */
+  color?: string | null;
 }) {
   return (
     <Link
@@ -141,7 +149,10 @@ function Item({
       title={collapsed ? label : undefined}
       aria-label={collapsed ? label : undefined}
       aria-current={active ? "page" : undefined}
-      style={depth ? { paddingLeft: 10 + depth * 14 } : undefined}
+      style={{
+        ...(depth ? { paddingLeft: 10 + depth * 14 } : {}),
+        ...(active && color ? { background: `color-mix(in srgb, ${color} 14%, var(--card))`, color: "var(--foreground)" } : {}),
+      }}
       className={cn(
         "relative flex shrink-0 items-center rounded-md py-[7px] text-[13.5px]",
         collapsed ? "justify-center" : "gap-2.5 px-2.5",

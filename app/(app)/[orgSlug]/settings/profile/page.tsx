@@ -14,9 +14,7 @@ export default async function ProfileSettingsPage({
 
   return (
     <SettingsLayout>
-      <div className="mx-auto max-w-3xl px-8 py-8">
-        <ProfileSettings profile={profile} roleLabel={ROLE_LABEL[org.role]} />
-      </div>
+      <ProfileSettings profile={profile} roleLabel={ROLE_LABEL[org.role]} />
     </SettingsLayout>
   );
 }

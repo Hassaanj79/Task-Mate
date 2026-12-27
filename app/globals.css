@@ -230,6 +230,9 @@
 @utility tone-wash {
   background: linear-gradient(to bottom, color-mix(in srgb, var(--tone) var(--tone-mix), var(--background)), var(--background));
 }
+@utility tone-glow {
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--tone) calc(var(--tone-mix) * 1.5), transparent), transparent);
+}
 @utility tone-strong {
   background: var(--tone-ink);
   color: var(--card);

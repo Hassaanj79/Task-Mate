@@ -1,5 +1,6 @@
 "use client";
 
+import { PageTitle } from "@/components/app/page-header";
 import { useState, useTransition } from "react";
 import { BellRing, MonitorSmartphone } from "lucide-react";
 import { toast } from "sonner";
@@ -26,7 +27,7 @@ export function DeviceNotifications() {
   return (
     <div className="rounded-xl border bg-card p-4">
       <div className="flex items-start gap-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg tone-soft">
           {desktop ? <MonitorSmartphone className="size-[18px]" /> : <BellRing className="size-[18px]" />}
         </span>
         <label htmlFor="device-news" className="min-w-0 flex-1 space-y-0.5">
@@ -90,10 +91,7 @@ export function PushSettings({ profile }: { profile: Profile }) {
   }
   return (
     <section className="space-y-4">
-      <div>
-        <h1 className="text-[21px] font-semibold tracking-[-0.025em]">Notifications</h1>
-        <p className="text-sm text-muted-foreground">Turn them on for each phone and computer you want to hear from the app on.</p>
-      </div>
+      <PageTitle text="Turn them on for each phone and computer you want to hear from the app on." />
       <DeviceNotifications />
       {ready && (
         <div>

@@ -29,16 +29,14 @@ export default async function FieldsPage({ params }: { params: Promise<{ orgSlug
 
   return (
     <SettingsLayout>
-      <div className="mx-auto max-w-3xl px-4 py-8 md:px-8">
-        <FieldsSettings
-          orgId={org.id}
-          orgSlug={orgSlug}
-          role={org.role}
-          fields={fields.error ? null : fields.data}
-          projects={projects.data ?? []}
-          uses={uses}
-        />
-      </div>
+      <FieldsSettings
+        orgId={org.id}
+        orgSlug={orgSlug}
+        role={org.role}
+        fields={fields.error ? null : fields.data}
+        projects={projects.data ?? []}
+        uses={uses}
+      />
     </SettingsLayout>
   );
 }

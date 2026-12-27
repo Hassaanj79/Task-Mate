@@ -13,11 +13,9 @@ export default async function WorkflowsPage({ params }: { params: Promise<{ orgS
   const found = await ifReady(listWorkflows(ctx));
   return (
     <SettingsLayout>
-      <div className="mx-auto max-w-3xl px-4 py-8 md:px-8">
-        <CrmGate orgSlug={orgSlug}>
-          {found ? <WorkflowList workflows={found.data} /> : <NotReady what="Workflows" />}
-        </CrmGate>
-      </div>
+      <CrmGate orgSlug={orgSlug}>
+        {found ? <WorkflowList workflows={found.data} /> : <NotReady what="Workflows" />}
+      </CrmGate>
     </SettingsLayout>
   );
 }

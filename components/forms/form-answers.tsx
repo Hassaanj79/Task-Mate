@@ -5,7 +5,7 @@ import { format } from "date-fns";
 import { Download, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Empty } from "@/components/forms/forms-list";
+import { EmptyState } from "@/components/app/empty-state";
 import { useProject } from "@/components/project/project-context";
 import { displayName } from "@/lib/format";
 import { fetchAnswers, formKeys } from "@/lib/forms/api";
@@ -36,7 +36,7 @@ export function FormAnswers({ form }: { form: Form }) {
   if (rows.length === 0)
     return (
       <div className="mx-auto max-w-3xl p-6">
-        <Empty title="No responses yet" text="Share the form's link; each response shows up here and as a task." />
+        <EmptyState title="No responses yet" text="Share the form's link; each response shows up here and as a task." />
       </div>
     );
   // Every question ever answered, in the order they first came up.

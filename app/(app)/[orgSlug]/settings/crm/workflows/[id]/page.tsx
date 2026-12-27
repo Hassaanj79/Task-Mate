@@ -34,15 +34,13 @@ export default async function WorkflowPage({
     : (READY_WORKFLOWS.find((r) => r.key === from)?.workflow ?? BLANK);
   return (
     <SettingsLayout>
-      <div className="mx-auto max-w-3xl px-4 py-8 md:px-8">
-        <CrmGate orgSlug={orgSlug}>
-          {found ? (
-            <WorkflowEditor key={`${id}${from ?? ""}`} id={saved?.id ?? null} start={start} projects={projects ?? []} />
-          ) : (
-            <NotReady what="Workflows" />
-          )}
-        </CrmGate>
-      </div>
+      <CrmGate orgSlug={orgSlug}>
+        {found ? (
+          <WorkflowEditor key={`${id}${from ?? ""}`} id={saved?.id ?? null} start={start} projects={projects ?? []} />
+        ) : (
+          <NotReady what="Workflows" />
+        )}
+      </CrmGate>
     </SettingsLayout>
   );
 }

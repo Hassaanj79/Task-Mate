@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { LIFECYCLE, KIND } from "@/lib/crm/labels";
+import { stageTone } from "@/lib/crm/tones";
 import type { Lifecycle, StageKind } from "@/lib/crm/types";
 import { initials, orgColor } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -24,11 +25,18 @@ export function LifecyclePill({ value }: { value: Lifecycle }) {
   return <Pill tone={tone[value]}>{LIFECYCLE[value]}</Pill>;
 }
 
-export function StagePill({ stage }: { stage: { name: string; kind: StageKind } }) {
-  const tone = { open: "info", won: "good", lost: "neutral" } as const;
+export function StagePill({ stage, stages }: {
+  stage: { id: string; name: string; kind: StageKind };
+  /** Those of its pipeline, for its colour. */
+  stages: { id: string; kind: StageKind }[];
+}) {
   return (
-    <span title={KIND[stage.kind]}>
-      <Pill tone={tone[stage.kind]}>{stage.name}</Pill>
+    <span
+      title={KIND[stage.kind]}
+      data-tone={stageTone(stage, stages)}
+      className="tone-soft inline-block rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap"
+    >
+      {stage.name}
     </span>
   );
 }
@@ -58,9 +66,9 @@ export function Badge({
   return (
     <span
       aria-hidden
-      style={{ color, background: `color-mix(in oklch, ${color} 15%, var(--card))` }}
+      style={{ background: `color-mix(in oklch, ${color} 86%, black)` }}
       className={cn(
-        "inline-flex shrink-0 items-center justify-center font-semibold",
+        "inline-flex shrink-0 items-center justify-center font-semibold text-white",
         { sm: "size-5.5 text-[9.5px]", md: "size-7 text-[10.5px]", lg: "size-11 text-[15px]" }[size],
         square ? (size === "lg" ? "rounded-xl" : "rounded-lg") : "rounded-full",
       )}

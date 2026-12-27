@@ -151,7 +151,7 @@ export function ManageAccess({
                       >
                         <Avatar className="size-7">
                           <AvatarImage src={m.avatar_url ?? undefined} />
-                          <AvatarFallback className="text-[10px]">
+                          <AvatarFallback person={m.id} className="text-[10px]">
                             {initials(m.full_name, m.email)}
                           </AvatarFallback>
                         </Avatar>

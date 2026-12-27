@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ChevronRight,
   ClipboardList,
   Copy,
   CopyPlus,
@@ -18,8 +17,7 @@ import {
   MoreHorizontal,
   Pencil,
   Plus,
-  Trash2,
-} from "lucide-react";
+  Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -31,6 +29,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { EmptyState } from "@/components/app/empty-state";
+import { PageBody, PageHeader } from "@/components/app/page-header";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -154,39 +154,30 @@ export function FormsList({ projectId }: { projectId?: string }) {
   }
 
   return (
-    <div className="h-full overflow-y-auto">
-      <div className="mx-auto w-full max-w-5xl space-y-5 p-4 md:p-6">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            {!projectId && <h1 className="text-xl font-semibold tracking-[-0.025em]">Forms</h1>}
-            <p className="text-sm text-muted-foreground">
-              Share a link; every answer becomes a task{projectId ? " in this project" : ""}.
-            </p>
-          </div>
-          {writable && data && (
-            <div className="flex shrink-0 flex-wrap justify-end gap-2">
+    <div className="flex h-full flex-col">
+      <PageHeader
+        inside={!!projectId}
+        title={folder?.name ?? (projectId ? "Forms of this project" : undefined)}
+        icon={folder ? Folder : ClipboardList}
+        back={folder ? { href: pathname, label: "All forms" } : undefined}
+        text={`Share a link; every answer becomes a task${projectId ? " in this project" : ""}.`}
+        action={
+          writable &&
+          data && (
+            <>
               {!folder && (
-                <Button variant="outline" onClick={() => setNaming({})}>
+                <Button size="sm" variant="outline" onClick={() => setNaming({})}>
                   <FolderPlus /> New folder
                 </Button>
               )}
-              <Button onClick={() => setCreating(true)}>
+              <Button size="sm" onClick={() => setCreating(true)}>
                 <Plus /> New form
               </Button>
-            </div>
-          )}
-        </div>
-
-        {folder && (
-          <nav aria-label="Folder" className="flex items-center gap-1.5 text-sm">
-            <Link href={pathname} className="text-muted-foreground hover:text-foreground">
-              All forms
-            </Link>
-            <ChevronRight className="size-3.5 text-muted-foreground" />
-            <Folder className="size-4 text-primary" />
-            <span className="font-semibold">{folder.name}</span>
-          </nav>
-        )}
+            </>
+          )
+        }
+      />
+      <PageBody>
         {shownFolders.length > 0 && (
           <ul aria-label="Folders" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {shownFolders.map((x) => (
@@ -194,7 +185,7 @@ export function FormsList({ projectId }: { projectId?: string }) {
                 key={x.id}
                 className="relative flex items-center gap-3 rounded-xl border bg-card py-2.5 pl-4 pr-2 transition hover:border-border-strong hover:shadow-sm"
               >
-                <Folder className="size-5 shrink-0 text-primary" />
+                <Folder className="tone-text size-5 shrink-0" />
                 <Link
                   href={`${pathname}?folder=${x.id}`}
                   className="min-w-0 flex-1 truncate text-sm font-semibold after:absolute after:inset-0"
@@ -233,14 +224,14 @@ export function FormsList({ projectId }: { projectId?: string }) {
             ))}
           </div>
         ) : isError ? (
-          <Empty title="Couldn't load the forms" text="Check your connection and reload the page." />
+          <EmptyState title="Couldn't load the forms" text="Check your connection and reload the page." />
         ) : data === null ? (
-          <Empty
+          <EmptyState
             title="Forms aren't switched on yet"
             text="The database update for them (0042_form_sharing.sql) still has to be applied."
           />
         ) : forms.length === 0 && shownFolders.length > 0 ? null : forms.length === 0 ? (
-          <Empty
+          <EmptyState
             title={folder ? "This folder is empty" : "No forms yet"}
             text={
               folder
@@ -253,7 +244,7 @@ export function FormsList({ projectId }: { projectId?: string }) {
                 <Plus /> New form
               </Button>
             )}
-          </Empty>
+          </EmptyState>
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {forms.map((f) => (
@@ -262,7 +253,7 @@ export function FormsList({ projectId }: { projectId?: string }) {
                 className="group relative flex flex-col gap-3 rounded-xl border bg-card p-4 transition hover:border-border-strong hover:shadow-sm"
               >
                 <div className="flex items-start gap-3">
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg tone-soft">
                     <ClipboardList className="size-[18px]" />
                   </span>
                   <div className="min-w-0 flex-1">
@@ -348,7 +339,7 @@ export function FormsList({ projectId }: { projectId?: string }) {
             ))}
           </ul>
         )}
-      </div>
+      </PageBody>
 
       {creating && (
         <NewForm
@@ -415,24 +406,6 @@ export function FormsList({ projectId }: { projectId?: string }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
-  );
-}
-
-export function Empty({
-  title,
-  text,
-  children,
-}: {
-  title: string;
-  text: string;
-  children?: React.ReactNode;
-}) {
-  return (
-    <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed px-6 py-16 text-center">
-      <p className="font-semibold">{title}</p>
-      <p className="max-w-sm text-sm text-muted-foreground">{text}</p>
-      {children && <div className="mt-2">{children}</div>}
     </div>
   );
 }

@@ -4,7 +4,11 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { Loader2, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
+import { EmptyState } from "@/components/app/empty-state";
+import { PageBody, PageHeader } from "@/components/app/page-header";
+import { Lines } from "@/components/app/screen-skeleton";
+import { listClass, Section } from "@/components/app/section";
 import { GoalBadge, ProgressBar, useGoals } from "@/components/goals/goal-bits";
 import { GoalDialog } from "@/components/goals/goal-dialog";
 import { shortDay } from "@/components/reports/format";
@@ -52,47 +56,21 @@ export function GoalsView({
   );
   const shown = rows.filter((r) => owner === EVERYONE || r.goal.owner_id === owner);
   const sections = [
-    { title: "In progress", list: shown.filter((r) => !r.goal.archived_at && r.state !== "reached") },
-    { title: "Reached", list: shown.filter((r) => !r.goal.archived_at && r.state === "reached") },
-    { title: "Archived", list: shown.filter((r) => r.goal.archived_at) },
+    { title: "In progress", tone: "blue" as const, list: shown.filter((r) => !r.goal.archived_at && r.state !== "reached") },
+    { title: "Reached", tone: "green" as const, list: shown.filter((r) => !r.goal.archived_at && r.state === "reached") },
+    { title: "Archived", tone: "slate" as const, list: shown.filter((r) => r.goal.archived_at) },
   ].filter((s) => s.list.length > 0);
 
   return (
     <div className="flex h-full flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-4xl space-y-6 px-4 py-6 md:px-6">
-          {rows.length > 0 && (
-            <div className="flex justify-end">
-              <Button size="sm" onClick={() => setCreating(true)}>
-                <Plus className="size-4" />
-                New goal
-              </Button>
-            </div>
-          )}
-          {data === null ? (
-            <Notice>
-              Goals aren&apos;t set up yet. Someone with access to the database needs to apply
-              migration 0028.
-            </Notice>
-          ) : error && !data ? (
-            <Notice>Couldn&apos;t load the goals. Reload the page to try again.</Notice>
-          ) : !data ? (
-            <div className="flex justify-center py-24">
-              <Loader2 className="size-5 animate-spin text-muted-foreground" />
-            </div>
-          ) : rows.length === 0 ? (
-            <Notice>
-              Set something the team wants to reach, then add targets to follow how far along it is.
-              <Button size="sm" onClick={() => setCreating(true)}>
-                <Plus className="size-4" />
-                New goal
-              </Button>
-            </Notice>
-          ) : (
+      <PageHeader
+        text="What the team wants to reach, and how far along it is."
+        action={
+          rows.length > 0 && (
             <>
               {owners.length > 1 && (
                 <Select value={owner} onValueChange={setOwner}>
-                  <SelectTrigger aria-label="Owner">
+                  <SelectTrigger size="sm" aria-label="Owner">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -105,16 +83,42 @@ export function GoalsView({
                   </SelectContent>
                 </Select>
               )}
+              <Button size="sm" onClick={() => setCreating(true)}>
+                <Plus className="size-4" />
+                New goal
+              </Button>
+            </>
+          )
+        }
+      />
+      <PageBody>
+          {data === null ? (
+            <Notice>
+              Goals aren&apos;t set up yet. Someone with access to the database needs to apply
+              migration 0028.
+            </Notice>
+          ) : error && !data ? (
+            <Notice>Couldn&apos;t load the goals. Reload the page to try again.</Notice>
+          ) : !data ? (
+            <Lines />
+          ) : rows.length === 0 ? (
+            <EmptyState title="No goals yet" text="Set something the team wants to reach, then add targets to follow how far along it is.">
+              <Button size="sm" onClick={() => setCreating(true)}>
+                <Plus className="size-4" />
+                New goal
+              </Button>
+            </EmptyState>
+          ) : (
+            <>
               {sections.length === 0 && <Notice>No goals of this person any more.</Notice>}
-              {sections.map(({ title, list }) => (
-                <section key={title} aria-label={title}>
-                  <h2 className="mb-2 text-[13px] font-semibold text-muted-foreground">{title}</h2>
-                  <ul className="divide-y rounded-xl border bg-card">
+              {sections.map(({ title, tone, list }) => (
+                <Section key={title} title={title} count={list.length} tone={tone}>
+                  <ul className={listClass}>
                     {list.map(({ goal, targets, progress, state }) => (
                       <li key={goal.id}>
                         <Link
                           href={`/${orgSlug}/goals/${goal.id}`}
-                          className="flex flex-col gap-2 px-4 py-3 hover:bg-muted/50 sm:flex-row sm:items-center sm:gap-4"
+                          className="flex flex-col gap-2 px-4 py-3 hover:bg-muted sm:flex-row sm:items-center sm:gap-4"
                         >
                           <span className="flex min-w-0 flex-1 items-center gap-3">
                             <span className="min-w-0 flex-1">
@@ -146,12 +150,11 @@ export function GoalsView({
                       </li>
                     ))}
                   </ul>
-                </section>
+                </Section>
               ))}
             </>
           )}
-        </div>
-      </div>
+      </PageBody>
       {creating && (
         <GoalDialog
           directory={directory}

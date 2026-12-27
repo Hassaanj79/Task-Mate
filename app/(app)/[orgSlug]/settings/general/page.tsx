@@ -12,9 +12,7 @@ export default async function GeneralSettingsPage({
 
   return (
     <SettingsLayout>
-      <div className="mx-auto max-w-3xl px-8 py-8">
-        <GeneralSettings org={org} role={org.role} />
-      </div>
+      <GeneralSettings org={org} role={org.role} />
     </SettingsLayout>
   );
 }

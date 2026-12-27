@@ -24,9 +24,7 @@ export default async function ImportPage({
 
   return (
     <SettingsLayout>
-      <div className="mx-auto max-w-3xl px-8 py-8">
-        <ImportWizard orgId={org.id} orgSlug={orgSlug} projects={projects ?? []} />
-      </div>
+      <ImportWizard orgId={org.id} orgSlug={orgSlug} projects={projects ?? []} />
     </SettingsLayout>
   );
 }

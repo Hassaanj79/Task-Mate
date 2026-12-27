@@ -97,7 +97,7 @@ function Peek({ kind, id, onClose }: Target & { onClose: () => void }) {
   const { record, activities, tasks } = data;
   return (
     <>
-      <div className="border-b px-5 pt-5 pb-4">
+      <div data-tone={{ company: "orange", contact: "violet", deal: "green" }[kind]} className="tone-wash border-b px-5 pt-5 pb-4">
         <div className="flex items-start gap-3 pr-8">
           <Badge id={record.id} name={record.name} square={kind !== "contact"} size="lg" />
           <div className="min-w-0">

@@ -48,18 +48,16 @@ export default async function AutomationsPage({
     .filter(Boolean);
 
   return (
-    <SettingsLayout>
-      <div className="mx-auto max-w-4xl px-8 py-8">
-        <AutomationsManager
-          orgId={org.id}
-          orgSlug={orgSlug}
-          automations={(automations ?? []) as Automation[]}
-          projects={projects ?? []}
-          statuses={statuses ?? []}
-          labels={labels ?? []}
-          members={members}
-        />
-      </div>
+    <SettingsLayout wide>
+      <AutomationsManager
+        orgId={org.id}
+        orgSlug={orgSlug}
+        automations={(automations ?? []) as Automation[]}
+        projects={projects ?? []}
+        statuses={statuses ?? []}
+        labels={labels ?? []}
+        members={members}
+      />
     </SettingsLayout>
   );
 }

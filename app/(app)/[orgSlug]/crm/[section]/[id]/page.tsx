@@ -1,6 +1,8 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ListTree, Tags, Wrench } from "lucide-react";
+import { ToneIcon } from "@/components/app/tone-icon";
 import { ActivityComposer, ActivityItem } from "@/components/crm/activities";
 import { ChangeItem } from "@/components/crm/changes";
 import { Badge, TextLink } from "@/components/crm/parts";
@@ -192,7 +194,7 @@ export default async function RecordPage({
     details: {
       title: "Details",
       body: (
-        <Card title="Details" subtitle="Click a value to change it">
+        <Card title="Details" subtitle="Click a value to change it" icon={<ToneIcon icon={ListTree} tone="slate" />}>
           <EditableDetails kind={kind} record={record} />
           <div className="border-t">
             <Facts rows={facts(loaded)} />
@@ -213,7 +215,11 @@ export default async function RecordPage({
       getrepair: {
         title: "GetRepair account",
         body: (
-          <Card title="GetRepair account" subtitle="Kept up to date by the GetRepair app">
+          <Card
+            title="GetRepair account"
+            subtitle="Kept up to date by the GetRepair app"
+            icon={<ToneIcon icon={Wrench} tone="orange" />}
+          >
             <Facts rows={getrepair} />
           </Card>
         ),
@@ -223,7 +229,7 @@ export default async function RecordPage({
       other: {
         title: "Other fields",
         body: (
-          <Card title="Other fields">
+          <Card title="Other fields" icon={<ToneIcon icon={Tags} tone="teal" />}>
             <Facts rows={other} />
           </Card>
         ),
@@ -279,7 +285,7 @@ export default async function RecordPage({
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
-      <header className="space-y-3 border-b bg-card px-3 py-4 md:px-5">
+      <header className="tone-wash space-y-3 border-b px-3 py-4 md:px-5">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-3">
           <Badge id={record.id} name={record.name} square={kind !== "contact"} size="lg" />
           <div className="min-w-0 flex-1 basis-60">

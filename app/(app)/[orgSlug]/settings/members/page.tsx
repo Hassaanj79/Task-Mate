@@ -32,23 +32,21 @@ export default async function MembersPage({
   ]);
 
   return (
-    <SettingsLayout>
-      <div className="mx-auto max-w-4xl px-8 py-8">
-        <MembersManager
-          orgId={org.id}
-          orgSlug={orgSlug}
-          currentUserId={user!.id}
-          currentRole={org.role}
-          members={(members ?? []).map((m) => ({
-            id: m.id,
-            role: m.role,
-            user_id: m.user_id,
-            profile: m.profiles as unknown as Profile,
-          }))}
-          invites={invites ?? []}
-          sendsEmail={emailConfigured()}
-        />
-      </div>
+    <SettingsLayout wide>
+      <MembersManager
+        orgId={org.id}
+        orgSlug={orgSlug}
+        currentUserId={user!.id}
+        currentRole={org.role}
+        members={(members ?? []).map((m) => ({
+          id: m.id,
+          role: m.role,
+          user_id: m.user_id,
+          profile: m.profiles as unknown as Profile,
+        }))}
+        invites={invites ?? []}
+        sendsEmail={emailConfigured()}
+      />
     </SettingsLayout>
   );
 }

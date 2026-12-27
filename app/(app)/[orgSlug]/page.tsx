@@ -1,5 +1,7 @@
 import { getActiveOrg, getProfile } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { HomeHeader } from "@/components/screens/home-header";
+import { PageBody } from "@/components/app/page-header";
 import { ProjectGrid } from "@/components/project/project-grid";
 import { DashboardPanels } from "@/components/screens/dashboard-panels";
 import { fetchAll } from "@/lib/task-query";
@@ -149,13 +151,12 @@ export default async function OrgDashboard({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto max-w-6xl px-6 py-8">
+      <HomeHeader />
+      <PageBody width="wide" className="space-y-6">
         <ProjectGrid
           orgId={org.id}
           orgSlug={orgSlug}
           role={org.role}
-          userName={profile?.full_name ?? profile?.email?.split("@")[0] ?? "there"}
           stats={{
             assignedToMe,
             dueSoon,
@@ -165,8 +166,7 @@ export default async function OrgDashboard({
           projects={projectsWithStats}
         />
         <DashboardPanels orgSlug={orgSlug} upcoming={upcoming} activity={activity} />
-      </div>
-      </div>
+      </PageBody>
     </div>
   );
 }

@@ -164,7 +164,7 @@ function Open({ channel }: { channel: ChatChannel }) {
   return (
     <div className="flex min-h-0 flex-1">
       <section aria-label={title} className={cn("flex min-w-0 flex-1 flex-col", threadId && "max-lg:hidden")}>
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-card px-3 md:px-5">
+        <header className="flex h-14 shrink-0 items-center gap-2 tone-wash border-b px-3 md:px-5">
           <Back href={base} />
           <button
             type="button"
@@ -174,7 +174,7 @@ function Open({ channel }: { channel: ChatChannel }) {
             {dm ? (
               <ChannelIcon channel={{ ...channel, people: inDm }} className="size-7 text-[11px]" />
             ) : (
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground"><ChannelIcon channel={{ ...channel, people: null }} /></span>
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg tone-fill"><ChannelIcon channel={{ ...channel, people: null }} /></span>
             )}
             <h1 className="truncate">{title}</h1>
           </button>
@@ -252,7 +252,7 @@ function Open({ channel }: { channel: ChatChannel }) {
                 </>
               ) : (
                 <>
-                  <span className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-primary-solid text-white"><ChannelIcon channel={{ ...channel, people: null }} className="size-6" /></span>
+                  <span className="mb-3 flex size-12 items-center justify-center rounded-2xl tone-fill"><ChannelIcon channel={{ ...channel, people: null }} className="size-6" /></span>
                   <p className="text-lg font-semibold">{channel.name}</p>
                   <p className="text-sm text-muted-foreground">
                     {channel.topic || "This is where the channel starts."}

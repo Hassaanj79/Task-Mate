@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@/components/app/empty-state";
 import { useState, useTransition } from "react";
 import { ArrowDown, ArrowUp, Columns3, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -300,20 +301,17 @@ export function ListView({
       </Toolbar>
       <div className={cn("min-h-0 flex-1 overflow-auto bg-card transition-opacity", pending && "opacity-60")}>
         {rows.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 px-6 py-24 text-center">
-            <p className="text-sm text-muted-foreground">
-              {filtering ? "Nothing matches these filters." : `No ${section} yet.`}
-            </p>
+          <EmptyState className="border-0" title={filtering ? "Nothing matches these filters" : `No ${section} yet`}>
             {!filtering && (
               <Button size="sm" onClick={() => setAdding(true)}>
                 <Plus /> Add the first {config.one}
               </Button>
             )}
-          </div>
+          </EmptyState>
         ) : (
           <table className="w-full text-[13px]">
-            <thead className="sticky top-0 z-10 bg-card shadow-[inset_0_-1px_0_var(--border)]">
-              <tr className="text-left text-xs text-muted-foreground">
+            <thead className="tone-soft sticky top-0 z-10 shadow-[inset_0_-1px_0_var(--border)]">
+              <tr className="text-left text-xs">
                 <th className="w-10 py-2.5 pl-3 md:pl-5">
                   <Checkbox
                     aria-label="Choose all on this page"

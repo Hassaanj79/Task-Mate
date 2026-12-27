@@ -1,7 +1,11 @@
 "use client";
 
+import { CheckSquare } from "lucide-react";
+import { PageBody, PageHeader, PageTitle } from "@/components/app/page-header";
 import { useShell } from "@/components/app/shell-context";
-import { ProjectIcon } from "@/components/project/project-icon";
+import { ProjectTile } from "@/components/project/project-icon";
+import { HomeHeader } from "@/components/screens/home-header";
+import { SettingsLayout } from "@/components/settings/settings-layout";
 import { Skeleton } from "@/components/ui/skeleton";
 import { placeOf, type Place } from "@/lib/navigating";
 import { cn } from "@/lib/utils";
@@ -16,12 +20,21 @@ export function ScreenSkeleton({ place: { path, search }, inner }: { place: Plac
   const { module, project } = placeOf(path);
 
   let body: React.ReactNode;
-  if (module === "crm") body = <CrmBody section={id} record={!!sub} list={search.get("view") === "list"} />;
+  if (module === "crm") body = <CrmBody path={path} section={id} record={!!sub} list={search.get("view") === "list"} />;
   else if (module === "chat") body = <Chat />;
-  else if (module === "settings") body = <Form />;
+  else if (module === "settings") body = <Form path={path} />;
   else if (project) body = sub === "board" ? <Board /> : sub === "calendar" ? <Grid /> : <Rows />;
-  else if (area === "" || area === "reports" || area === "workload") body = <Dashboard />;
-  else body = <Rows narrow />;
+  else if (area === "") body = <Dashboard header={<HomeHeader path={path} />} />;
+  else if (area === "reports") body = <Dashboard header={<PageHeader path={path} />} />;
+  // One doc has a header of its own.
+  else if (area === "docs" && id) body = <Rows />;
+  else
+    body = (
+      <>
+        <PageHeader path={path} title={id ? <Skeleton className="h-5 w-40" /> : undefined} />
+        <Rows />
+      </>
+    );
 
   return (
     <div role="status" aria-label="Loading" className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -34,11 +47,14 @@ export function ScreenSkeleton({ place: { path, search }, inner }: { place: Plac
 function ProjectTop({ id }: { id: string }) {
   const project = useShell().projects.find((p) => p.id === id);
   return (
-    <div className="shrink-0 border-b px-6 pt-4 pb-3">
-      <div className="flex h-8 items-center gap-2.5 text-xl font-semibold tracking-[-0.025em]">
+    <div
+      className="tone-wash shrink-0 border-b px-3 py-3 md:px-5"
+      style={project?.color ? ({ "--tone": project.color } as React.CSSProperties) : undefined}
+    >
+      <div className="flex h-8 items-center gap-3 text-lg font-semibold tracking-[-0.02em]">
         {project ? (
           <>
-            <ProjectIcon icon={project.icon} className="size-[18px]" style={{ color: project.color ?? undefined }} />
+            <ProjectTile icon={project.icon} color={project.color} className="size-8" />
             <span className="truncate">{project.name}</span>
           </>
         ) : (
@@ -54,28 +70,37 @@ function ProjectTop({ id }: { id: string }) {
   );
 }
 
-function CrmBody({ section, record, list }: { section: string; record: boolean; list: boolean }) {
-  if (section === "" || section === "performance") return <Dashboard />;
-  if (section === "dashboards" || section === "reports") return record ? <Dashboard /> : <Rows />;
-  if (record) return <RecordBody />;
+function CrmBody({ path, section, record, list }: { path: string; section: string; record: boolean; list: boolean }) {
+  if (record && section !== "dashboards" && section !== "reports") return <RecordBody />;
+  const header = <PageHeader path={path} title={record ? <Skeleton className="h-5 w-40" /> : undefined} />;
+  if (section === "" || section === "performance" || record) return <Dashboard header={header} />;
+  if (section === "dashboards" || section === "reports")
+    return (
+      <>
+        {header}
+        <Rows />
+      </>
+    );
   return (
     <>
-      <div className="shrink-0 space-y-3 border-b px-3 py-3 md:px-5">
-        <div className="flex gap-2">
-          {times(3, (i) => (
-            <Skeleton key={i} className="h-7 w-20 rounded-full" />
-          ))}
-        </div>
+      <PageHeader
+        path={path}
+        title={section === "tasks" ? "Tasks" : undefined}
+        icon={section === "tasks" ? CheckSquare : undefined}
+        nav={times(3, (i) => (
+          <Skeleton key={i} className="h-7 w-20 rounded-full" />
+        ))}
+      >
         <div className="flex gap-2">
           <Skeleton className="h-8 w-64" />
           <Skeleton className="h-8 w-24 max-sm:hidden" />
           <Skeleton className="h-8 w-24 max-sm:hidden" />
         </div>
-      </div>
+      </PageHeader>
       {section === "deals" && !list ? (
         <Board />
       ) : section === "activities" || section === "changes" ? (
-        <Rows narrow />
+        <Rows />
       ) : (
         <Table />
       )}
@@ -119,10 +144,10 @@ export function Lines({ count = 6 }: { count?: number }) {
   );
 }
 
-const Rows = ({ narrow = false }: { narrow?: boolean }) => (
-  <div className={cn("w-full flex-1 overflow-hidden p-4 md:p-6", narrow && "mx-auto max-w-3xl")}>
+const Rows = () => (
+  <PageBody className="overflow-hidden">
     <Lines count={9} />
-  </div>
+  </PageBody>
 );
 
 const Board = () => (
@@ -143,7 +168,7 @@ const Board = () => (
 
 const Chat = () => (
   <>
-    <div className="flex h-12 shrink-0 items-center border-b bg-card px-3 md:px-5">
+    <div className="flex h-14 shrink-0 items-center tone-wash border-b px-3 md:px-5">
       <Skeleton className="h-4 w-32" />
     </div>
     <div className="flex flex-1 flex-col justify-end gap-5 overflow-hidden px-3 py-5 md:px-5">
@@ -170,8 +195,18 @@ const Grid = () => (
   </div>
 );
 
-const Dashboard = () => (
-  <div className="flex-1 space-y-4 overflow-hidden p-3 md:p-5">
+const Dashboard = ({ header }: { header: React.ReactNode }) => (
+  <>
+    {header}
+    <PageBody width="wide">
+      <DashboardSkeleton />
+    </PageBody>
+  </>
+);
+
+/** Tiles with two lists below them. */
+export const DashboardSkeleton = () => (
+  <div className="space-y-4">
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {times(4, (i) => (
         <div key={i} className="space-y-3 rounded-xl border bg-card p-4">
@@ -187,16 +222,18 @@ const Dashboard = () => (
   </div>
 );
 
-const Form = () => (
-  <div className="mx-auto w-full max-w-3xl flex-1 space-y-6 overflow-hidden px-4 py-8 md:px-8">
-    <Skeleton className="h-6 w-40" />
-    {times(4, (i) => (
-      <div key={i} className="space-y-2">
-        <Skeleton className="h-3.5 w-28" />
-        <Skeleton className="h-9 w-full" />
-      </div>
-    ))}
-  </div>
+const Form = ({ path }: { path: string }) => (
+  <SettingsLayout>
+    <div className="space-y-6">
+      <PageTitle path={path} />
+      {times(4, (i) => (
+        <div key={i} className="space-y-2">
+          <Skeleton className="h-3.5 w-28" />
+          <Skeleton className="h-9 w-full" />
+        </div>
+      ))}
+    </div>
+  </SettingsLayout>
 );
 
 const RecordBody = () => (

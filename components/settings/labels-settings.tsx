@@ -1,5 +1,6 @@
 "use client";
 
+import { PageTitle } from "@/components/app/page-header";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Tag, MoreHorizontal, Trash2, Check } from "lucide-react";
@@ -67,16 +68,14 @@ export function LabelsSettings({
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <h1 className="text-[21px] font-semibold tracking-[-0.025em]">Types</h1>
-        <Button size="sm" onClick={() => setAdding(true)}>
-          <Plus className="size-4" /> New type
-        </Button>
-      </div>
-      <p className="text-[13px] text-muted-foreground">
-        Types categorize tasks across every project in this workspace (Bug,
-        Feature request, Technical Debt…). {labels.length} types.
-      </p>
+      <PageTitle
+        text={`Types categorize tasks across every project in this workspace (Bug, Feature request, Technical Debt…). ${labels.length} types.`}
+        action={
+          <Button size="sm" onClick={() => setAdding(true)}>
+            <Plus className="size-4" /> New type
+          </Button>
+        }
+      />
 
       {adding && (
         <div className="flex items-center gap-3 rounded-[var(--radius)] border border-primary bg-card p-3 shadow-[0_0_0_3px_var(--accent)]">

@@ -1,5 +1,7 @@
 "use client";
 
+import { EmptyState } from "@/components/app/empty-state";
+import { PageTitle } from "@/components/app/page-header";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -94,23 +96,20 @@ export function AutomationsManager({
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-[21px] font-semibold tracking-[-0.025em]">Automations</h1>
-          <p className="text-sm text-muted-foreground">
-            Run actions automatically when things happen — like ClickUp, Jira, or Notion.
-          </p>
-        </div>
-        <Button size="sm" onClick={openNew}>
-          <Plus className="size-4" /> New automation
-        </Button>
-      </div>
+      <PageTitle
+        text="Run actions automatically when things happen — like ClickUp, Jira, or Notion."
+        action={
+          <Button size="sm" onClick={openNew}>
+            <Plus className="size-4" /> New automation
+          </Button>
+        }
+      />
 
       {/* Recipe gallery */}
       <div>
-        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        <h2 className="mb-2 text-sm font-semibold">
           Start from a recipe
-        </p>
+        </h2>
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           {RECIPES.map((r) => (
             <button
@@ -118,7 +117,7 @@ export function AutomationsManager({
               onClick={() => openRecipe(r)}
               className="flex items-start gap-2.5 rounded-lg border bg-card p-3 text-left transition hover:border-primary"
             >
-              <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+              <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg tone-soft">
                 <Zap className="size-4" />
               </span>
               <span className="min-w-0">
@@ -134,13 +133,11 @@ export function AutomationsManager({
 
       {/* Existing automations */}
       <div className="space-y-2">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        <h2 className="text-sm font-semibold">
           Your automations ({automations.length})
-        </p>
+        </h2>
         {automations.length === 0 ? (
-          <div className="rounded-xl border border-dashed py-10 text-center text-sm text-muted-foreground">
-            No automations yet. Start from a recipe or create one.
-          </div>
+          <EmptyState title="No automations yet" text="Start from a recipe or create one." />
         ) : (
           <div className="divide-y overflow-hidden rounded-xl border bg-card">
             {automations.map((a) => (

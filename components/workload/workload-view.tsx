@@ -4,8 +4,10 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Loader2, Settings2, TriangleAlert } from "lucide-react";
+import { ChevronLeft, ChevronRight, Settings2, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
+import { PageBody, PageHeader } from "@/components/app/page-header";
+import { Lines } from "@/components/app/screen-skeleton";
 import { date, planned, shortDay } from "@/components/reports/format";
 import { Card, Notice } from "@/components/reports/parts";
 import { useSprints } from "@/components/sprints/use-sprints";
@@ -129,8 +131,54 @@ export function WorkloadView({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-7xl space-y-5 px-4 py-6 md:px-6">
+      <PageHeader
+        text="Who has room, and who has too much, by the estimates on their tasks."
+        action={
+          model && (
+            <>
+              <Select
+                value={byWeek ? "week" : "day"}
+                onValueChange={(v) => setParams({ by: v === "week" ? "week" : null })}
+              >
+                <SelectTrigger aria-label="Show by">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="day">2 weeks, by day</SelectItem>
+                  <SelectItem value="week">8 weeks, by week</SelectItem>
+                </SelectContent>
+              </Select>
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label="Earlier"
+                disabled={page === 0}
+                onClick={() => setParams({ page: page - 1 })}
+              >
+                <ChevronLeft className="size-4" />
+              </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label="Later"
+                disabled={page === 26}
+                onClick={() => setParams({ page: page + 1 })}
+              >
+                <ChevronRight className="size-4" />
+              </Button>
+              {page > 0 && (
+                <Button variant="ghost" onClick={() => setParams({ page: 0 })}>
+                  Today
+                </Button>
+              )}
+              <span className="text-sm text-muted-foreground">
+                {shortDay(start)} – {shortDay(last)}
+              </span>
+            </>
+          )
+        }
+      />
+      <PageBody width="full">
           {missing || tasks.data === null ? (
             <Notice>
               Workload isn&apos;t set up yet. Someone with access to the database needs to apply
@@ -140,53 +188,10 @@ export function WorkloadView({
             error || tasks.error || capacity.error ? (
               <Notice>Couldn&apos;t load the workload. Reload the page to try again.</Notice>
             ) : (
-              <div className="flex justify-center py-24">
-                <Loader2 className="size-5 animate-spin text-muted-foreground" />
-              </div>
+              <Lines />
             )
           ) : (
             <>
-              <div className="flex flex-wrap items-center gap-2">
-                <Select
-                  value={byWeek ? "week" : "day"}
-                  onValueChange={(v) => setParams({ by: v === "week" ? "week" : null })}
-                >
-                  <SelectTrigger aria-label="Show by">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="day">2 weeks, by day</SelectItem>
-                    <SelectItem value="week">8 weeks, by week</SelectItem>
-                  </SelectContent>
-                </Select>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  aria-label="Earlier"
-                  disabled={page === 0}
-                  onClick={() => setParams({ page: page - 1 })}
-                >
-                  <ChevronLeft className="size-4" />
-                </Button>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  aria-label="Later"
-                  disabled={page === 26}
-                  onClick={() => setParams({ page: page + 1 })}
-                >
-                  <ChevronRight className="size-4" />
-                </Button>
-                {page > 0 && (
-                  <Button variant="ghost" onClick={() => setParams({ page: 0 })}>
-                    Today
-                  </Button>
-                )}
-                <span className="text-sm text-muted-foreground">
-                  {shortDay(start)} – {shortDay(last)}
-                </span>
-              </div>
-
               <section className="overflow-x-auto rounded-xl border bg-card" aria-label="Workload by person">
                 <table className="w-full border-separate border-spacing-0 text-[13px]">
                   <thead>
@@ -276,8 +281,7 @@ export function WorkloadView({
               />
             </>
           )}
-        </div>
-      </div>
+      </PageBody>
     </div>
   );
 }
@@ -337,7 +341,7 @@ function Cell({
             </span>
             <span className="mt-1 block h-1 overflow-hidden rounded-full bg-muted">
               <span
-                className={cn("block h-full rounded-full", over ? "bg-destructive" : "bg-muted-foreground")}
+                className={cn("block h-full rounded-full", over ? "bg-destructive" : "tone-dot")}
                 style={{ width: `${over ? 100 : (minutes / capacity) * 100}%` }}
               />
             </span>

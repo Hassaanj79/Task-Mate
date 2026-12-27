@@ -1,8 +1,9 @@
 "use client";
 
+import { PageTitle } from "@/components/app/page-header";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Bot, Check, Code2, Copy, KeyRound, Loader2, Plug, Trash2 } from "lucide-react";
+import { Bot, Check, Code2, Copy, KeyRound, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -93,19 +94,13 @@ export function IntegrationsSettings({
 
   return (
     <div className="space-y-10">
-      <header className="flex items-start gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-          <Plug className="size-5" />
-        </span>
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">Integrations</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {isAdmin
-              ? "Connect AI assistants such as Claude by signing in, or your other apps with a key."
-              : "Connect AI assistants such as Claude to your tasks and the CRM."}
-          </p>
-        </div>
-      </header>
+      <PageTitle
+        text={
+          isAdmin
+            ? "Connect AI assistants such as Claude by signing in, or your other apps with a key."
+            : "Connect AI assistants such as Claude to your tasks and the CRM."
+        }
+      />
 
       {missing.length > 0 && (
         <div

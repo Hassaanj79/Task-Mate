@@ -3,8 +3,10 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Inbox as InboxIcon, ChevronRight, Zap } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { ChevronRight, Zap } from "lucide-react";
+import { EmptyState } from "@/components/app/empty-state";
+import { PageBody, PageHeader } from "@/components/app/page-header";
+import { Chip, listClass } from "@/components/app/section";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { fetchOrgActivity, fetchNotifications } from "@/lib/queries";
 import { markNotificationsRead } from "@/lib/actions/notifications";
@@ -72,52 +74,32 @@ export function InboxView({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center gap-1.5 border-b bg-card px-6 py-2.5">
-        {(
+      <PageHeader
+        nav={(
           [
             ["mentions", "For you"],
             ["all", "All activity"],
           ] as const
         ).map(([id, label]) => (
-          <button
-            key={id}
-            onClick={() => setFilter(id)}
-            className={cn(
-              "rounded-full px-3 py-1 text-[12.5px] font-semibold transition",
-              filter === id
-                ? "bg-accent text-accent-foreground"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
+          <Chip key={id} active={filter === id} onClick={() => setFilter(id)}>
             {label}
-          </button>
+          </Chip>
         ))}
-      </div>
-
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-2xl px-6 py-4">
+      />
+      <PageBody>
           {shown.length === 0 ? (
-            <div className="flex flex-col items-center gap-3.5 py-24 text-center text-muted-foreground">
-              <span className="flex size-16 items-center justify-center rounded-[18px] bg-secondary">
-                <InboxIcon className="size-7" />
-              </span>
-              <div>
-                <p className="text-[15px] font-semibold text-foreground">
-                  You&apos;re all caught up
-                </p>
-                <p className="text-[13px]">No new notifications.</p>
-              </div>
-            </div>
+            <EmptyState title="You're all caught up" text="No new notifications." />
           ) : (
-            shown.map((e) => (
+            <div className={listClass}>
+            {shown.map((e) => (
               <button
                 key={e.id}
                 onClick={() => e.href && router.push(e.href)}
-                className="flex w-full items-start gap-3 rounded-[var(--radius)] px-3 py-3 text-left transition hover:bg-accent"
+                className="flex w-full items-start gap-3 px-4 py-3 text-left transition hover:bg-muted"
               >
-                <Avatar className="size-9">
+                <Avatar className="size-8">
                   <AvatarImage src={e.actor?.avatar_url ?? undefined} />
-                  <AvatarFallback className="text-xs">
+                  <AvatarFallback person={e.actor?.id} className="text-xs">
                     {e.auto ? <Zap className="size-3.5" /> : initials(e.actor?.full_name, e.actor?.email)}
                   </AvatarFallback>
                 </Avatar>
@@ -140,10 +122,10 @@ export function InboxView({
                 </div>
                 <ChevronRight className="mt-1 size-4 text-muted-foreground" />
               </button>
-            ))
+            ))}
+            </div>
           )}
-        </div>
-      </div>
+      </PageBody>
     </div>
   );
 }

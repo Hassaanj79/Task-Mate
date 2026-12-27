@@ -27,9 +27,7 @@ export default async function LabelsPage({
 
   return (
     <SettingsLayout>
-      <div className="mx-auto max-w-3xl px-8 py-8">
-        <LabelsSettings orgId={org.id} orgSlug={orgSlug} labels={rows} />
-      </div>
+      <LabelsSettings orgId={org.id} orgSlug={orgSlug} labels={rows} />
     </SettingsLayout>
   );
 }

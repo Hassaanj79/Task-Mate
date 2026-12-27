@@ -16,6 +16,7 @@ import { ACTIVITY, type About } from "@/lib/crm/labels";
 import type { Activity } from "@/lib/crm/service";
 import type { ActivityType } from "@/lib/crm/types";
 import { relativeTime } from "@/lib/format";
+import { ACTIVITY_TONE } from "@/lib/crm/tones";
 import { cn } from "@/lib/utils";
 
 const ICONS = { note: StickyNote, call: Phone, email: Mail, meeting: Users, task: CalendarClock };
@@ -59,7 +60,9 @@ export function ActivityComposer({ about, onDone }: { about: About; onDone?: () 
               key={t}
               type="button"
               size="sm"
-              variant={t === type ? "secondary" : "ghost"}
+              variant="ghost"
+              data-tone={ACTIVITY_TONE[t]}
+              className={cn("[&_svg]:tone-text", t === type && "tone-soft hover:tone-soft")}
               aria-pressed={t === type}
               onClick={() => setType(t)}
             >
@@ -161,16 +164,20 @@ export function ActivityItem({
           disabled={busy}
           aria-label={a.done ? "Mark as not done" : "Mark as done"}
           aria-pressed={a.done}
+          data-tone={ACTIVITY_TONE.task}
           onClick={() => change({ done: !a.done })}
           className={cn(
             "mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full border transition hover:border-success hover:text-success",
-            a.done ? "border-success bg-success-muted text-success" : "text-transparent",
+            a.done ? "border-success bg-success-muted text-success" : "tone-border border-2 text-transparent",
           )}
         >
           <Check className="size-4" />
         </button>
       ) : (
-        <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary text-muted-foreground">
+        <span
+          data-tone={ACTIVITY_TONE[a.type]}
+          className="tone-soft mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full"
+        >
           <Icon className="size-3.5" />
         </span>
       )}

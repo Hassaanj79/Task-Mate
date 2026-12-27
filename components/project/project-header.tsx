@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ProjectChat } from "@/components/chat/project-chat";
 import { useProject } from "@/components/project/project-context";
-import { ProjectIcon } from "@/components/project/project-icon";
+import { ProjectTile } from "@/components/project/project-icon";
 import { ProjectSwitcher } from "@/components/project/project-switcher";
 import { ProjectDialog } from "@/components/project/project-dialog";
 import { ManageFields } from "@/components/project/manage-fields";
@@ -68,7 +68,7 @@ export function ProjectHeader({
         className={cn(
           "flex shrink-0 items-center gap-1.5 border-b-2 px-1 pb-2 pt-1 text-sm font-medium transition-colors",
           active
-            ? "border-primary text-foreground"
+            ? "border-(--tone) text-foreground"
             : "border-transparent text-muted-foreground hover:text-foreground",
         )}
       >
@@ -79,25 +79,20 @@ export function ProjectHeader({
   };
 
   return (
-    <div className="shrink-0 border-b px-6 pt-4">
-      <div className="flex items-center justify-between gap-3">
+    <header
+      className="tone-wash shrink-0 border-b px-3 pt-3 md:px-5"
+      style={projectColor ? ({ "--tone": projectColor } as React.CSSProperties) : undefined}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex min-w-0 items-center gap-1">
         <button
           type="button"
           onClick={() => writable && setEditOpen(true)}
           disabled={!writable}
           title={writable ? "Rename / edit project" : undefined}
-          className="group flex min-w-0 items-center gap-2.5 text-xl font-semibold tracking-[-0.025em] disabled:cursor-default"
+          className="group flex min-w-0 items-center gap-3 text-lg font-semibold tracking-[-0.02em] disabled:cursor-default"
         >
-          <span
-            className="flex size-7 shrink-0 items-center justify-center rounded-lg"
-            style={{
-              backgroundColor: `color-mix(in oklch, ${projectColor ?? "var(--primary)"} 15%, var(--card))`,
-              color: projectColor ?? undefined,
-            }}
-          >
-            <ProjectIcon icon={projectIcon} className="size-[18px]" />
-          </span>
+          <ProjectTile icon={projectIcon} color={projectColor} className="size-8" />
           <span className="truncate">{projectName}</span>
           {writable && (
             <Pencil className="size-4 shrink-0 text-muted-foreground opacity-0 transition group-hover:opacity-100" />
@@ -143,6 +138,6 @@ export function ProjectHeader({
         {tab(`${base}/forms`, "Forms", <ClipboardList className="size-4" />)}
         <SavedViews base={base} />
       </div>
-    </div>
+    </header>
   );
 }

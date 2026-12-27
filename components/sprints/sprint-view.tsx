@@ -1,10 +1,14 @@
 "use client";
 
+import { EmptyState } from "@/components/app/empty-state";
+import { PageBody, PageHeader } from "@/components/app/page-header";
+import { Lines } from "@/components/app/screen-skeleton";
+import { ToneIcon } from "@/components/app/tone-icon";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Loader2, MoreHorizontal, Plus, X } from "lucide-react";
+import { Check, CheckCircle2, CircleDashed, Hourglass, MoreHorizontal, Plus, Timer, X } from "lucide-react";
 import { toast } from "sonner";
 import { count, planned, shortDay } from "@/components/reports/format";
 import {
@@ -102,29 +106,19 @@ export function SprintView({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-11 shrink-0 items-center gap-2 border-b px-4 md:px-6">
-        <Link href={`/${orgSlug}/sprints`} className="text-sm text-muted-foreground hover:underline">
-          Sprints
-        </Link>
-        <span className="text-muted-foreground">/</span>
-        <h1 className="truncate text-[15.5px] font-semibold tracking-[-0.025em]">
-          {sprint?.name ?? "Sprint"}
-        </h1>
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-5xl space-y-5 px-4 py-6 md:px-6">
+      <PageHeader title={sprint?.name ?? "Sprint"} back={{ href: `/${orgSlug}/sprints`, label: "Sprints" }} />
+      <PageBody width="list">
           {missing ? (
             <Notice>
               Sprints aren&apos;t set up yet. Someone with access to the database needs to apply
               migration 0027.
             </Notice>
           ) : available && !sprint ? (
-            <Notice>
-              This sprint no longer exists.
+            <EmptyState title="This sprint no longer exists">
               <Button asChild variant="outline" size="sm">
                 <Link href={`/${orgSlug}/sprints`}>All sprints</Link>
               </Button>
-            </Notice>
+            </EmptyState>
           ) : sprint && planning.data && capacity.data ? (
             <SprintBody
               sprint={sprint}
@@ -136,12 +130,9 @@ export function SprintView({
           ) : failed ? (
             <Notice>Couldn&apos;t load the sprint. Reload the page to try again.</Notice>
           ) : (
-            <div className="flex justify-center py-24">
-              <Loader2 className="size-5 animate-spin text-muted-foreground" />
-            </div>
+            <Lines />
           )}
-        </div>
-      </div>
+      </PageBody>
     </div>
   );
 }
@@ -258,29 +249,39 @@ function SprintBody({
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Tile
           label="Tasks done"
+          tone="green"
+          icon={<ToneIcon icon={CheckCircle2} />}
           value={`${count(totals.done)} of ${count(totals.tasks)}`}
           note={totals.tasks ? `${Math.round((totals.done / totals.tasks) * 100)}%` : "No tasks yet"}
         />
         <Tile
           label="Estimated work"
+          tone="blue"
+          icon={<ToneIcon icon={Hourglass} />}
           value={totals.minutes ? planned(totals.minutes) : "–"}
           note={totals.minutes ? `${planned(totals.done_minutes)} finished` : "No estimates"}
         />
         {finished ? (
           <Tile
             label="Not finished"
+            tone="slate"
+            icon={<ToneIcon icon={CircleDashed} />}
             value={count(totals.tasks - totals.done)}
             note="Moved on when the sprint ended"
           />
         ) : (
           <Tile
             label="Work left"
+            tone="amber"
+            icon={<ToneIcon icon={Hourglass} />}
             value={planned(left)}
             note={unestimated ? `${plural(unestimated, "task")} without an estimate` : "By the estimates"}
           />
         )}
         <Tile
           label="Time tracked"
+          tone="violet"
+          icon={<ToneIcon icon={Timer} />}
           value={planned(tracked / 60)}
           note="On this sprint's tasks, ever"
         />
@@ -293,7 +294,7 @@ function SprintBody({
           kind="line"
           list={burn.days.map((d) => ({ from: d, to: d }))}
           series={[
-            { name: "Left", color: "var(--chart-1)", values: burn.left.map((n) => (n === null ? null : scale(n))) },
+            { name: "Left", color: "var(--chart-5)", values: burn.left.map((n) => (n === null ? null : scale(n))) },
             { name: "Even pace", color: "var(--muted-foreground)", values: burn.ideal.map(scale), reference: true },
           ]}
           format={(n) =>

@@ -1,5 +1,6 @@
 "use client";
 
+import { PageTitle } from "@/components/app/page-header";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -57,14 +58,7 @@ export function FieldsSettings({
 
   return (
     <div className="space-y-6">
-      <div className="space-y-1.5">
-        <h1 className="text-[21px] font-semibold tracking-[-0.025em]">Fields</h1>
-        <p className="text-[13px] text-muted-foreground">
-          Extra details on tasks, such as a device, a cost or a stage. You fill them in on each task,
-          and any form in the same project can ask for them: open the form and pick the field under
-          “Your task fields”.
-        </p>
-      </div>
+      <PageTitle text="Extra details on tasks, such as a device, a cost or a stage. You fill them in on each task, and any form in the same project can ask for them: open the form and pick the field under “Your task fields”." />
 
       {fields === null ? (
         <p role="alert" className="text-sm text-muted-foreground">

@@ -11,6 +11,7 @@ import { RecordDialog } from "@/components/crm/record-dialog";
 import { Button } from "@/components/ui/button";
 import { deleteRecords, saveRecord } from "@/lib/actions/crm";
 import type { Deal, Stage } from "@/lib/crm/service";
+import { stageTone } from "@/lib/crm/tones";
 import { cn } from "@/lib/utils";
 
 /** What can be done with a record, at the top of its page. */
@@ -68,7 +69,7 @@ export function StageBar({ deal }: { deal: Deal }) {
         {stages.map((s, i) => {
           const done = i < now && deal.stage.kind !== "lost" && s.kind === "open";
           return (
-            <li key={s.id} className="min-w-max flex-1">
+            <li key={s.id} data-tone={stageTone(s, stages)} className="min-w-max flex-1">
               <button
                 type="button"
                 disabled={busy || i === now}
@@ -77,14 +78,8 @@ export function StageBar({ deal }: { deal: Deal }) {
                 className={cn(
                   "flex h-8 w-full items-center justify-center gap-1 rounded-lg px-3 text-xs font-medium whitespace-nowrap transition",
                   i === now
-                    ? {
-                        open: "bg-info text-white dark:text-background",
-                        won: "bg-success text-white dark:text-background",
-                        lost: "bg-foreground text-background",
-                      }[s.kind]
-                    : done
-                      ? "bg-info-muted text-info hover:brightness-95"
-                      : "bg-secondary text-muted-foreground hover:text-foreground",
+                    ? "tone-strong shadow-sm"
+                    : "tone-soft hover:brightness-95",
                 )}
               >
                 {done && <Check className="size-3" />}

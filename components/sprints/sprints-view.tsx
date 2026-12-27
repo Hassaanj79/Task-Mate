@@ -4,7 +4,11 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
+import { EmptyState } from "@/components/app/empty-state";
+import { PageBody, PageHeader } from "@/components/app/page-header";
+import { Lines } from "@/components/app/screen-skeleton";
+import { listClass, Section } from "@/components/app/section";
 import { count, planned } from "@/components/reports/format";
 import { Card, Notice } from "@/components/reports/parts";
 import { Plot } from "@/components/reports/plot";
@@ -12,16 +16,18 @@ import { SprintDialog } from "@/components/sprints/sprint-dialog";
 import { useSprints } from "@/components/sprints/use-sprints";
 import { Button } from "@/components/ui/button";
 import { useToday } from "@/components/views/use-project-view";
+import type { Tone } from "@/lib/crm/tones";
 import { formatDuration } from "@/lib/duration";
 import { fetchSprintTotals, qk } from "@/lib/queries";
 import { sprintDates, sprintState, type SprintState } from "@/lib/sprints";
+import { cn } from "@/lib/utils";
 import type { Sprint, SprintCounts } from "@/lib/database.types";
 
 const EMPTY: SprintCounts = { tasks: 0, done: 0, minutes: 0, done_minutes: 0 };
-const SECTIONS: { state: SprintState; title: string }[] = [
-  { state: "current", title: "Current" },
-  { state: "upcoming", title: "Upcoming" },
-  { state: "finished", title: "Finished" },
+const SECTIONS: { state: SprintState; title: string; tone: Tone }[] = [
+  { state: "current", title: "Current", tone: "violet" },
+  { state: "upcoming", title: "Upcoming", tone: "blue" },
+  { state: "finished", title: "Finished", tone: "green" },
 ];
 
 export function SprintsView({ orgId, orgSlug }: { orgId: string; orgSlug: string }) {
@@ -40,16 +46,18 @@ export function SprintsView({ orgId, orgSlug }: { orgId: string; orgSlug: string
 
   return (
     <div className="flex h-full flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-4xl space-y-6 px-4 py-6 md:px-6">
-          {available && (
-            <div className="flex justify-end">
-              <Button size="sm" onClick={() => setCreating(true)}>
-                <Plus className="size-4" />
-                New sprint
-              </Button>
-            </div>
-          )}
+      <PageHeader
+        text="The work of the next week or two, from any project."
+        action={
+          sprints.length > 0 && (
+            <Button size="sm" onClick={() => setCreating(true)}>
+              <Plus className="size-4" />
+              New sprint
+            </Button>
+          )
+        }
+      />
+      <PageBody>
           {missing ? (
             <Notice>
               Sprints aren&apos;t set up yet. Someone with access to the database needs to apply
@@ -58,27 +66,23 @@ export function SprintsView({ orgId, orgSlug }: { orgId: string; orgSlug: string
           ) : error && !available ? (
             <Notice>Couldn&apos;t load the sprints. Reload the page to try again.</Notice>
           ) : !available ? (
-            <div className="flex justify-center py-24">
-              <Loader2 className="size-5 animate-spin text-muted-foreground" />
-            </div>
+            <Lines />
           ) : sprints.length === 0 ? (
-            <Notice>
-              Plan the next week or two: create a sprint, then add tasks to it from any project.
+            <EmptyState title="No sprints yet" text="Plan the next week or two: create a sprint, then add tasks to it from any project.">
               <Button size="sm" onClick={() => setCreating(true)}>
                 <Plus className="size-4" />
                 New sprint
               </Button>
-            </Notice>
+            </EmptyState>
           ) : (
             <>
-              {SECTIONS.map(({ state, title }) => {
+              {SECTIONS.map(({ state, title, tone }) => {
                 const list = sprints.filter((s) => sprintState(s, today) === state);
                 if (state === "finished") list.reverse();
                 if (list.length === 0) return null;
                 return (
-                  <section key={state} aria-label={title}>
-                    <h2 className="mb-2 text-[13px] font-semibold text-muted-foreground">{title}</h2>
-                    <ul className="divide-y rounded-xl border bg-card">
+                  <Section key={state} title={title} count={list.length} tone={tone}>
+                    <ul className={listClass}>
                       {list.map((s) => (
                         <SprintRow
                           key={s.id}
@@ -89,14 +93,13 @@ export function SprintsView({ orgId, orgSlug }: { orgId: string; orgSlug: string
                         />
                       ))}
                     </ul>
-                  </section>
+                  </Section>
                 );
               })}
               {finished.length > 1 && <Velocity sprints={finished.slice(-10)} />}
             </>
           )}
-        </div>
-      </div>
+      </PageBody>
       {creating && (
         <SprintDialog
           orgId={orgId}
@@ -126,7 +129,7 @@ function SprintRow({
     <li>
       <Link
         href={href}
-        className="flex flex-col gap-2 px-4 py-3 hover:bg-muted/50 sm:flex-row sm:items-center sm:gap-4"
+        className="flex flex-col gap-2 px-4 py-3 hover:bg-muted sm:flex-row sm:items-center sm:gap-4"
       >
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{sprint.name}</span>
@@ -147,8 +150,8 @@ function SprintRow({
               </span>
             )}
           </span>
-          <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-muted">
-            <span className="block h-full rounded-full bg-primary" style={{ width: `${share}%` }} />
+          <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-secondary">
+            <span className={cn("block h-full rounded-full", share === 100 ? "bg-success" : "tone-dot")} style={{ width: `${share}%` }} />
           </span>
         </span>
       </Link>
@@ -175,7 +178,7 @@ function Velocity({ sprints }: { sprints: Sprint[] }) {
       <Plot
         kind="bar"
         label={`${timed ? "Estimated time of finished tasks" : "Finished tasks"} per sprint`}
-        series={[{ name: "finished", color: "var(--chart-1)", values }]}
+        series={[{ name: "finished", color: "var(--chart-5)", values }]}
         axisLabels={sprints.map((s) => (s.name.length > 10 ? `${s.name.slice(0, 9)}…` : s.name))}
         titles={sprints.map((s) => s.name)}
         format={format}

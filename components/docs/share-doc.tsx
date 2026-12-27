@@ -27,7 +27,7 @@ export function Person({ person, size = "size-7" }: { person: Profile | undefine
   return (
     <Avatar className={size} title={displayName(person)}>
       <AvatarImage src={person?.avatar_url ?? undefined} />
-      <AvatarFallback className="text-[10px]">{initials(person?.full_name, person?.email)}</AvatarFallback>
+      <AvatarFallback person={person?.id} className="text-[10px]">{initials(person?.full_name, person?.email)}</AvatarFallback>
     </Avatar>
   );
 }

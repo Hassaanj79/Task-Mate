@@ -1,6 +1,6 @@
 import type { StageKind } from "@/lib/crm/types";
 
-// The colours of the CRM. An element with data-tone="blue" gives the tone-…
+// The colours of the app. An element with data-tone="blue" gives the tone-…
 // classes in globals.css inside it their colour.
 
 export type Tone = "blue" | "violet" | "pink" | "orange" | "amber" | "teal" | "green" | "slate" | "red";
@@ -19,6 +19,56 @@ export const AREA_TONE: Record<string, Tone> = {
   performance: "amber",
   changes: "slate",
 };
+
+/** The same for the screens of Tasks. What the CRM has too, such as reports, looks the same in both. */
+export const TASKS_TONE: Record<string, Tone> = {
+  "": "orange",
+  "my-tasks": "blue",
+  inbox: "pink",
+  goals: "green",
+  sprints: "violet",
+  workload: "amber",
+  reports: "teal",
+  projects: "orange",
+  docs: "blue",
+  forms: "violet",
+  archive: "slate",
+};
+
+export const SETTINGS_TONE: Record<string, Tone> = {
+  profile: "violet",
+  notifications: "pink",
+  general: "slate",
+  members: "blue",
+  integrations: "teal",
+  crm: "green",
+  "crm/fields": "blue",
+  "crm/home": "orange",
+  "crm/routing": "amber",
+  "crm/workflows": "pink",
+  labels: "orange",
+  fields: "blue",
+  automations: "amber",
+  import: "green",
+  chat: "teal",
+};
+
+/** The colour of a screen, from its address. The shell gives it to everything on the page. */
+export function screenTone(path: string): Tone {
+  const [, , area = "", id = "", sub = ""] = path.split("/");
+  if (area === "crm") return AREA_TONE[id] ?? "orange";
+  if (area === "chat") return "teal";
+  if (area === "settings") return SETTINGS_TONE[`${id}/${sub}`] ?? SETTINGS_TONE[id] ?? "slate";
+  return TASKS_TONE[area] ?? "orange";
+}
+
+const PEOPLE: Tone[] = ["blue", "violet", "teal", "amber", "pink", "green", "orange"];
+
+/** Someone's initials have the same colour everywhere. */
+export function personTone(id: string | null | undefined): Tone {
+  if (!id) return "slate";
+  return PEOPLE[(parseInt(id.slice(0, 6), 16) || 0) % PEOPLE.length];
+}
 
 export const ACTIVITY_TONE = { note: "amber", call: "green", email: "blue", meeting: "violet", task: "pink" } as const;
 

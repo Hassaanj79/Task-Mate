@@ -1,5 +1,6 @@
 "use client";
 
+import { PageTitle } from "@/components/app/page-header";
 import { useState, useTransition } from "react";
 import { ArrowDown, ArrowUp, Eye, EyeOff, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -81,17 +82,14 @@ export function FieldSettings({ counts }: { counts: Counts | null }) {
     );
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-semibold">Fields</h1>
-          <p className="text-[13px] text-muted-foreground">
-            What the CRM keeps about each record. Only admins can change this.
-          </p>
-        </div>
-        <Button size="sm" onClick={() => setForm({ field: null })}>
-          <Plus /> Add field
-        </Button>
-      </div>
+      <PageTitle
+        text="What the CRM keeps about each record. Only admins can change this."
+        action={
+          <Button size="sm" onClick={() => setForm({ field: null })}>
+            <Plus /> Add field
+          </Button>
+        }
+      />
 
       <div role="group" aria-label="Fields of" className="flex gap-1 overflow-x-auto border-b">
         {TABS.map((t) => (
@@ -102,7 +100,7 @@ export function FieldSettings({ counts }: { counts: Counts | null }) {
             onClick={() => setTab(t)}
             className={cn(
               "-mb-px border-b-2 px-3 py-2 text-[13.5px] font-medium transition",
-              t === tab ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
+              t === tab ? "border-(--tone) text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
             )}
           >
             {t.label}
