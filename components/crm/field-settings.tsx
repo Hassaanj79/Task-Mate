@@ -22,7 +22,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { addField, deleteField, editField, orderFields } from "@/lib/actions/crm";
-import { allFields, canRequire, storedKey, TYPE_LABEL, type Field } from "@/lib/crm/fields";
+import { allFields, canRequire, sectionsOf, storedKey, TYPE_LABEL, type Field } from "@/lib/crm/fields";
 import { fieldLabel } from "@/lib/crm/labels";
 import type { FieldEntity, FieldFor, FieldType } from "@/lib/crm/types";
 import { cn } from "@/lib/utils";
@@ -124,6 +124,7 @@ export function FieldSettings({ counts }: { counts: Counts | null }) {
                 {f.hidden && <Pill>Hidden</Pill>}
                 {f.applies === "leads" && <Pill>Leads only</Pill>}
                 {f.applies === "others" && <Pill>Not on leads</Pill>}
+                {f.section && <Pill tone="info">{f.section}</Pill>}
               </p>
               <p className="truncate text-xs text-muted-foreground">
                 {TYPE_LABEL[f.type]}
@@ -209,13 +210,15 @@ function Icon({ label, ...props }: { label: string } & React.ComponentProps<type
 }
 
 function FieldDialog({ entity, form, onClose }: { entity: FieldEntity; form: Form; onClose: () => void }) {
-  const { orgSlug } = useCrm();
+  const { orgSlug, fields: rows } = useCrm();
   const { field } = form;
   const [label, setLabel] = useState(field?.label ?? form.label ?? "");
   const [type, setType] = useState<Field["type"]>(field?.type ?? "text");
   const [options, setOptions] = useState(field?.options?.join("\n") ?? "");
   const [required, setRequired] = useState(field?.required ?? false);
   const [applies, setApplies] = useState<FieldFor>(field?.applies ?? "all");
+  const [section, setSection] = useState(field?.section ?? "");
+  const sections = sectionsOf(allFields(entity, rows));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const builtIn = !!field && !field.id;
@@ -229,6 +232,7 @@ function FieldDialog({ entity, form, onClose }: { entity: FieldEntity; form: For
       ...(type === "select" && { options: options.split("\n").map((o) => o.trim()).filter(Boolean) }),
       ...(canRequire({ type }) && !always && { required }),
       ...(entity === "contact" && !always && { applies_to: applies }),
+      ...(section.trim() !== (field?.section ?? "") && { section: section.trim() || null }),
     };
     setBusy(true);
     const result = field
@@ -294,6 +298,14 @@ function FieldDialog({ entity, form, onClose }: { entity: FieldEntity; form: For
               </select>
             </div>
           )}
+          <div className="space-y-1.5">
+            <Label htmlFor="field-section">Section</Label>
+            <Input id="field-section" list="field-sections" maxLength={60} placeholder="Details" value={section} onChange={(e) => setSection(e.target.value)} />
+            <datalist id="field-sections">{sections.map((s) => <option key={s} value={s} />)}</datalist>
+            <p className="text-xs text-muted-foreground">
+              For example Health. Fields with the same section share a card, which you can drag to any side of the page. Empty: with the details.
+            </p>
+          </div>
           {canRequire({ type }) && !always && (
             <div className="flex items-center justify-between gap-4">
               <div>

@@ -116,6 +116,8 @@ export type CrmField = {
   required: boolean;
   hidden: boolean;
   applies_to: FieldFor;
+  /** Migration 0060. */
+  section?: string | null;
   position: number | null;
   created_at: string;
 };

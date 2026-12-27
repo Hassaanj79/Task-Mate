@@ -13,6 +13,11 @@ export function kindFrom(account: Properties | null | undefined): Lifecycle | nu
   return null;
 }
 
+/** Of what was sent, only what the record has nothing for yet: what someone typed is never replaced. */
+export function gapsIn<T extends object>(now: Partial<Record<keyof T, unknown>> | null | undefined, sent: T): Partial<T> {
+  return Object.fromEntries(Object.entries(sent).filter(([key, value]) => value && !now?.[key as keyof T])) as Partial<T>;
+}
+
 /**
  * The kind to give a record now that the account changed, or undefined to leave
  * it. One that isn't what the account made it, was chosen by someone: that stays.

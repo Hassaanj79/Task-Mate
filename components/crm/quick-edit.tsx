@@ -115,15 +115,19 @@ export function StageSelect({ id, stage, onSaved }: One & { stage: Stage }) {
 export function EditableDetails({
   kind,
   record,
+  section,
   onSaved,
 }: {
   kind: FormKind;
   record: FormRecord;
+  /** Only the fields of this section, or null for those without one. Left out: all of them. */
+  section?: string | null;
   onSaved?: () => void;
 }) {
   const crm = useCrm();
   const values = startValues(kind, record, {}, crm);
-  const fields = shownFields(kind, crm.fields, kind === "contact" ? (record as Contact).lifecycle : undefined);
+  const fields = shownFields(kind, crm.fields, kind === "contact" ? (record as Contact).lifecycle : undefined)
+    .filter((f) => section === undefined || f.section?.toLowerCase() === section?.toLowerCase());
   const empty = fields.filter((f) => !values[f.key] && f.type !== "owner" && !f.always).map((f) => f.key);
   // One or two empty fields aren't worth hiding.
   const [all, setAll] = useState(empty.length <= 2);

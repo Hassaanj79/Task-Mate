@@ -2,31 +2,48 @@
 // has their own, kept in a cookie so the page arrives in the right order.
 
 export type RecordKind = "company" | "contact" | "deal";
-/** The cards in the left and the right column. */
-export type Layout = [left: string[], right: string[]];
+/** The cards in the left, middle and right column. */
+export type Layout = [left: string[], middle: string[], right: string[]];
 
 const DEFAULT: Record<RecordKind, Layout> = {
-  company: [["details", "contacts", "deals", "tasks", "chats", "getrepair", "billing", "usage", "stores", "iris", "other"], ["activity"]],
-  contact: [["details", "company", "deals", "tasks", "chats", "other"], ["activity"]],
-  deal: [["details", "company", "contact", "tasks", "chats", "other"], ["activity"]],
+  company: [["details", "billing", "usage", "stores", "iris", "other"], ["activity"], ["contacts", "deals", "tasks", "chats"]],
+  contact: [["details", "other"], ["activity"], ["company", "deals", "tasks", "chats"]],
+  deal: [["details", "other"], ["activity"], ["company", "contact", "tasks", "chats"]],
 };
 
 export const layoutCookie = (kind: RecordKind) => `crm_cards_${kind}`;
 export const layoutText = (layout: Layout) => layout.map((column) => column.join(".")).join("~");
 
-/** The saved order; cards it doesn't know go where they normally are. */
-export function readLayout(kind: RecordKind, text: string): Layout {
-  const usual = DEFAULT[kind];
+const SECTION = "f_";
+/** The card of a section of fields, by a name that fits in the cookie. */
+export function sectionCard(section: string): string {
+  let n = 5381;
+  for (const c of section.trim().toLowerCase()) n = (Math.imul(n, 33) ^ c.codePointAt(0)!) >>> 0;
+  return SECTION + n.toString(36);
+}
+
+/** The saved order; cards it doesn't say anything about go where they normally are, sections of fields at the top right. */
+export function readLayout(kind: RecordKind, text: string, sections: string[] = []): Layout {
+  const usual = DEFAULT[kind].map((column, i) => (i === 2 ? [...sections, ...column] : column));
   const left = new Set(usual.flat());
   const saved = text.split("~");
-  const layout = [0, 1].map((i) => (saved[i] ?? "").split(".").filter((card) => left.delete(card))) as Layout;
+  // From when there were two columns.
+  if (saved.length !== 3) return usual as Layout;
+  const seen = new Set<string>();
+  const layout = saved.map((column) =>
+    column.split(".").filter((card) => {
+      // A section this record doesn't show keeps its place for those that do.
+      if (seen.has(card) || !(left.delete(card) || card.startsWith(SECTION))) return false;
+      seen.add(card);
+      return true;
+    }),
+  ) as Layout;
   // Below the card that's normally above it, wherever that is now.
   usual.forEach((column, i) => column.forEach((card, at) => {
     if (!left.has(card)) return;
-    const above = column[at - 1];
-    const where = above && text ? layout.find((c) => c.includes(above)) : undefined;
-    if (where) where.splice(where.indexOf(above) + 1, 0, card);
-    else layout[i].push(card);
+    const where = at > 0 ? layout.find((c) => c.includes(column[at - 1])) : undefined;
+    if (where) where.splice(where.indexOf(column[at - 1]) + 1, 0, card);
+    else layout[i].unshift(card);
   }));
   return layout;
 }

@@ -1,11 +1,11 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ListTree, Tags } from "lucide-react";
+import { ListChecks, ListTree, Tags } from "lucide-react";
 import { ToneIcon } from "@/components/app/tone-icon";
 import { ActivityComposer, ActivityItem } from "@/components/crm/activities";
 import { ChangeItem } from "@/components/crm/changes";
-import { accountSections } from "@/components/crm/getrepair-account";
+import { AccountTop, accountSections } from "@/components/crm/getrepair-account";
 import { Badge, TextLink } from "@/components/crm/parts";
 import { ReachOut } from "@/components/crm/peek";
 import { EditableDetails, LifecycleSelect } from "@/components/crm/quick-edit";
@@ -19,10 +19,10 @@ import { Related, type RelatedList } from "@/components/crm/related";
 import { shortDay } from "@/components/reports/format";
 import { Card } from "@/components/reports/parts";
 import { dayKey } from "@/lib/dates";
-import { allFields } from "@/lib/crm/fields";
+import { allFields, sectionsOf, shownFields } from "@/lib/crm/fields";
 import { aboutRecord, fieldLabel, money, valueText } from "@/lib/crm/labels";
 import { namesIn, or404, pageNumber, readSearch, type Search } from "@/lib/crm/pages";
-import { layoutCookie } from "@/lib/crm/record-layout";
+import { layoutCookie, sectionCard } from "@/lib/crm/record-layout";
 import {
   fieldRows,
   getCompany,
@@ -36,6 +36,7 @@ import {
   type Contact,
   type Deal,
 } from "@/lib/crm/service";
+import { accountRows, personRows } from "@/lib/crm/account-view";
 import { companyInvoices } from "@/lib/crm/invoices";
 import { tasksOf } from "@/lib/crm/record-tasks";
 import { crmSession } from "@/lib/crm/session";
@@ -132,7 +133,7 @@ async function relatedTo(ctx: ApiContext, { kind, record }: Loaded, base: string
 }
 
 /** What can't be edited here; the empty ones are left out. */
-function facts({ kind, record: r }: Loaded): [label: string, value: React.ReactNode][] {
+function dates({ kind, record: r }: Loaded): [label: string, value: React.ReactNode][] {
   return [
     ...(kind === "deal"
       ? ([
@@ -149,8 +150,8 @@ function facts({ kind, record: r }: Loaded): [label: string, value: React.ReactN
 function Facts({ rows }: { rows: [string, React.ReactNode][] }) {
   return (
     <dl className="text-[13px]">
-      {rows.map(([label, value]) => (
-        <div key={label} className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-2 border-b py-1.5 last:border-0">
+      {rows.map(([label, value], i) => (
+        <div key={i} className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-2 border-b py-1.5 last:border-0">
           <dt className="pt-0.5 text-xs text-muted-foreground">{label}</dt>
           <dd className="break-words">{value}</dd>
         </div>
@@ -178,11 +179,12 @@ export default async function RecordPage({
   const timeline = search.tab === "timeline";
   const link = `${kind}_id` as "company_id";
 
-  const [fields, related, tasks, invoices, activities, changes] = await Promise.all([
+  const [fields, related, tasks, invoices, theirs, activities, changes] = await Promise.all([
     fieldRows(ctx),
     relatedTo(ctx, loaded, base),
     tasksOf(ctx, { [link]: record.id }),
     kind === "company" ? companyInvoices(ctx, record.id) : null,
+    kind === "contact" && record.company ? getCompany(ctx, record.company.id) : null,
     timeline ? null : listActivities(ctx, { [link]: record.id, limit: 50 }),
     timeline
       ? listChanges(ctx, { record_id: record.id, limit: LOG_PAGE, offset: (pageNumber(search) - 1) * LOG_PAGE })
@@ -193,10 +195,15 @@ export default async function RecordPage({
 
   // Hidden fields stay hidden here as well.
   const own = allFields(kind, fields).map((f) => f.prop);
-  const other = fieldSet(
-    Object.fromEntries(Object.entries(record.properties).filter(([name]) => !own.includes(name))),
-  );
-  const account = loaded.kind === "company" ? accountSections(loaded.record.getrepair, invoices) : [];
+  const sections = sectionsOf(shownFields(kind, fields, loaded.kind === "contact" ? loaded.record.lifecycle : undefined));
+  const rest = Object.entries(record.properties).filter(([name]) => !own.includes(name));
+  const synced = (name: string) => kind === "contact" && name.startsWith("getrepair_");
+  const gr = Object.fromEntries(rest.filter(([name]) => synced(name)));
+  const other = fieldSet(Object.fromEntries(rest.filter(([name]) => !synced(name))));
+  // What GetRepair knows is part of the details; the rest of it has cards of its own.
+  const facts = loaded.kind === "company" ? loaded.record.getrepair : theirs?.getrepair;
+  const account = loaded.kind === "company" ? accountSections(facts, invoices).filter((s) => s.name !== "getrepair") : [];
+  const known = loaded.kind === "company" ? accountRows(facts) : loaded.kind === "contact" ? personRows(gr) : [];
 
   const saved = (await cookies()).get(layoutCookie(kind))?.value ?? "";
   // By the names in lib/crm/record-layout.ts.
@@ -204,14 +211,28 @@ export default async function RecordPage({
     details: {
       title: "Details",
       body: (
-        <Card title="Details" subtitle="Click a value to change it" icon={<ToneIcon icon={ListTree} tone="slate" />}>
-          <EditableDetails kind={kind} record={record} />
+        <Card title="Details" subtitle={known.length > 0 || facts ? "Click a value to change it. GetRepair keeps the rest up to date." : "Click a value to change it"} icon={<ToneIcon icon={ListTree} tone="slate" />}>
+          <div className="mb-2 empty:hidden"><AccountTop facts={facts} /></div>
+          <EditableDetails kind={kind} record={record} section={null} />
           <div className="border-t">
-            <Facts rows={facts(loaded)} />
+            <Facts rows={[...known.map((r): [string, React.ReactNode] => [r.label, r.value]), ...dates(loaded)]} />
           </div>
         </Card>
       ),
     },
+    ...Object.fromEntries(
+      sections.map((name) => [
+        sectionCard(name),
+        {
+          title: name,
+          body: (
+            <Card title={name} icon={<ToneIcon icon={ListChecks} tone="teal" />}>
+              <EditableDetails kind={kind} record={record} section={name} />
+            </Card>
+          ),
+        },
+      ]),
+    ),
     ...Object.fromEntries(
       related.map((l) => [l.title.toLowerCase(), { title: l.title, body: <Related list={l} /> }]),
     ),
@@ -316,7 +337,13 @@ export default async function RecordPage({
         </div>
         {loaded.kind === "deal" && <StageBar deal={loaded.record} />}
       </header>
-      <RecordCards key={kind} kind={kind} saved={saved} cards={cards} />
+      <RecordCards
+        key={kind}
+        kind={kind}
+        saved={saved}
+        cards={cards}
+        sections={sections.map(sectionCard)}
+      />
     </div>
   );
 }

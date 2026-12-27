@@ -3,7 +3,8 @@ import { requireWrite, type ApiContext } from "@/lib/api/auth";
 import { ApiError, fromDb, invalid, notFound } from "@/lib/api/errors";
 import { listMembers, UUID } from "@/lib/api/service";
 import { allFields, canRequire, storedKey, type Field } from "@/lib/crm/fields";
-import { nextKind } from "@/lib/crm/standing";
+import { storePhone } from "@/lib/crm/account-view";
+import { gapsIn, nextKind } from "@/lib/crm/standing";
 import { activityNews, recordNews } from "@/lib/crm/news";
 import { dayToTimestamp } from "@/lib/dates";
 import type {
@@ -265,6 +266,7 @@ export async function listFields(ctx: ApiContext) {
         required: f.required ?? false,
         hidden: f.hidden ?? false,
         applies_to: f.applies ?? "all",
+        section: f.section ?? null,
       })),
     ),
   };
@@ -791,6 +793,7 @@ export async function createCompany(ctx: ApiContext, input: CompanyInput) {
   await refuseTakenDomain(ctx, domain);
   const row = {
     ...blankToNull(fields),
+    ...(!fields.phone && { phone: storePhone(fields.getrepair) }),
     domain,
     properties: mergeProperties({}, properties),
     owner_id,
@@ -812,6 +815,8 @@ export async function updateCompany(ctx: ApiContext, id: string, input: CompanyP
   if (domain !== before.domain) await refuseTakenDomain(ctx, domain, before.id);
   await changed(ctx, "crm_companies", id, "Company", {
     ...blankToNull(fields),
+    // What GetRepair knows fills a gap in the details, but never replaces anything.
+    ...(fields.phone === undefined && !before.phone && { phone: storePhone(fields.getrepair) }),
     domain,
     properties: mergeProperties(before.properties, properties),
     owner_id,
@@ -887,9 +892,11 @@ export async function saveCustomer(ctx: ApiContext, input: CustomerInput) {
     const lifecycle = nextKind(now, was, account);
     return lifecycle && { lifecycle };
   };
+  const { address, city, state, zip, country, industry } = input;
+  const gaps = gapsIn(company, { phone: input.company_phone, address, city, state, zip, country, industry });
   company = company
-    ? await updateCompany(ctx, company.id, { getrepair_org_id: input.account_id, getrepair: account, ...kind(company.lifecycle, before) })
-    : await createCompany(ctx, { name: input.company ?? input.name ?? email, getrepair_org_id: input.account_id, getrepair: account, ...kind(null, null) });
+    ? await updateCompany(ctx, company.id, { ...gaps, getrepair_org_id: input.account_id, getrepair: account, ...kind(company.lifecycle, before) })
+    : await createCompany(ctx, { name: input.company ?? input.name ?? email, ...gaps, getrepair_org_id: input.account_id, getrepair: account, ...kind(null, null) });
 
   const [first, ...last] = input.name?.split(/\s+/) ?? [];
   const named = { ...(first && { first_name: first.slice(0, 120) }), ...(last.length && { last_name: last.join(" ").slice(0, 120) }) };

@@ -86,6 +86,34 @@ export function invoicesIn(text: string): Invoice[] | null {
   return list.every((i) => i !== null) ? list.sort((a, b) => b.issued_on.localeCompare(a.issued_on)) : null;
 }
 
+/** What the GetRepair app says about one person, from their getrepair_… fields; the others are left alone. */
+export function personRows(properties: Properties, today = todayKey()): Row[] {
+  const on = (v: string) => `${date(dayKey(v), { month: "short", day: "numeric", year: "numeric" })}, ${away(dayKey(v), today)}`;
+  const KNOWN: Record<string, [label: string, show?: (value: string) => string]> = {
+    role: ["Role", (v) => spaced(v.toLowerCase())],
+    active: ["Can sign in"],
+    stores: ["Works at"],
+    last_login: ["Last login", (v) => (/^\d{4}-\d\d-\d\d/.test(v) ? on(v) : v)],
+    logins_30d: ["Logins", (v) => `${v} in 30 days`],
+    active_days_30d: ["Active days", (v) => `${v} in 30 days`],
+    login_history: ["Login history"],
+    user_id: ["GetRepair user ID"],
+  };
+  const order = Object.keys(KNOWN);
+  const at = (key: string) => (order.includes(key) ? order.indexOf(key) : order.length);
+  return Object.entries(properties)
+    .filter(([key, value]) => key.startsWith("getrepair_") && value !== null && value !== "")
+    .map(([key, value]) => [bare(key), valueText(value)] as const)
+    .sort(([a], [b]) => at(a) - at(b))
+    .map(([key, value]) => (key in KNOWN ? { label: KNOWN[key][0], value: KNOWN[key][1]?.(value) ?? value } : { label: fieldLabel(key), value }));
+}
+
+/** The phone number of the first store, for a company without one. */
+export function storePhone(facts: Properties | null | undefined): string | undefined {
+  const phone = typeof facts?.stores === "string" ? storesIn(facts.stores).find((s) => s.phone)?.phone : null;
+  return phone && phone.length <= 60 ? phone : undefined;
+}
+
 export function accountView(facts: Properties | null | undefined, today = todayKey()): AccountView {
   const left = new Map<string, unknown>();
   for (const [key, value] of Object.entries(facts ?? {}))
@@ -130,7 +158,8 @@ export function accountView(facts: Properties | null | undefined, today = todayK
   const cancels = yes("cancels_at_period_end");
   const grace = day("grace_until");
   const active = yes("account_active");
-  const risk = yes("at_risk");
+  // The team judges that itself, in fields of its own.
+  left.delete("at_risk");
   const card = yes("card_on_file");
   const onboarded = yes("onboarding_completed");
   const offer = text("open_offer");
@@ -150,7 +179,6 @@ export function accountView(facts: Properties | null | undefined, today = todayK
     const n = days(today, trialEnd);
     say(n <= 7 || trialSoon ? "amber" : "blue", `Trial ${n < 0 ? "ended" : "ends"} ${on(trialEnd)}, ${away(trialEnd, today)}`);
   } else if (trial && trialSoon) say("amber", "The trial ends soon");
-  if (risk) say("amber", "Marked at risk by GetRepair");
   if (trialIdle) say("amber", "Not using the trial");
   if (card === false && !gone) say("amber", "No card on file");
   if (onboarded === false && !gone) say("amber", "Setup isn't finished");
@@ -227,7 +255,6 @@ export function accountView(facts: Properties | null | undefined, today = todayK
       ["Trial ended", !trial && trialEnd && trialEnd < today && on(trialEnd)],
       ["Trial ends", trialEnd && (trial || trialEnd >= today) && on(trialEnd)],
       ["Access", active === null ? null : active ? "On" : "Switched off"],
-      ["Risk", risk === null ? null : risk ? "At risk" : "None"],
       ["Setup", onboarded === null ? null : onboarded ? "Finished" : "Not finished"],
     ),
     links: [
@@ -236,4 +263,10 @@ export function accountView(facts: Properties | null | undefined, today = todayK
     ],
     more: [...left].map(([key, value]) => ({ label: fieldLabel(key), value: valueText(value) })),
   };
+}
+
+/** The account's own facts, to go with a company's details. */
+export function accountRows(facts: Properties | null | undefined): Row[] {
+  const { account, more } = accountView(facts);
+  return [...account, ...more];
 }

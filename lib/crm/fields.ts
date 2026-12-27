@@ -19,6 +19,8 @@ export type Field = {
   hidden?: boolean;
   /** For contacts: everyone, only leads, or only the others. */
   applies?: FieldFor;
+  /** The card it's in on the record's page; without one, the details. */
+  section?: string;
   /** Set on the workspace's own fields. */
   id?: string;
   renamed?: boolean;
@@ -98,6 +100,7 @@ export function allFields(entity: FieldEntity, rows: CrmField[]): Field[] {
       const field: Field = {
         ...f,
         applies: r?.applies_to ?? "all",
+        section: r?.section?.trim() || undefined,
         ...(r?.label && { label: r.label, renamed: true }),
         required: f.required || (r?.required ?? false),
         hidden: !f.locked && (r?.hidden ?? false),
@@ -118,6 +121,7 @@ export function allFields(entity: FieldEntity, rows: CrmField[]): Field[] {
           required: r.required,
           hidden: r.hidden,
           applies: r.applies_to,
+          section: r.section?.trim() || undefined,
           wide: r.type === "area",
           always: true,
         } satisfies Field,
@@ -133,6 +137,13 @@ export function shownFields(entity: FieldEntity, rows: CrmField[], lifecycle?: s
       !f.hidden &&
       (lifecycle === undefined || f.applies === "all" || (f.applies === "leads") === (lifecycle === "lead")),
   );
+}
+
+/** The sections these fields are in, in order. The same name in other capitals is the same section. */
+export function sectionsOf(fields: Field[]): string[] {
+  const names = new Map<string, string>();
+  for (const { section } of fields) if (section && !names.has(section.toLowerCase())) names.set(section.toLowerCase(), section);
+  return [...names.values()];
 }
 
 /** What the database knows a field by. */

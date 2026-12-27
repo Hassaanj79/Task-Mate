@@ -88,6 +88,7 @@ export default async function DevelopersPage() {
                 <li>It finds the <strong>contact</strong> by email address, or adds one.</li>
                 <li>It finds the <strong>company</strong> by your account ID, or adds one, and links the contact to it.</li>
                 <li>It saves the plan, the status and any details you send with the company.</li>
+                <li>It fills empty fields, such as the phone number and address. What your team typed is never replaced.</li>
               </ul>
               <P>Sending the same customer again is safe: it updates them and doesn&apos;t make a second one.</P>
             </Part>
@@ -161,7 +162,7 @@ export default async function DevelopersPage() {
 
             <Part id="where" title="Where it shows">
               <ul className="max-w-[65ch] list-disc space-y-1.5 pl-5">
-                <li><strong>CRM:</strong> on the company&apos;s page, in the sections <strong>Account details</strong>, <strong>Billing</strong>, <strong>Usage</strong>, <strong>Users and stores</strong> and <strong>Iris AI</strong>. Invoices are under Billing.</li>
+                <li><strong>CRM:</strong> on the company&apos;s page, under <strong>Details</strong>, and in the sections <strong>Billing</strong>, <strong>Usage</strong>, <strong>Users and stores</strong> and <strong>Iris AI</strong>. Invoices are under Billing.</li>
                 <li><strong>Support:</strong> beside a chat, in the same sections, when the visitor is linked to that contact. That happens by itself when the email address is the same.</li>
               </ul>
               <P>The status also decides what the contact and the company are in the CRM:</P>

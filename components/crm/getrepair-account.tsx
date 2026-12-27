@@ -35,25 +35,7 @@ export function accountSections(
       name: "getrepair", title: "Account details", subtitle: "Kept up to date by the GetRepair app", icon: UserRoundCog, tone: "orange",
       body: (
         <Body>
-          {(plan || status || a.links.length > 0) && (
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              {plan && <span className="text-base font-semibold tracking-tight">{plan}</span>}
-              {status && <Pill tone={statusTone(status)}>{statusText(status)}</Pill>}
-              <span className="ml-auto flex gap-3">{a.links.map((l) => <Out key={l.label} href={l.href}>{l.label}</Out>)}</span>
-            </div>
-          )}
-          {a.notices.length > 0 && (
-            <ul aria-label="Good to know" className="space-y-1.5">
-              {a.notices.map(({ tone, text }) => {
-                const Icon = ICON[tone];
-                return (
-                  <li key={text} data-tone={tone} className="tone-soft flex items-start gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium">
-                    <Icon className="mt-px size-3.5 shrink-0" aria-hidden /><span className="min-w-0 break-words">{text}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+          <AccountTop facts={facts} sets={sets} />
           <Rows rows={a.account} />
           {a.more.length > 0 && <Sub title="More"><Rows rows={a.more} /></Sub>}
         </Body>
@@ -118,6 +100,37 @@ export function accountSections(
     a.iris.length > 0 && { name: "iris", title: "Iris AI", subtitle: "Spending against the limit", icon: Sparkles, tone: "pink", body: <Body><Meters list={a.iris} /></Body> },
   ];
   return sections.filter((s) => s !== false);
+}
+
+/** The plan, how it stands and what needs attention. */
+export function AccountTop({ facts, sets = [facts] }: { facts: Properties | null | undefined; sets?: Parameters<typeof factOf>[0] }) {
+  const plan = factOf(sets, PLAN);
+  const status = factOf(sets, STATUS);
+  const a = accountView(facts);
+  if (!plan && !status && !a.links.length && !a.notices.length) return null;
+  return (
+    <div className="space-y-3 text-[13px]">
+      {(plan || status || a.links.length > 0) && (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          {plan && <span className="text-base font-semibold tracking-tight">{plan}</span>}
+          {status && <Pill tone={statusTone(status)}>{statusText(status)}</Pill>}
+          <span className="ml-auto flex gap-3">{a.links.map((l) => <Out key={l.label} href={l.href}>{l.label}</Out>)}</span>
+        </div>
+      )}
+      {a.notices.length > 0 && (
+        <ul aria-label="Good to know" className="space-y-1.5">
+          {a.notices.map(({ tone, text }) => {
+            const Icon = ICON[tone];
+            return (
+              <li key={text} data-tone={tone} className="tone-soft flex items-start gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium">
+                <Icon className="mt-px size-3.5 shrink-0" aria-hidden /><span className="min-w-0 break-words">{text}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
 }
 
 const Body = ({ children }: { children: React.ReactNode }) => <div className="space-y-3 text-[13px]">{children}</div>;

@@ -120,6 +120,7 @@ export const crmSchemas = {
     required: { type: "boolean" },
     hidden: { type: "boolean" },
     applies_to: { type: "string", enum: ["all", "leads", "others"] },
+    section: text,
   }),
   CrmOverview: object({
     pipelines: list(

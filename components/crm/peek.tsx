@@ -8,6 +8,7 @@ import { ActivityComposer, ActivityItem } from "@/components/crm/activities";
 import { useCrm } from "@/components/crm/crm-context";
 import type { FormKind, FormRecord } from "@/components/crm/fields";
 import { Badge } from "@/components/crm/parts";
+import { AccountTop } from "@/components/crm/getrepair-account";
 import { EditableDetails, LifecycleSelect, phoneLink, StageSelect, webLink } from "@/components/crm/quick-edit";
 import { RecordChats } from "@/components/crm/record-chats";
 import { RecordTasksCard } from "@/components/crm/record-tasks";
@@ -130,6 +131,7 @@ function Peek({ kind, id, onClose }: Target & { onClose: () => void }) {
         </div>
       </div>
       <div className="space-y-5 p-5">
+        {kind === "company" && <AccountTop facts={(record as Company).getrepair} />}
         <EditableDetails kind={kind} record={record} onSaved={reload} />
         {tasks && <RecordTasksCard plain kind={kind} record={record} tasks={tasks} onChanged={reload} />}
         {who && <RecordChats plain who={who} />}

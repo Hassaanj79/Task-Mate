@@ -130,6 +130,13 @@ export const customerInput = z.strictObject({
   name: z.string().trim().min(1).max(240).optional().describe("The person's full name. Fills an empty name, never replaces one."),
   phone: contactFields.phone.optional().describe("The person's phone number. Fills an empty one, never replaces one."),
   company: companyFields.name.optional().describe("Name of the business. Only used when the company is added."),
+  company_phone: companyFields.phone.optional().describe("The business's phone number. This and the address fill empty fields in the company's details, and never replace what's there."),
+  address: companyFields.address.optional().describe("Street and number."),
+  city: companyFields.city.optional(),
+  state: companyFields.state.optional(),
+  zip: companyFields.zip.optional(),
+  country: companyFields.country.optional(),
+  industry: companyFields.industry.optional(),
   plan: z.string().trim().max(200).nullable().optional().describe("The plan they're on, e.g. Pro. null when they have none."),
   status: z.string().trim().max(200).nullable().optional().describe("How the account stands, e.g. active, trialing, past_due or cancelled. null when unknown."),
   details: z.record(z.string().min(1).max(100), scalar).optional().describe("Anything else to show, e.g. {\"mrr\": 99, \"trial_end\": \"2026-01-31\"}. Only what's sent changes; null removes."),
@@ -195,6 +202,8 @@ const fieldChoices = {
   required: z.boolean().optional(),
   hidden: z.boolean().optional(),
   applies_to: z.enum(["all", "leads", "others"]).optional(),
+  /** The card it's in on the record's page; null for the details. */
+  section: z.string().trim().min(1).max(60).nullable().optional(),
 };
 const entity = z.enum(["company", "contact", "deal"]);
 export const fieldInput = z.strictObject({
