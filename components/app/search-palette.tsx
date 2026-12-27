@@ -113,7 +113,7 @@ export function SearchPalette() {
 
         {!query && (
           <CommandGroup heading="Quick actions">
-            <CommandItem value="qa-projects" onSelect={() => go(`/${activeSlug}`)}>
+            <CommandItem value="qa-projects" onSelect={() => go(`/${activeSlug}/projects`)}>
               <FolderKanban className="size-4 text-muted-foreground" />
               Go to projects
             </CommandItem>

@@ -18,6 +18,7 @@ import {
   updateTaskInput,
 } from "@/lib/api/schemas";
 import { addCrmTools } from "@/lib/crm/mcp";
+import { resourceMetadataUrl } from "@/lib/api/oauth";
 import { APP_NAME } from "@/lib/brand";
 
 const task = { task_id: id };
@@ -204,7 +205,13 @@ export async function handleMcp(
       { jsonrpc: "2.0", id: null, error: { code: -32001, message: error.message } },
       {
         status: error.status,
-        headers: error.status === 401 ? { "WWW-Authenticate": "Bearer" } : undefined,
+        // Tells the client where to sign in.
+        headers:
+          error.status === 401
+            ? {
+                "WWW-Authenticate": `Bearer ${request.headers.has("authorization") ? 'error="invalid_token", ' : ""}resource_metadata="${resourceMetadataUrl(origin)}"`,
+              }
+            : undefined,
       },
     );
   }

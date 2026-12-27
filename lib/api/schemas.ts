@@ -73,12 +73,20 @@ const taskFields = {
     .describe("Finishing the task creates the next one. Not for subtasks. null stops it."),
 };
 
+/** A record of the CRM, which guests don't have. */
+const crmRecord = {
+  company_id: id.optional().describe("Id of a CRM company."),
+  contact_id: id.optional().describe("Id of a CRM contact."),
+  deal_id: id.optional().describe("Id of a CRM deal."),
+};
+
 export const createTaskInput = z
   .strictObject({
     project_id: id.optional().describe("Required unless parent_id is given."),
     parent_id: id.optional().describe("Creates a subtask of this task."),
     ...z.object(taskFields).partial().shape,
     title: taskFields.title,
+    ...crmRecord,
   });
 
 export const updateTaskInput = z.strictObject(taskFields).partial();
@@ -95,6 +103,7 @@ export const listTasksInput = z.strictObject({
   label: z.string().min(1).optional().describe("Label name or id."),
   sprint: z.string().min(1).optional().describe('Sprint name or id, "current" or "none".'),
   priority: z.enum(PRIORITY).optional(),
+  type: z.enum(TYPE).optional(),
   due_from: day.optional().describe("Due on or after this day (YYYY-MM-DD)."),
   due_to: day.optional().describe("Due on or before this day (YYYY-MM-DD)."),
   updated_since: z.iso
@@ -103,6 +112,8 @@ export const listTasksInput = z.strictObject({
     .optional()
     .describe("Changed at or after this time, e.g. 2026-01-31T09:00:00Z."),
   q: z.string().trim().min(1).max(200).optional().describe("Text in the title."),
+  ...crmRecord,
+  in_crm: z.boolean().or(z.stringbool()).optional().describe("true: only tasks linked to the CRM, with what they're linked to."),
   include_archived: z.boolean().or(z.stringbool()).optional(),
   sort: z
     .enum(["newest", "oldest", "updated", "due", "priority"])

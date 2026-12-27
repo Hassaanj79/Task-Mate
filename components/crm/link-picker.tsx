@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { ChevronsUpDown, X } from "lucide-react";
-import { useCrm } from "@/components/crm/crm-context";
+import { useParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Command, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { lookUp } from "@/lib/actions/crm";
+import { findTasks } from "@/lib/actions/crm-links";
 
 export type Linked = { id: string; name: string } | null;
 
@@ -22,26 +23,7 @@ export function LinkPicker({
   onChange: (value: Linked) => void;
   label: string;
 }) {
-  const { orgSlug } = useCrm();
   const [open, setOpen] = useState(false);
-  const [q, setQ] = useState("");
-  const [found, setFound] = useState<{ id: string; name: string; note: string }[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    let current = true;
-    const timer = setTimeout(async () => {
-      const result = await lookUp(orgSlug, kind, q);
-      if (!current) return;
-      setError(result.error);
-      setFound(result.error === null ? result.data : []);
-    }, 200);
-    return () => {
-      current = false;
-      clearTimeout(timer);
-    };
-  }, [open, q, kind, orgSlug]);
 
   return (
     <div className="flex min-w-0 gap-1">
@@ -60,30 +42,13 @@ export function LinkPicker({
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-72 p-0" align="start">
-          {/* The database does the searching, not the list. */}
-          <Command shouldFilter={false}>
-            <CommandInput placeholder="Search…" value={q} onValueChange={setQ} />
-            <CommandList>
-              {found?.map((r) => (
-                <CommandItem
-                  key={r.id}
-                  value={r.id}
-                  onSelect={() => {
-                    onChange({ id: r.id, name: r.name });
-                    setOpen(false);
-                  }}
-                >
-                  <span className="truncate">{r.name}</span>
-                  <span className="ml-auto max-w-32 truncate text-xs text-muted-foreground">{r.note}</span>
-                </CommandItem>
-              ))}
-              {(!found || found.length === 0) && (
-                <p className="py-6 text-center text-sm text-muted-foreground">
-                  {error ?? (found ? "Nothing found." : "Searching…")}
-                </p>
-              )}
-            </CommandList>
-          </Command>
+          <RecordSearch
+            kind={kind}
+            onPick={(r) => {
+              onChange(r);
+              setOpen(false);
+            }}
+          />
         </PopoverContent>
       </Popover>
       {value && (
@@ -98,5 +63,56 @@ export function LinkPicker({
         </Button>
       )}
     </div>
+  );
+}
+
+type Found = { id: string; name: string; note: string };
+
+/** Finds a company, contact, deal or task by name, email and so on. */
+export function RecordSearch({
+  kind,
+  onPick,
+}: {
+  kind: "company" | "contact" | "deal" | "task";
+  onPick: (record: { id: string; name: string }) => void;
+}) {
+  // Also used in the task window, outside the CRM.
+  const { orgSlug } = useParams<{ orgSlug: string }>();
+  const [q, setQ] = useState("");
+  const [found, setFound] = useState<Found[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let current = true;
+    const timer = setTimeout(async () => {
+      const result = await (kind === "task" ? findTasks(orgSlug, q) : lookUp(orgSlug, kind, q));
+      if (!current) return;
+      setError(result.error);
+      setFound(result.error === null ? result.data : []);
+    }, 200);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [q, kind, orgSlug]);
+
+  return (
+    // The database does the searching, not the list.
+    <Command shouldFilter={false}>
+      <CommandInput autoFocus placeholder="Search…" value={q} onValueChange={setQ} />
+      <CommandList>
+        {found?.map((r) => (
+          <CommandItem key={r.id} value={r.id} onSelect={() => onPick({ id: r.id, name: r.name })}>
+            <span className="truncate">{r.name}</span>
+            <span className="ml-auto max-w-32 truncate text-xs text-muted-foreground">{r.note}</span>
+          </CommandItem>
+        ))}
+        {(!found || found.length === 0) && (
+          <p className="py-6 text-center text-sm text-muted-foreground">
+            {error ?? (found ? "Nothing found." : "Searching…")}
+          </p>
+        )}
+      </CommandList>
+    </Command>
   );
 }

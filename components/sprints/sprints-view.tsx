@@ -4,8 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { IterationCw, Loader2, Plus } from "lucide-react";
-import { Topbar } from "@/components/app/topbar";
+import { Loader2, Plus } from "lucide-react";
 import { count, planned } from "@/components/reports/format";
 import { Card, Notice } from "@/components/reports/parts";
 import { Plot } from "@/components/reports/plot";
@@ -41,20 +40,16 @@ export function SprintsView({ orgId, orgSlug }: { orgId: string; orgSlug: string
 
   return (
     <div className="flex h-full flex-col">
-      <Topbar
-        title="Sprints"
-        icon={<IterationCw className="size-[19px] text-muted-foreground" />}
-        right={
-          available && (
-            <Button size="sm" onClick={() => setCreating(true)}>
-              <Plus className="size-4" />
-              New sprint
-            </Button>
-          )
-        }
-      />
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-4xl space-y-6 px-4 py-6 md:px-6">
+          {available && (
+            <div className="flex justify-end">
+              <Button size="sm" onClick={() => setCreating(true)}>
+                <Plus className="size-4" />
+                New sprint
+              </Button>
+            </div>
+          )}
           {missing ? (
             <Notice>
               Sprints aren&apos;t set up yet. Someone with access to the database needs to apply

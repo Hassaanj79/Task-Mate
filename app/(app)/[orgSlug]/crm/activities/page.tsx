@@ -1,7 +1,8 @@
 import { ActivitiesScreen } from "@/components/crm/activities-screen";
-import type { Filter } from "@/components/crm/filters";
+import type { Filter, Preset } from "@/components/crm/toolbar";
+import { todayKey } from "@/lib/dates";
 import { ACTIVITY, PAGE_SIZE } from "@/lib/crm/labels";
-import { accepted, loadViews, orEmpty, ownerFilter, pageNumber, readSearch, type Search } from "@/lib/crm/pages";
+import { accepted, addedFilter, loadViews, orEmpty, ownerFilter, pageNumber, readSearch, type Search } from "@/lib/crm/pages";
 import { listActivitiesInput, type ListActivities } from "@/lib/crm/schemas";
 import { listActivities } from "@/lib/crm/service";
 import { crmSession } from "@/lib/crm/session";
@@ -32,17 +33,25 @@ export default async function ActivitiesPage({
   ]);
   const filters: Filter[] = [
     { key: "type", label: "Type", options: Object.entries(ACTIVITY).map(([value, label]) => ({ value, label })) },
-    {
-      key: "done",
-      label: "Follow-ups",
-      options: [
-        { value: "false", label: "To do" },
-        { value: "true", label: "Done" },
-      ],
-    },
     owner,
-    { key: "due_to", label: "Due on or before" },
-    { key: "created_from", label: "Added since" },
+    addedFilter(),
   ];
-  return <ActivitiesScreen activities={data} total={total} page={page} filters={filters} views={views} />;
+  const today = todayKey();
+  const presets: Preset[] = [
+    { label: "All", params: {} },
+    { label: "My to-dos", params: { done: "false", owner: "me" } },
+    { label: "Due", params: { done: "false", due_to: today } },
+    { label: "Everyone's to-dos", params: { done: "false" } },
+    { label: "Done", params: { done: "true" } },
+  ];
+  return (
+    <ActivitiesScreen
+      activities={data}
+      total={total}
+      page={page}
+      filters={filters}
+      presets={presets}
+      views={views}
+    />
+  );
 }

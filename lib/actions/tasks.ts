@@ -6,7 +6,7 @@ import { POSITION_STEP } from "@/lib/constants";
 import { emitEvent } from "@/lib/automation/engine";
 import { emailTaskChanges, emailTaskCreated, snapshotTasks } from "@/lib/email/task-emails";
 import { dayKey, dayToTimestamp } from "@/lib/dates";
-import type { TaskPriority, TaskType } from "@/lib/database.types";
+import type { FieldValue, TaskPriority, TaskType } from "@/lib/database.types";
 
 const EDITABLE_FIELDS = new Set([
   "title",
@@ -49,16 +49,31 @@ export async function createTask(input: {
     priority?: TaskPriority;
     assignee_id?: string;
     label_id?: string;
+    /** The first one is the main assignee. */
+    assignee_ids?: string[];
+    label_ids?: string[];
+    description?: unknown;
     start_date?: string;
     due_date?: string;
     sprint_id?: string;
     field?: { id: string; value: string | boolean };
+    /** Custom fields by id. */
+    fields?: Record<string, FieldValue>;
   };
 }) {
   const user = await requireUser();
   const supabase = await createClient();
   const title = input.title.trim();
   if (!title) return { error: "Title is required." };
+
+  const { priority, start_date, due_date, sprint_id, field, description } = input.preset ?? {};
+  const assignees = [...new Set(input.preset?.assignee_ids ?? [])];
+  const assignee_id = input.preset?.assignee_id ?? assignees[0];
+  const labels = [...new Set(input.preset?.label_ids ?? [])];
+  if (input.preset?.label_id && !labels.includes(input.preset.label_id))
+    labels.push(input.preset.label_id);
+  if (start_date && due_date && dayKey(start_date) > dayKey(due_date))
+    return { error: "The start date can't be after the due date." };
 
   // Place at the bottom of the target column (or of the parent's subtasks).
   let position = POSITION_STEP;
@@ -77,7 +92,6 @@ export async function createTask(input: {
     if (last) position = Number(last.position) + POSITION_STEP;
   }
 
-  const { priority, assignee_id, label_id, start_date, due_date, sprint_id, field } = input.preset ?? {};
   const { data, error } = await supabase
     .from("tasks")
     .insert({
@@ -86,6 +100,7 @@ export async function createTask(input: {
       ...(start_date && { start_date: dayKey(start_date) }),
       ...(due_date && { due_date: dayToTimestamp(due_date) }),
       ...(sprint_id && { sprint_id }),
+      ...(description ? { description: description as never } : {}),
       org_id: input.orgId,
       project_id: input.projectId,
       status_id: input.statusId,
@@ -98,26 +113,45 @@ export async function createTask(input: {
     .single();
 
   if (error || !data) return { error: error?.message ?? "Could not create task." };
-  if (label_id) {
-    // Before the event, so automations see it. The task exists either way.
+  // Before the event, so automations and the email see them. The task exists
+  // either way, so what didn't save is reported rather than failing.
+  const unsaved: string[] = [];
+  if (labels.length > 0) {
     const { error: labelError } = await supabase
       .from("task_labels")
-      .insert({ task_id: data.id, label_id, org_id: input.orgId });
-    if (labelError) console.error("createTask: label not attached", labelError.message);
+      .insert(labels.map((label_id) => ({ task_id: data.id, label_id, org_id: input.orgId })));
+    if (labelError) {
+      console.error("createTask: label not attached", labelError.message);
+      unsaved.push("type");
+    }
   }
-  if (field) {
-    const { error: fieldError } = await supabase.from("custom_field_values").insert({
-      task_id: data.id,
-      field_id: field.id,
-      org_id: input.orgId,
-      value: field.value,
-    });
-    if (fieldError) console.error("createTask: field not set", fieldError.message);
+  const others = assignees.filter((id) => id !== assignee_id);
+  if (others.length > 0) {
+    const { error: assigneeError } = await supabase
+      .from("task_assignees")
+      .insert(others.map((user_id) => ({ task_id: data.id, user_id, org_id: input.orgId })));
+    if (assigneeError) {
+      console.error("createTask: assignees not added", assigneeError.message);
+      unsaved.push("other assignees");
+    }
+  }
+  const values = Object.entries({
+    ...input.preset?.fields,
+    ...(field && { [field.id]: field.value }),
+  });
+  if (values.length > 0) {
+    const { error: fieldError } = await supabase.from("custom_field_values").insert(
+      values.map(([field_id, value]) => ({ task_id: data.id, field_id, org_id: input.orgId, value })),
+    );
+    if (fieldError) {
+      console.error("createTask: fields not set", fieldError.message);
+      unsaved.push("custom fields");
+    }
   }
   await logActivity(supabase, input.orgId, data.id, user.id, "created");
   await emitEvent(supabase, { taskId: data.id, type: "task_created", actorId: user.id });
   emailTaskCreated(supabase, user.id, data.id);
-  return { error: null, id: data.id };
+  return { error: null, id: data.id, unsaved };
 }
 
 export async function updateTaskFields(

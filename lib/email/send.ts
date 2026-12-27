@@ -34,9 +34,12 @@ export async function sendEmail(message: {
 
 const BATCH = 100; // the most Resend takes in one request
 
-/** Sends separate emails, so recipients don't see each other's address. */
+/**
+ * Sends separate emails, so recipients don't see each other's address. With
+ * `at`, Resend holds the email until then (30 days at most).
+ */
 export async function sendEmails(
-  messages: { to: string; subject: string; html: string; text: string }[],
+  messages: { to: string; subject: string; html: string; text: string; at?: Date | null }[],
 ): Promise<SendResult> {
   if (!emailConfigured()) return "off";
   let result: SendResult = "sent";
@@ -53,7 +56,12 @@ export async function sendEmails(
         body: JSON.stringify(
           messages
             .slice(i, i + BATCH)
-            .map((m) => ({ from: process.env.EMAIL_FROM, ...m, to: [m.to] })),
+            .map(({ at, ...m }) => ({
+              from: process.env.EMAIL_FROM,
+              ...m,
+              to: [m.to],
+              ...(at && { scheduled_at: at.toISOString() }),
+            })),
         ),
         signal: AbortSignal.timeout(10_000),
       });

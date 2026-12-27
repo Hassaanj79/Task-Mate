@@ -13,12 +13,13 @@ import type {
 } from "@/lib/api/schemas";
 import { findSprints } from "@/lib/api/sprints";
 import { applyDetails, listFields, loadDetails, planDetails } from "@/lib/api/task-details";
+import { addLinks, LINK, recordsOfTask, shapeLinks, withOwners, type LinkRow } from "@/lib/crm/links";
 import { emitEvent, type TriggerType } from "@/lib/automation/engine";
 import { POSITION_STEP } from "@/lib/constants";
 import {
   emailTaskChanges,
   emailTaskCreated,
-  emailTaskMention,
+  emailTaskComment,
   snapshotTasks,
 } from "@/lib/email/task-emails";
 import { addDays, dayKey, dayToTimestamp } from "@/lib/dates";
@@ -266,6 +267,8 @@ type TaskRow = Omit<Task, "description"> & {
   status: { id: string; name: string; category: StatusCategory } | null;
   task_assignees: { assigned_at: string; profiles: Person | null }[];
   task_labels: { labels: { id: string; name: string } | null }[];
+  /** Only when the CRM is asked about. */
+  crm_links?: LinkRow[];
 };
 
 function shapeTask(ctx: ApiContext, slug: string, t: TaskRow) {
@@ -287,6 +290,7 @@ function shapeTask(ctx: ApiContext, slug: string, t: TaskRow) {
     created_at: t.created_at,
     updated_at: t.updated_at,
     url: ctx.origin + taskHref(slug, t.project_id, t.id),
+    ...(t.crm_links && { crm: shapeLinks(t.crm_links) }),
   };
 }
 
@@ -320,6 +324,10 @@ export async function listTasks(ctx: ApiContext, input: ListTasks) {
   const labelId = label ? (await findLabels(ctx, [label]))[0] : null;
   if (labelId) columns += ", by_label:task_labels!inner(label_id)";
 
+  const records = (["company_id", "contact_id", "deal_id"] as const).filter((key) => input[key]);
+  if (records.length > 0 || input.in_crm) columns += `, crm_links(${LINK}), by_crm:crm_links!inner(id)`;
+  for (const key of records) columns += `, by_${key}:crm_links!inner(${key})`;
+
   const noSprint = input.sprint !== undefined && same(input.sprint, "none");
   const sprints =
     input.sprint && !noSprint ? (await findSprints(ctx, input.sprint)).map((s) => s.id) : null;
@@ -339,9 +347,11 @@ export async function listTasks(ctx: ApiContext, input: ListTasks) {
   if (assignee === "none") query = query.is("assignee_id", null);
   if (assigneeId) query = query.eq("by_assignee.user_id", assigneeId);
   if (labelId) query = query.eq("by_label.label_id", labelId);
+  for (const key of records) query = query.eq(`by_${key}.${key}`, input[key]!);
   if (noSprint) query = query.is("sprint_id", null);
   if (sprints) query = query.in("sprint_id", sprints);
   if (input.priority) query = query.eq("priority", input.priority);
+  if (input.type) query = query.eq("type", input.type);
   if (input.due_from) query = query.gte("due_date", `${input.due_from}T00:00:00Z`);
   if (input.due_to) query = query.lte("due_date", `${input.due_to}T23:59:59.999Z`);
   if (input.updated_since) query = query.gte("updated_at", input.updated_since);
@@ -380,7 +390,7 @@ async function loadTask(ctx: ApiContext, taskId: string): Promise<TaskRow & { de
 
 export async function getTask(ctx: ApiContext, taskId: string) {
   const [task, org] = await Promise.all([loadTask(ctx, taskId), workspace(ctx)]);
-  const [subtasks, more] = await Promise.all([
+  const [subtasks, more, crm] = await Promise.all([
     ctx.db
       .from("tasks")
       .select("id, title, status:task_statuses(name, category)")
@@ -389,12 +399,14 @@ export async function getTask(ctx: ApiContext, taskId: string) {
       .order("position")
       .then(must),
     loadDetails(ctx, task),
+    recordsOfTask(ctx, task.id),
   ]);
   return {
     ...shapeTask(ctx, org.slug, task),
     description: richTextToPlain(task.description),
     subtasks,
     ...more,
+    ...(crm && { crm }),
   };
 }
 
@@ -447,6 +459,7 @@ export async function createTask(ctx: ApiContext, input: CreateTask) {
     findLabels(ctx, input.labels ?? []),
   ]);
   const details = await planDetails(ctx, { projectId, parentId: input.parent_id ?? null }, input);
+  const records = await withOwners(ctx, input);
 
   // Bottom of the column, or of the parent's subtasks.
   let siblings = ctx.db.from("tasks").select("position").eq("project_id", projectId);
@@ -486,6 +499,7 @@ export async function createTask(ctx: ApiContext, input: CreateTask) {
   await attach(ctx, id, people.slice(1), labels);
   await applyDetails(ctx, id, details);
   await log(ctx, id, "created");
+  await addLinks(ctx, id, records);
   await emit(ctx, id, "task_created");
   emailTaskCreated(ctx.db, ctx.userId, id);
   return getTask(ctx, id);
@@ -815,7 +829,7 @@ export async function addComment(ctx: ApiContext, taskId: string, input: Comment
       })),
     );
     if (error) console.error("api: mention not delivered", error.message);
-    emailTaskMention(ctx.db, ctx.userId, task.id, recipients, input.text);
   }
+  emailTaskComment(ctx.db, ctx.userId, task.id, recipients, input.text);
   return shapeComment(comment);
 }

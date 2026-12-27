@@ -109,7 +109,10 @@ export function ProjectProvider({
         openTaskId,
         setOpenTaskId,
         addTick,
-        requestAdd: () => setAddTick((n) => n + 1),
+        requestAdd: () => {
+          // Not on top of an open task or a half-written new one.
+          if (!document.querySelector('[role="dialog"]')) setAddTick((n) => n + 1);
+        },
       }}
     >
       {children}

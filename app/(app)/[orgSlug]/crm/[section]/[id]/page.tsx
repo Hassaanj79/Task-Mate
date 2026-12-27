@@ -1,16 +1,22 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ActivityComposer, ActivityItem, type About } from "@/components/crm/activities";
+import { ActivityComposer, ActivityItem } from "@/components/crm/activities";
 import { ChangeItem } from "@/components/crm/changes";
-import { LifecyclePill, StagePill, TextLink } from "@/components/crm/parts";
-import { OutsideLink, RecordActions, StageBar } from "@/components/crm/record-header";
+import { Badge, TextLink } from "@/components/crm/parts";
+import { ReachOut } from "@/components/crm/peek";
+import { EditableDetails, LifecycleSelect } from "@/components/crm/quick-edit";
+import { RecordActions, StageBar } from "@/components/crm/record-header";
+import { RecordTasksCard } from "@/components/crm/record-tasks";
+import { RecordTabs } from "@/components/crm/record-tabs";
 import { Related, type RelatedList } from "@/components/crm/related";
 import { shortDay } from "@/components/reports/format";
 import { Card } from "@/components/reports/parts";
 import { dayKey } from "@/lib/dates";
-import { fieldLabel, money, valueText } from "@/lib/crm/labels";
+import { allFields } from "@/lib/crm/fields";
+import { aboutRecord, fieldLabel, money, valueText } from "@/lib/crm/labels";
 import { namesIn, or404, pageNumber, readSearch, type Search } from "@/lib/crm/pages";
 import {
+  fieldRows,
   getCompany,
   getContact,
   getDeal,
@@ -22,10 +28,10 @@ import {
   type Contact,
   type Deal,
 } from "@/lib/crm/service";
+import { tasksOf } from "@/lib/crm/record-tasks";
 import { crmSession } from "@/lib/crm/session";
 import type { Properties } from "@/lib/crm/types";
 import type { ApiContext } from "@/lib/api/auth";
-import { cn } from "@/lib/utils";
 
 const LOG_PAGE = 50;
 const RELATED = 10;
@@ -63,6 +69,7 @@ async function relatedTo(ctx: ApiContext, { kind, record }: Loaded, base: string
         rows: contacts.data.map(contactRow),
         total: contacts.total,
         preset: { ...preset, lifecycle: record.lifecycle },
+        link: { company_id: record.id },
         more: `${base}/contacts?company_id=${record.id}`,
       },
       {
@@ -71,6 +78,7 @@ async function relatedTo(ctx: ApiContext, { kind, record }: Loaded, base: string
         rows: deals.data.map(dealRow),
         total: deals.total,
         preset,
+        link: { company_id: record.id },
         more: `${base}/deals?view=list&company_id=${record.id}`,
       },
     ];
@@ -94,6 +102,7 @@ async function relatedTo(ctx: ApiContext, { kind, record }: Loaded, base: string
           contact_id: { id: record.id, name: record.name },
           ...(record.company && { company_id: record.company }),
         },
+        link: { contact_id: record.id },
         more: `${base}/deals?view=list&contact_id=${record.id}`,
       },
     ];
@@ -109,57 +118,27 @@ async function relatedTo(ctx: ApiContext, { kind, record }: Loaded, base: string
   ];
 }
 
-/** Label and value pairs; the empty ones are left out. */
+/** What can't be edited here; the empty ones are left out. */
 function facts({ kind, record: r }: Loaded): [label: string, value: React.ReactNode][] {
-  const mail = (v: string | null) => v && <OutsideLink href={`mailto:${v}`}>{v}</OutsideLink>;
-  const call = (v: string | null) => v && <OutsideLink href={`tel:${v.replace(/[^\d+]/g, "")}`}>{v}</OutsideLink>;
-  const own: [string, React.ReactNode][] =
-    kind === "company"
-      ? [
-          [
-            "Website",
-            // Only a plain domain becomes a link.
-            r.domain && /^[a-z0-9.-]+$/.test(r.domain) ? (
-              <OutsideLink href={`https://${r.domain}`}>{r.domain}</OutsideLink>
-            ) : (
-              r.domain
-            ),
-          ],
-          ["Phone", call(r.phone)],
-          ["Address", [r.address, r.city, [r.state, r.zip].filter(Boolean).join(" "), r.country].filter(Boolean).join(", ")],
-          ["Industry", r.industry],
-        ]
-      : kind === "contact"
-        ? [
-            ["Email", mail(r.email)],
-            ["Phone", call(r.phone)],
-            ["Job title", r.job_title],
-          ]
-        : [
-            ["Amount", r.amount !== null && money(r.amount)],
-            ["Expected close", r.close_date && shortDay(r.close_date)],
-            ["Pipeline", r.pipeline.name],
-            ["In this stage since", shortDay(dayKey(r.stage_entered_at))],
-            ["Closed", r.closed_at && shortDay(dayKey(r.closed_at))],
-            ["Lost because", r.lost_reason],
-          ];
   return [
-    ...own,
-    ["Owner", r.owner?.name ?? "Nobody"] as [string, React.ReactNode],
+    ...(kind === "deal"
+      ? ([
+          ["In this stage since", shortDay(dayKey(r.stage_entered_at))],
+          ["Closed", r.closed_at && shortDay(dayKey(r.closed_at))],
+          ["Lost because", r.lost_reason],
+        ] as [string, React.ReactNode][])
+      : []),
     ["Added", shortDay(dayKey(r.created_at))] as [string, React.ReactNode],
-    ["Description", r.description && <span className="whitespace-pre-wrap">{r.description}</span>] as [
-      string,
-      React.ReactNode,
-    ],
+    ["Last changed", shortDay(dayKey(r.updated_at))] as [string, React.ReactNode],
   ].filter(([, value]) => value) as [string, React.ReactNode][];
 }
 
 function Facts({ rows }: { rows: [string, React.ReactNode][] }) {
   return (
-    <dl className="grid gap-x-6 gap-y-2.5 text-[13px] sm:grid-cols-2">
+    <dl className="text-[13px]">
       {rows.map(([label, value]) => (
-        <div key={label} className={cn("min-w-0", label === "Description" && "sm:col-span-2")}>
-          <dt className="text-xs text-muted-foreground">{label}</dt>
+        <div key={label} className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-2 border-b py-1.5 last:border-0">
+          <dt className="pt-0.5 text-xs text-muted-foreground">{label}</dt>
           <dd className="break-words">{value}</dd>
         </div>
       ))}
@@ -186,8 +165,10 @@ export default async function RecordPage({
   const timeline = search.tab === "timeline";
   const link = `${kind}_id` as "company_id";
 
-  const [related, activities, changes] = await Promise.all([
+  const [fields, related, tasks, activities, changes] = await Promise.all([
+    fieldRows(ctx),
     relatedTo(ctx, loaded, base),
+    tasksOf(ctx, { [link]: record.id }),
     timeline ? null : listActivities(ctx, { [link]: record.id, limit: 50 }),
     timeline
       ? listChanges(ctx, { record_id: record.id, limit: LOG_PAGE, offset: (pageNumber(search) - 1) * LOG_PAGE })
@@ -195,102 +176,106 @@ export default async function RecordPage({
   ]);
   const names = changes && (await namesIn(ctx, changes.data));
 
-  // Something logged on a deal also shows on its contact and company.
-  const about: About = {
-    [link]: record.id,
-    ...(loaded.kind !== "company" && loaded.record.company && { company_id: loaded.record.company.id }),
-    ...(loaded.kind === "deal" && loaded.record.contact && { contact_id: loaded.record.contact.id }),
-  };
-  const other = fieldSet(record.properties);
+  // Hidden fields stay hidden here as well.
+  const own = allFields(kind, fields).map((f) => f.prop);
+  const other = fieldSet(
+    Object.fromEntries(Object.entries(record.properties).filter(([name]) => !own.includes(name))),
+  );
   const getrepair = loaded.kind === "company" ? fieldSet(loaded.record.getrepair) : [];
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-3 md:px-4">
-        <h2 className="min-w-0 text-lg font-semibold tracking-tight break-words">{record.name}</h2>
-        {loaded.kind === "deal" ? (
-          <StagePill stage={loaded.record.stage} />
-        ) : (
-          <LifecyclePill value={loaded.record.lifecycle} />
-        )}
-        <div className="ml-auto">
-          <RecordActions kind={kind} record={record} />
+    <div className="min-h-0 flex-1 overflow-y-auto">
+      <header className="space-y-3 border-b bg-card px-3 py-4 md:px-5">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-3">
+          <Badge id={record.id} name={record.name} square={kind !== "contact"} size="lg" />
+          <div className="min-w-0 flex-1 basis-60">
+            <p className="text-xs text-muted-foreground">
+              <Link href={`${base}/${section}`} className="hover:text-foreground hover:underline">
+                {{ company: "Companies", contact: "Contacts", deal: "Deals" }[kind]}
+              </Link>
+              {loaded.kind === "deal" && ` / ${loaded.record.pipeline.name}`}
+            </p>
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <h2 className="text-lg leading-tight font-semibold tracking-tight break-words">{record.name}</h2>
+              {loaded.kind === "deal" ? (
+                loaded.record.amount !== null && (
+                  <span className="text-lg text-muted-foreground tabular-nums">{money(loaded.record.amount)}</span>
+                )
+              ) : (
+                <LifecycleSelect kind={loaded.kind} id={record.id} value={loaded.record.lifecycle} />
+              )}
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <ReachOut record={record} />
+            <RecordActions kind={kind} record={record} />
+          </div>
         </div>
-      </div>
-      {loaded.kind === "deal" && <StageBar deal={loaded.record} />}
-      <div className="flex flex-1 flex-col border-t md:flex-row">
-        <aside className="shrink-0 space-y-5 border-b bg-card p-3 md:w-60 md:border-r md:border-b-0 md:p-4">
+        {loaded.kind === "deal" && <StageBar deal={loaded.record} />}
+      </header>
+      <div className="grid items-start gap-4 p-3 md:p-5 lg:grid-cols-[21rem_minmax(0,1fr)] 2xl:grid-cols-[24rem_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-4">
+          <Card title="Details" subtitle="Click a value to change it">
+            <EditableDetails kind={kind} record={record} />
+            <div className="border-t">
+              <Facts rows={facts(loaded)} />
+            </div>
+          </Card>
           {related.map((l) => (
             <Related key={l.title} list={l} />
           ))}
-        </aside>
-        <div className="min-w-0 flex-1 space-y-4 p-3 md:p-4">
-          <nav aria-label="Record" className="flex w-fit gap-1 rounded-lg bg-secondary p-1 text-[13px] font-medium">
-            {(
-              [
-                [here, "Overview", !timeline],
-                [`${here}?tab=timeline`, "Change history", timeline],
-              ] as const
-            ).map(([href, label, active]) => (
-              <Link
-                key={label}
-                href={href}
-                aria-current={active ? "page" : undefined}
-                className={cn("rounded-md px-3 py-1", active ? "bg-card shadow-xs" : "text-muted-foreground")}
-              >
-                {label}
-              </Link>
-            ))}
-          </nav>
+          {tasks && <RecordTasksCard kind={kind} record={{ id: record.id, name: record.name }} tasks={tasks} />}
+          {getrepair.length > 0 && (
+            <Card title="GetRepair account" subtitle="Kept up to date by the GetRepair app">
+              <Facts rows={getrepair} />
+            </Card>
+          )}
+          {other.length > 0 && (
+            <Card title="Other fields">
+              <Facts rows={other} />
+            </Card>
+          )}
+        </div>
+        <div className="min-w-0 space-y-3">
+          <RecordTabs timeline={timeline}>
           {changes && names ? (
-            <Card title="Change history" subtitle="Every change, who made it and how">
+            <div className="rounded-xl border bg-card px-4 py-1">
               <div className="divide-y">
                 {changes.data.map((c) => (
                   <ChangeItem key={c.id} change={c} names={names} base={base} />
                 ))}
               </div>
               {changes.next_offset !== null && (
-                <TextLink href={`${here}?tab=timeline&page=${pageNumber(search) + 1}`}>Older changes</TextLink>
+                <p className="border-t py-3 text-center text-[13px]">
+                  <TextLink href={`${here}?tab=timeline&page=${pageNumber(search) + 1}`}>Older changes</TextLink>
+                </p>
               )}
-            </Card>
+            </div>
           ) : (
-            <div className="grid items-start gap-4 xl:grid-cols-2">
-              <div className="min-w-0 space-y-4">
-                <Card title="Details">
-                  <Facts rows={facts(loaded)} />
-                </Card>
-                {getrepair.length > 0 && (
-                  <Card title="GetRepair account" subtitle="Kept up to date by the GetRepair app">
-                    <Facts rows={getrepair} />
-                  </Card>
+            <>
+              <ActivityComposer about={aboutRecord(kind, record)} />
+              <div className="rounded-xl border bg-card px-4 py-1">
+                {activities!.data.length === 0 && (
+                  <p className="py-12 text-center text-[13px] text-muted-foreground">
+                    Nothing logged yet. Notes, calls and follow-ups show up here.
+                  </p>
                 )}
-                {other.length > 0 && (
-                  <Card title="Other fields">
-                    <Facts rows={other} />
-                  </Card>
-                )}
-              </div>
-              <div className="min-w-0 space-y-3">
-                <ActivityComposer about={about} />
-                <Card title="Notes and activities">
-                  {activities!.data.length === 0 ? (
-                    <p className="py-6 text-center text-[13px] text-muted-foreground">Nothing logged yet.</p>
-                  ) : (
-                    <div className="divide-y">
-                      {activities!.data.map((a) => (
-                        <ActivityItem key={a.id} activity={a} />
-                      ))}
-                    </div>
-                  )}
-                  {activities!.next_offset !== null && (
+                <div className="divide-y">
+                  {activities!.data.map((a) => (
+                    <ActivityItem key={a.id} activity={a} />
+                  ))}
+                </div>
+                {activities!.next_offset !== null && (
+                  <p className="border-t py-3 text-center text-[13px]">
                     <TextLink href={`${base}/activities?${link}=${record.id}`}>
                       Show all {activities!.total.toLocaleString("en-US")}
                     </TextLink>
-                  )}
-                </Card>
+                  </p>
+                )}
               </div>
-            </div>
+            </>
           )}
+          </RecordTabs>
         </div>
       </div>
     </div>

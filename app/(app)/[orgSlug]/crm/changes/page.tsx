@@ -1,6 +1,6 @@
 import { ChangeItem } from "@/components/crm/changes";
-import { FilterBar } from "@/components/crm/filter-bar";
 import { Pages } from "@/components/crm/pages-nav";
+import { Toolbar } from "@/components/crm/toolbar";
 import { ENTITY, PAGE_SIZE } from "@/lib/crm/labels";
 import { accepted, namesIn, orEmpty, ownerFilter, pageNumber, readSearch, type Search } from "@/lib/crm/pages";
 import { listChangesInput, type ListChanges } from "@/lib/crm/schemas";
@@ -30,12 +30,13 @@ export default async function ChangesPage({
   const names = await namesIn(ctx, data);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <FilterBar
+      <Toolbar
+        summary={`${total.toLocaleString("en-US")} ${total === 1 ? "change" : "changes"}`}
         filters={[
           {
             ...person,
             key: "person",
-            options: person.options!.map((o) => (o.value === "none" ? { ...o, label: "The system" } : o)),
+            options: person.options.map((o) => (o.value === "none" ? { ...o, label: "The system" } : o)),
           },
           {
             key: "entity",
@@ -47,9 +48,9 @@ export default async function ChangesPage({
           },
         ]}
       />
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 md:px-4">
-        {data.length === 0 && <p className="py-20 text-center text-sm text-muted-foreground">No changes found.</p>}
-        <div className="max-w-3xl divide-y">
+      <div className="min-h-0 flex-1 overflow-y-auto p-3 md:p-5">
+        <div className="mx-auto max-w-3xl divide-y rounded-xl border bg-card px-4 py-1">
+          {data.length === 0 && <p className="py-16 text-center text-sm text-muted-foreground">No changes found.</p>}
           {data.map((c) => (
             <ChangeItem key={c.id} change={c} names={names} base={`/${orgSlug}/crm`} withRecord />
           ))}

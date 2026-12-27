@@ -2,6 +2,9 @@
 // Regenerate with `supabase gen types typescript` if the schema changes.
 
 import type { CrmFunctions, CrmTables } from "@/lib/crm/types";
+import type { DocFunctions, DocTables } from "@/lib/docs/types";
+import type { EmailChoices } from "@/lib/email/hours";
+import type { FormFunctions, FormTables } from "@/lib/forms/types";
 import type { Report } from "@/lib/reports";
 import type { PlanTask } from "@/lib/workload";
 
@@ -25,6 +28,12 @@ export type Profile = {
   timezone: string | null;
   /** Emails about tasks. Missing until migration 0023 is applied. */
   email_notifications?: boolean;
+  /** Which emails and when: see lib/email/hours.ts. Missing until migration 0031. */
+  email_off?: string[];
+  email_when?: "any" | "work" | "off";
+  work_days?: number[];
+  work_start?: string;
+  work_end?: string;
   created_at: string;
 }
 
@@ -76,6 +85,8 @@ export type ApiKey = {
   created_by: string;
   created_at: string;
   last_used_at: string | null;
+  /** The app someone signed in to; null for a key. */
+  client_id: string | null;
 }
 
 export type Project = {
@@ -192,6 +203,9 @@ export type Notification = {
   type: string;
   task_id: string | null;
   comment_id: string | null;
+  company_id: string | null;
+  contact_id: string | null;
+  deal_id: string | null;
   body: string | null;
   read: boolean;
   created_at: string;
@@ -430,7 +444,7 @@ export type Database = {
       };
       api_keys: {
         Row: Row<ApiKey>;
-        Insert: Insert<ApiKey, "id" | "can_write" | "created_by" | "created_at" | "last_used_at">;
+        Insert: Insert<ApiKey, "client_id" | "id" | "can_write" | "created_by" | "created_at" | "last_used_at">;
         Update: Update<ApiKey>;
       };
       projects: {
@@ -508,7 +522,7 @@ export type Database = {
         Row: Row<Notification>;
         Insert: Insert<
           Notification,
-          "id" | "actor_id" | "task_id" | "comment_id" | "body" | "read" | "created_at"
+          "id" | "actor_id" | "task_id" | "comment_id" | "company_id" | "contact_id" | "deal_id" | "body" | "read" | "created_at"
         >;
         Update: Update<Notification>;
       };
@@ -581,7 +595,7 @@ export type Database = {
         >;
         Update: Update<AutomationRun>;
       };
-    }> & AddRelationships<CrmTables>;
+    }> & AddRelationships<CrmTables> & AddRelationships<FormTables> & AddRelationships<DocTables>;
     Views: AddRelationships<{ task_extras: { Row: Row<TaskExtras> } }>;
     Functions: {
       is_org_member: { Args: { p_org: string }; Returns: boolean };
@@ -591,13 +605,36 @@ export type Database = {
         Args: { p_name: string; p_slug: string };
         Returns: Organization;
       };
+      oauth_register: { Args: { p_name: string; p_redirects: string[] }; Returns: string };
+      oauth_client_name: { Args: { p_client: string; p_redirect: string }; Returns: string | null };
+      oauth_allow: {
+        Args: { p_client: string; p_redirect: string; p_challenge: string; p_org: string; p_write: boolean; p_code_hash: string };
+        Returns: undefined;
+      };
+      oauth_exchange: {
+        Args: { p_code_hash: string; p_client: string; p_redirect: string; p_verifier: string; p_access: string; p_refresh: string };
+        Returns: { can_write: boolean }[];
+      };
+      oauth_refresh: {
+        Args: { p_hash: string; p_client: string; p_access: string; p_refresh: string };
+        Returns: { can_write: boolean }[];
+      };
+      oauth_resolve: {
+        Args: { p_hash: string };
+        Returns: { key_id: string; org_id: string; user_id: string; can_write: boolean }[];
+      };
+      oauth_revoke: { Args: { p_hash: string }; Returns: undefined };
       resolve_api_key: {
         Args: { p_hash: string };
         Returns: { key_id: string; org_id: string; user_id: string; can_write: boolean }[];
       };
       task_email_recipients: {
         Args: { p_tasks: string[]; p_also?: string[] };
-        Returns: { task_id: string; user_id: string; email: string; reason: string }[];
+        Returns: ({ task_id: string; user_id: string; email: string; reason: string } & EmailChoices)[];
+      };
+      crm_email_recipients: {
+        Args: { p_org: string; p_users: string[] };
+        Returns: ({ user_id: string; email: string } & EmailChoices)[];
       };
       start_timer: { Args: { p_task: string }; Returns: string };
       workspace_report: {
@@ -636,7 +673,7 @@ export type Database = {
         Args: { p_org: string; p_task: string; p_actor: string; p_action: unknown };
         Returns: undefined;
       };
-    } & CrmFunctions;
+    } & CrmFunctions & FormFunctions & DocFunctions;
     Enums: {
       org_role: OrgRole;
       task_priority: TaskPriority;

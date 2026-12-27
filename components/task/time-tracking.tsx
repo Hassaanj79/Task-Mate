@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { Trash2 } from "lucide-react";
+import { Hourglass, Timer, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { PropertyRow, plainControl } from "@/components/task/property-row";
 import { TimerButton } from "@/components/task/timer";
 import { useProject } from "@/components/project/project-context";
 import { deleteTimeEntry, logTime } from "@/lib/actions/power";
@@ -60,14 +61,14 @@ export function TimeTracking({
 
   return (
     <>
-      <span className="text-muted-foreground">Time</span>
-      <div className="flex items-center gap-2">
+      <PropertyRow icon={Timer} label="Track time">
+      <div className="flex items-center gap-1 pl-2">
         {canWrite && <TimerButton taskId={taskId} />}
         <Popover>
           <PopoverTrigger asChild>
             <button
               type="button"
-              className={cn("rounded px-1.5 py-1 hover:bg-accent", over && "text-destructive")}
+              className={cn("truncate rounded px-1.5 py-1 hover:bg-muted", over && "text-destructive")}
               title={over ? "Over the estimate" : "Tracked time"}
             >
               {formatDuration(total)} tracked
@@ -107,8 +108,9 @@ export function TimeTracking({
           </PopoverContent>
         </Popover>
       </div>
+      </PropertyRow>
 
-      <span className="text-muted-foreground">Estimate</span>
+      <PropertyRow icon={Hourglass} label="Estimate">
       <Input
         key={estimate}
         aria-label="Time estimate"
@@ -124,8 +126,9 @@ export function TimeTracking({
           } else if (minutes !== estimate) onEstimate(minutes);
         }}
         onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-        className="h-8 w-full"
+        className={plainControl}
       />
+      </PropertyRow>
     </>
   );
 }

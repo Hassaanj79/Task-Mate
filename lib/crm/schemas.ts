@@ -41,7 +41,9 @@ const companyFields = {
   description,
   lifecycle,
   owner,
-  properties,
+  properties: properties.describe(
+    "Any other fields, by name. Only the ones sent change; null removes one. `payments` is a number, in USD.",
+  ),
   getrepair: z
     .record(z.string().min(1).max(100), scalar)
     .nullable()
@@ -81,7 +83,7 @@ const dealFields = {
 
 const activityFields = {
   subject: text(500),
-  body: text(100_000).describe("Plain text."),
+  body: text(100_000).describe("Plain text. @ and a member's full name tags them, e.g. @Ann Lee."),
   happened_at: moment.describe("When it happened or takes place. Default: now."),
   due_date: day.nullable().describe("For type task (a follow-up)."),
   done: z.boolean().describe("For type task."),
@@ -121,6 +123,14 @@ export const activityInput = z
   });
 export const activityPatch = z.strictObject(activityFields).partial();
 
+export const linkTaskInput = z
+  .strictObject({
+    task_id: id,
+    company_id: id.optional(),
+    contact_id: id.optional().describe("Also links the contact's company."),
+    deal_id: id.optional().describe("Also links the deal's company and contact."),
+  });
+
 const stage = z.strictObject({
   name: z.string().trim().min(1).max(80),
   kind: z.enum(["open", "won", "lost"]).default("open"),
@@ -134,6 +144,31 @@ export const pipelineInput = z.strictObject({
 export const pipelineEdit = pipelineInput.extend({
   stages: z.array(stage.extend({ id: id.optional() })).min(1).max(30),
 });
+
+const label = z.string().trim().min(1).max(80);
+const choices = z
+  .array(z.string().trim().min(1).max(100))
+  .max(200)
+  .transform((all) => [...new Set(all)]);
+const fieldChoices = {
+  label,
+  options: choices.optional(),
+  required: z.boolean().optional(),
+  hidden: z.boolean().optional(),
+  applies_to: z.enum(["all", "leads", "others"]).optional(),
+};
+const entity = z.enum(["company", "contact", "deal"]);
+export const fieldInput = z.strictObject({
+  entity,
+  ...fieldChoices,
+  type: z.enum(["text", "area", "number", "money", "date", "select", "yesno", "url", "email", "tel"]),
+  /** An existing property to make a field of. Default: made from the label. */
+  key: z.string().min(1).max(100).optional(),
+});
+/** `label` null gives a built-in field its own name back. */
+export const fieldPatch = z.strictObject({ ...fieldChoices, label: label.nullable() }).partial();
+export type FieldInput = z.infer<typeof fieldInput>;
+export type FieldPatch = z.infer<typeof fieldPatch>;
 
 const flag = z.boolean().or(z.stringbool());
 const paging = {
@@ -197,7 +232,7 @@ export const listActivitiesInput = z.strictObject({
 });
 export const listChangesInput = z.strictObject({
   record_id: id.optional().describe("Only changes to this company, contact, deal or activity."),
-  entity: z.enum(["company", "contact", "deal", "activity", "pipeline", "stage"]).optional(),
+  entity: z.enum(["company", "contact", "deal", "activity", "pipeline", "stage", "field", "route", "workflow", "home"]).optional(),
   person: ownerFilter.describe("Who made the change: member id, email address or \"me\"."),
   ...pageInput.shape,
 });

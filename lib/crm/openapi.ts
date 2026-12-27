@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import { performanceInput, reportDef } from "@/lib/crm/build-schemas";
 import * as schema from "@/lib/crm/schemas";
 
 // The CRM's part of the OpenAPI document. Keep in step with lib/crm/routes.ts.
@@ -94,6 +95,17 @@ export const crmSchemas = {
     via: { enum: ["app", "api", "mcp", "system"] },
     api_key: text,
     created_at: time,
+  }),
+  CrmField: object({
+    entity: { type: "string", enum: ["company", "contact", "deal"] },
+    name: string,
+    in_properties: { type: "boolean", description: "Set it through the record's `properties`, under this name." },
+    label: string,
+    type: string,
+    options: list(string),
+    required: { type: "boolean" },
+    hidden: { type: "boolean" },
+    applies_to: { type: "string", enum: ["all", "leads", "others"] },
   }),
   CrmOverview: object({
     pipelines: list(
@@ -194,6 +206,39 @@ export function crmPaths({ op, jsonBody, queryParams }: Tools) {
         { requestBody: jsonBody(schema.pipelineInput) },
         "201",
       ),
+    },
+    "/crm/links": {
+      post: op(
+        "linkTaskToCrm",
+        "Link a task to a company, contact or deal. A record's tasks: GET /tasks?company_id=…",
+        object({ task_id: uuid, crm: list(ref("LinkedRecord")) }),
+        { requestBody: jsonBody(schema.linkTaskInput) },
+        "201",
+      ),
+    },
+    "/crm/links/{id}": {
+      ...idParam,
+      delete: op("unlinkFromCrm", "Remove a link; the task and the record stay", object({ id: uuid, deleted: { type: "boolean" } })),
+    },
+    "/crm/fields": {
+      get: op("listCrmFields", "Fields of companies, contacts and deals", object({ data: list(ref("CrmField")) })),
+    },
+    "/crm/workflows": {
+      get: op("listCrmWorkflows", "Workflows and how many times they ran", object({ data: list(fields) })),
+    },
+    "/crm/performance": {
+      get: op("getCrmPerformance", "Each person's work and results in a period, with targets", fields, {
+        parameters: queryParams(performanceInput),
+      }),
+    },
+    "/crm/reports": {
+      get: op("listCrmReports", "Saved reports", object({ data: list(fields) })),
+      post: op("runCrmReport", "Work out a report without saving it", fields, { requestBody: jsonBody(reportDef) }, "201"),
+    },
+    "/crm/reports/{id}": {
+      get: op("getCrmReport", "A saved report with its numbers", fields, {
+        parameters: [{ name: "id", in: "path", required: true, schema: uuid }],
+      }),
     },
     "/crm/overview": {
       get: op("getCrmOverview", "Deals, money and win rate per pipeline and stage", ref("CrmOverview")),

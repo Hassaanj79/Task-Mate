@@ -1,5 +1,9 @@
+"use client";
+
 import { History } from "lucide-react";
+import { useCrm } from "@/components/crm/crm-context";
 import { TextLink } from "@/components/crm/parts";
+import { allFields } from "@/lib/crm/fields";
 import { changedText, ENTITY, fieldLabel, VIA } from "@/lib/crm/labels";
 import type { Change } from "@/lib/crm/service";
 import { relativeTime } from "@/lib/format";
@@ -14,6 +18,11 @@ const REFERENCE = new Set(["owner_id", "company_id", "contact_id", "deal_id", "p
 type Names = Map<string, string>;
 
 function Fields({ change, names }: { change: Change; names: Names }) {
+  const { fields } = useCrm();
+  const { entity } = change;
+  const known = entity === "company" || entity === "contact" || entity === "deal" ? allFields(entity, fields) : [];
+  const labelOf = (name: string) =>
+    known.find((f) => (f.prop ?? f.key.replace(/_id$/, "")) === name.replace(/_id$/, ""))?.label ?? fieldLabel(name);
   // Field sets (properties, getrepair) are shown field by field.
   const rows = Object.entries(change.changes).flatMap(([field, [before, after]]) => {
     if (field === "properties" || field === "getrepair") {
@@ -36,7 +45,7 @@ function Fields({ change, names }: { change: Change; names: Names }) {
     <ul className="mt-1 space-y-0.5 text-xs">
       {rows.map(([field, before, after]) => (
         <li key={field} className="break-words">
-          <span className="font-medium">{fieldLabel(field)}:</span>{" "}
+          <span className="font-medium">{labelOf(field)}:</span>{" "}
           {change.action === "updated" ? (
             <>
               <span className="text-muted-foreground line-through">{show(field, before)}</span>
@@ -75,7 +84,10 @@ export function ChangeItem({
       </span>
       <div className="min-w-0 flex-1 text-[13px]">
         <p>
-          <span className="font-medium">{c.actor?.name ?? (c.via === "system" ? "The system" : "Former member")}</span>{" "}
+          <span className="font-medium">{c.actor?.name ??
+              (c.via === "system" ? "The system"
+              : c.via === "workflow" || c.via === "routing" ? `${VIA[c.via]} “${c.api_key}”`
+              : "Former member")}</span>{" "}
           {c.action} {withRecord ? `the ${ENTITY[c.entity]} ` : `this ${ENTITY[c.entity]}`}
           {withRecord &&
             (section && c.action !== "deleted" ? (
@@ -84,8 +96,8 @@ export function ChangeItem({
               <span className="font-medium">{c.label}</span>
             ))}
           <span className="text-xs text-muted-foreground">
-            {VIA[c.via] && ` ${VIA[c.via]}`}
-            {c.api_key && `, key “${c.api_key}”`}
+            {c.actor && VIA[c.via] && ` ${VIA[c.via]}`}
+            {c.actor && c.api_key && `, key “${c.api_key}”`}
             {" · "}
             <time dateTime={c.created_at} title={c.created_at} suppressHydrationWarning>
               {relativeTime(c.created_at)}

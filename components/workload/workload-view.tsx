@@ -4,9 +4,8 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Gauge, Loader2, Settings2, TriangleAlert } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Settings2, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
-import { Topbar } from "@/components/app/topbar";
 import { date, planned, shortDay } from "@/components/reports/format";
 import { Card, Notice } from "@/components/reports/parts";
 import { useSprints } from "@/components/sprints/use-sprints";
@@ -130,7 +129,6 @@ export function WorkloadView({
 
   return (
     <div className="flex h-full flex-col">
-      <Topbar title="Workload" icon={<Gauge className="size-[19px] text-muted-foreground" />} />
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-7xl space-y-5 px-4 py-6 md:px-6">
           {missing || tasks.data === null ? (

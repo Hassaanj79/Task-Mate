@@ -39,7 +39,7 @@ export function NoPipeline() {
               Add a sales pipeline
             </Button>
             <Button asChild size="sm" variant="outline">
-              <Link href={`/${orgSlug}/crm/settings`}>Make my own</Link>
+              <Link href={`/${orgSlug}/settings/crm`}>Make my own</Link>
             </Button>
           </div>
         ) : (

@@ -1,12 +1,32 @@
 import "server-only";
 import { body, query, type Routes } from "@/lib/api/http";
 import * as schema from "@/lib/crm/schemas";
+import { listWorkflows } from "@/lib/crm/automation";
+import { performanceInput, reportDef } from "@/lib/crm/build-schemas";
+import { getPerformance, getReport, listReports, runReport } from "@/lib/crm/reports";
+import { linkTask, unlink } from "@/lib/crm/links";
 import * as crm from "@/lib/crm/service";
 
 // REST routes of the CRM, under /api/v1. Keep in step with lib/crm/openapi.ts.
 export const CRM_ROUTES: Routes = {
   "crm/overview": { GET: (ctx) => crm.getOverview(ctx) },
   "crm/changes": { GET: async (ctx, req) => crm.listChanges(ctx, query(req, schema.listChangesInput)) },
+  "crm/fields": { GET: crm.listFields },
+  "crm/workflows": { GET: listWorkflows },
+  "crm/performance": { GET: async (ctx, req) => getPerformance(ctx, query(req, performanceInput)) },
+  "crm/reports": {
+    GET: listReports,
+    // Works one out without saving it.
+    POST: async (ctx, req) => runReport(ctx, await body(req, reportDef)),
+  },
+  "crm/reports/:id": {
+    GET: async (ctx, _, id) => {
+      const report = await getReport(ctx, id);
+      return { ...report, result: await runReport(ctx, report.definition) };
+    },
+  },
+  "crm/links": { POST: async (ctx, req) => linkTask(ctx, await body(req, schema.linkTaskInput)) },
+  "crm/links/:id": { DELETE: (ctx, _, id) => unlink(ctx, id) },
   "crm/pipelines": {
     GET: crm.listPipelines,
     POST: async (ctx, req) => crm.createPipeline(ctx, await body(req, schema.pipelineInput)),

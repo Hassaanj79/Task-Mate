@@ -53,6 +53,7 @@ export function FieldInput({
   disabled = false,
   autoFocus = false,
   onCommit,
+  onInvalid,
 }: {
   field: CustomField;
   value?: FieldValue;
@@ -60,6 +61,8 @@ export function FieldInput({
   autoFocus?: boolean;
   /** null clears the value. */
   onCommit: (value: FieldValue | null) => void;
+  /** What was typed isn't a number or a link, and was put back. */
+  onInvalid?: () => void;
 }) {
   if (field.type === "checkbox")
     return (
@@ -91,7 +94,7 @@ export function FieldInput({
 
   return (
     <div className="flex items-center gap-1">
-      <TextValue field={field} value={value} autoFocus={autoFocus} onCommit={onCommit} />
+      <TextValue field={field} value={value} autoFocus={autoFocus} onCommit={onCommit} onInvalid={onInvalid} />
       {field.type === "url" && value !== undefined && <OpenLink href={String(value)} />}
     </div>
   );
@@ -119,11 +122,13 @@ function TextValue({
   value,
   autoFocus,
   onCommit,
+  onInvalid,
 }: {
   field: CustomField;
   value?: FieldValue;
   autoFocus: boolean;
   onCommit: (value: FieldValue | null) => void;
+  onInvalid?: () => void;
 }) {
   const saved = value === undefined ? "" : String(value);
   const [draft, setDraft] = useState(saved);
@@ -138,6 +143,7 @@ function TextValue({
     if (next === undefined) {
       toast.error(field.type === "number" ? "Enter a number." : "Enter a web address.");
       setDraft(saved);
+      onInvalid?.();
       return;
     }
     onCommit(next);

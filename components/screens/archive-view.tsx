@@ -4,7 +4,6 @@ import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Archive, RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Topbar } from "@/components/app/topbar";
 import { ProjectIcon } from "@/components/project/project-icon";
 import { restoreTask, deleteTask } from "@/lib/actions/tasks";
 import { setProjectArchived, deleteProject } from "@/lib/actions/projects";
@@ -71,10 +70,6 @@ export function ArchiveView({
 
   return (
     <div className="flex h-full flex-col">
-      <Topbar
-        title="Archive"
-        icon={<Archive className="size-[19px] text-muted-foreground" />}
-      />
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-3xl space-y-6 px-7 py-7">
           <p className="text-[13px] text-muted-foreground">

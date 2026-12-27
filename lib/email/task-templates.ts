@@ -11,7 +11,7 @@ type Common = {
   actor: string;
   workspace: string;
   reason: Reason;
-  /** Where the reader turns these emails off. */
+  /** Where the reader chooses their emails. */
   settingsUrl: string;
 };
 
@@ -23,22 +23,22 @@ const REASON: Record<Reason, string> = {
 };
 
 // Titles and names are typed by users: no line breaks in a subject.
-const line = (s: string, max = 90) => {
+export const line = (s: string, max = 90) => {
   const flat = s.replace(/\s+/g, " ").trim();
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
 };
-const clip = (s: string, max: number) =>
+export const clip = (s: string, max: number) =>
   s.length > max ? `${s.slice(0, max).trimEnd()}…` : s;
 
-const changeText = (c: Change) =>
+export const changeText = (c: Change) =>
   `${c.label}: ${c.from === undefined ? "" : `${line(c.from)} → `}${line(c.to)}`;
-const changeHtml = (c: Change) =>
+export const changeHtml = (c: Change) =>
   (c.from === undefined
     ? ""
     : `<span style="color:${COLOR.muted};text-decoration:line-through;">${escapeHtml(line(c.from))}</span> &rarr; `) +
   `<strong>${escapeHtml(line(c.to))}</strong>`;
 
-function table(rows: [string, string][]): string {
+export function table(rows: [string, string][]): string {
   return `
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px;font-size:14px;line-height:1.5;color:${COLOR.ink};">
                 ${rows
@@ -52,12 +52,13 @@ function table(rows: [string, string][]): string {
               </table>`;
 }
 
-const quote = (s: string) =>
+export const quote = (s: string) =>
   `
               <p style="margin:0 0 20px;padding:14px 16px;background-color:${COLOR.canvas};border-left:3px solid ${COLOR.accent};font-size:15px;line-height:1.6;color:${COLOR.ink};white-space:pre-line;">${escapeHtml(s)}</p>`;
 
-const footer = (settingsUrl: string) =>
-  `This is an automated message. <a href="${escapeHtml(settingsUrl)}" style="color:${COLOR.muted};">Turn task emails on or off</a>`;
+export const footer = (settingsUrl: string) =>
+  `This is an automated message. <a href="${escapeHtml(settingsUrl)}" style="color:${COLOR.muted};">Choose which emails you get, and when</a>`;
+export const footerText = (settingsUrl: string) => `Choose which emails you get, and when: ${settingsUrl}`;
 
 export type TaskDetails = {
   title: string;
@@ -78,7 +79,7 @@ export function taskEmail(
     event:
       | { kind: "created"; description: string; repeat?: boolean }
       | { kind: "updated"; changes: Change[] }
-      | { kind: "mention"; comment: string };
+      | { kind: "mention" | "comment"; comment: string };
     /** The reader was just assigned. */
     assignedYou: boolean;
   },
@@ -94,6 +95,9 @@ export function taskEmail(
   if (event.kind === "mention") {
     heading = `${actor} mentioned you`;
     subject = `${actor} mentioned you: ${title}`;
+  } else if (event.kind === "comment") {
+    heading = `${actor} commented on a task`;
+    subject = `${actor} commented: ${title}`;
   } else if (event.kind === "created" && event.repeat) {
     heading = "A repeating task is up again";
     subject = `Up again: ${title}`;
@@ -126,7 +130,7 @@ export function taskEmail(
   const rest = details.filter(([label]) => !changes.some((c) => c.label === label));
   const note =
     event.kind === "created" ? clip(event.description, 600)
-    : event.kind === "mention" ? clip(event.comment, 1000)
+    : "comment" in event ? clip(event.comment, 1000)
     : "";
   const why = `You're getting this because ${REASON[input.reason]}.`;
 
@@ -145,7 +149,7 @@ export function taskEmail(
         (changes.length ? table(changes.map((c) => [c.label, changeHtml(c)])) : "") +
         table(rest.map(([label, value]) => [label, escapeHtml(value)])),
       button: {
-        label: event.kind === "mention" ? "View comment" : "Open task",
+        label: "comment" in event ? "View comment" : "Open task",
         url: escapeHtml(task.url),
       },
       note: why,
@@ -158,7 +162,7 @@ export function taskEmail(
       ...(changes.length ? [changes.map(changeText).join("\n")] : []),
       rest.map(([label, value]) => `${label}: ${value}`).join("\n"),
       `Open the task: ${task.url}`,
-      `${why} Turn task emails on or off: ${input.settingsUrl}`,
+      `${why} ${footerText(input.settingsUrl)}`,
       APP_NAME,
     ].join("\n\n"),
   };
@@ -205,7 +209,7 @@ export function taskDigestEmail(
       heading,
       ...shown.map((i) => [i.title, ...i.changes.map(changeText), i.url].join("\n")),
       ...(more > 0 ? [`and ${more} more: ${input.homeUrl}`] : []),
-      `${why} Turn task emails on or off: ${input.settingsUrl}`,
+      `${why} ${footerText(input.settingsUrl)}`,
       APP_NAME,
     ].join("\n\n"),
   };

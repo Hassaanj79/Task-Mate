@@ -2,6 +2,7 @@
 
 import { createContext, useContext } from "react";
 import type { Pipeline } from "@/lib/crm/service";
+import type { CrmField } from "@/lib/crm/types";
 
 export type CrmData = {
   orgSlug: string;
@@ -10,6 +11,8 @@ export type CrmData = {
   /** Everyone who can own a record. */
   people: { id: string; name: string }[];
   pipelines: Pipeline[];
+  /** For allFields and shownFields. */
+  fields: CrmField[];
 };
 
 const Ctx = createContext<CrmData | null>(null);

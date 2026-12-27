@@ -4,9 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { BarChart3, Download, Loader2 } from "lucide-react";
+import { Download, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { Topbar } from "@/components/app/topbar";
 import { ProjectIcon } from "@/components/project/project-icon";
 import { count, date, shortDay, time } from "@/components/reports/format";
 import {
@@ -106,7 +105,6 @@ export function ReportsView({
 
   return (
     <div className="flex h-full flex-col">
-      <Topbar title="Reports" icon={<BarChart3 className="size-[19px] text-muted-foreground" />} />
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-6xl space-y-5 px-4 py-6 md:px-6">
           <div className="flex flex-wrap items-center gap-2">

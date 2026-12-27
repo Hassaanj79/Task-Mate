@@ -73,13 +73,18 @@ export function IntegrationsSettings({
   orgSlug,
   appUrl,
   keys,
+  apps,
+  isAdmin,
   missing,
 }: {
   orgId: string;
   orgSlug: string;
   appUrl: string;
-  /** null when the database isn't ready for keys. */
+  /** null for members, or when the database isn't ready for keys. */
   keys: ApiKeyRow[] | null;
+  /** Apps people signed in to: everyone's for admins, else your own. null when the database isn't ready. */
+  apps: ApiKeyRow[] | null;
+  isAdmin: boolean;
   missing: string[];
 }) {
   const [newKey, setNewKey] = useState<string | null>(null);
@@ -95,8 +100,9 @@ export function IntegrationsSettings({
         <div>
           <h1 className="text-xl font-semibold tracking-tight">Integrations</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Connect your other apps through the REST API, or AI assistants through MCP.
-            Both use the same keys.
+            {isAdmin
+              ? "Connect AI assistants such as Claude by signing in, or your other apps with a key."
+              : "Connect AI assistants such as Claude to your tasks and the CRM."}
           </p>
         </div>
       </header>
@@ -106,9 +112,11 @@ export function IntegrationsSettings({
           role="status"
           className="rounded-lg border border-warning/30 bg-warning-muted p-3 text-sm text-warning"
         >
-          The API isn&apos;t ready yet. Still to do: {missing.join(", and ")}.
+          Not everything here is ready yet. Still to do: {missing.join(", and ")}.
         </div>
       )}
+
+      {apps && <ConnectedApps orgSlug={orgSlug} apps={apps} mcpUrl={mcpUrl} everyone={isAdmin} />}
 
       {keys && (
         <ApiKeys
@@ -120,7 +128,7 @@ export function IntegrationsSettings({
         />
       )}
 
-      <section className="space-y-3">
+      {isAdmin && <section className="space-y-3">
         <h2 className="flex items-center gap-2 text-sm font-semibold">
           <Code2 className="size-4" /> REST API
         </h2>
@@ -148,16 +156,14 @@ export function IntegrationsSettings({
   -H "Content-Type: application/json" \\
   -d '{"project_id": "PROJECT_ID", "title": "Call the supplier", "priority": "high", "assignees": ["me"]}'`}
         />
-      </section>
+      </section>}
 
-      <section className="space-y-3">
+      {isAdmin && <section className="space-y-3">
         <h2 className="flex items-center gap-2 text-sm font-semibold">
-          <Bot className="size-4" /> MCP for AI assistants
+          <Bot className="size-4" /> MCP with a key
         </h2>
         <p className="text-sm text-muted-foreground">
-          Works with Claude Code, Cursor and other clients that can send a header. The
-          assistant can find, create, update, complete and comment on tasks, or only read
-          them with a read-only key.
+          For assistants that can&apos;t sign in, and for scripts. A read-only key can only look things up.
         </p>
         <CopyBlock
           label="Claude Code"
@@ -183,8 +189,80 @@ export function IntegrationsSettings({
           label="Then ask"
           text={`Use ${APP_NAME}. Get my next task, do it, comment what you did, then complete it.`}
         />
-      </section>
+      </section>}
     </div>
+  );
+}
+
+function ConnectedApps({ orgSlug, apps, mcpUrl, everyone }: {
+  orgSlug: string;
+  apps: ApiKeyRow[];
+  mcpUrl: string;
+  everyone: boolean;
+}) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [ending, setEnding] = useState<ApiKeyRow | null>(null);
+  return (
+    <section className="space-y-3">
+      <h2 className="flex items-center gap-2 text-sm font-semibold">
+        <Bot className="size-4" /> Claude and other assistants
+      </h2>
+      <p className="text-sm text-muted-foreground">
+        In Claude, open Settings, then Connectors, choose to add a custom connector and paste this address. Claude opens
+        this app, where you choose the workspace and whether it may make changes. No key needed.
+      </p>
+      <CopyBlock label="Address for the connector" text={mcpUrl} />
+      <CopyBlock label="Claude Code: run this, then sign in with /mcp" text={`claude mcp add --transport http getrepair-tasks ${mcpUrl}`} />
+      {apps.length > 0 && (
+        <>
+          <h3 className="pt-1 text-xs font-semibold text-muted-foreground">Connected{everyone ? ", by anyone in the workspace" : ""}</h3>
+          <ul className="divide-y rounded-lg border">
+            {apps.map((a) => (
+              <li key={a.id} className="flex items-center gap-3 px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-center gap-2 font-medium">
+                    <span className="truncate">{a.name}</span>
+                    <Badge variant="outline">{a.can_write ? "Read and write" : "Read only"}</Badge>
+                  </p>
+                  <p className="truncate text-sm text-muted-foreground" suppressHydrationWarning>
+                    {displayName(a.creator)} · Connected {relativeTime(a.created_at)} ·{" "}
+                    {a.last_used_at ? `Used ${relativeTime(a.last_used_at)}` : "Never used"}
+                  </p>
+                </div>
+                <Button variant="outline" size="sm" aria-label={`Disconnect ${a.name}`} disabled={pending} onClick={() => setEnding(a)}>
+                  Disconnect
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <AlertDialog open={ending !== null} onOpenChange={(open) => !open && setEnding(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Disconnect “{ending?.name}”?</AlertDialogTitle>
+            <AlertDialogDescription>It loses access right away. {displayName(ending?.creator ?? null)} can connect it again.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() =>
+                ending &&
+                start(async () => {
+                  const { error } = await deleteApiKey(ending.id, orgSlug);
+                  if (error) return void toast.error(error);
+                  toast.success("Disconnected");
+                  router.refresh();
+                })
+              }
+            >
+              Disconnect
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </section>
   );
 }
 

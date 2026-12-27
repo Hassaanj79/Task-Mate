@@ -4,9 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, IterationCw, Loader2, MoreHorizontal, Plus, X } from "lucide-react";
+import { Check, Loader2, MoreHorizontal, Plus, X } from "lucide-react";
 import { toast } from "sonner";
-import { Topbar } from "@/components/app/topbar";
 import { count, planned, shortDay } from "@/components/reports/format";
 import {
   Card,
@@ -103,7 +102,7 @@ export function SprintView({
 
   return (
     <div className="flex h-full flex-col">
-      <Topbar icon={<IterationCw className="size-[19px] shrink-0 text-muted-foreground" />}>
+      <div className="flex h-11 shrink-0 items-center gap-2 border-b px-4 md:px-6">
         <Link href={`/${orgSlug}/sprints`} className="text-sm text-muted-foreground hover:underline">
           Sprints
         </Link>
@@ -111,7 +110,7 @@ export function SprintView({
         <h1 className="truncate text-[15.5px] font-semibold tracking-[-0.025em]">
           {sprint?.name ?? "Sprint"}
         </h1>
-      </Topbar>
+      </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-5xl space-y-5 px-4 py-6 md:px-6">
           {missing ? (

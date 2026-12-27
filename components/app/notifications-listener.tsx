@@ -34,8 +34,11 @@ export function NotificationsListener() {
           filter: `recipient_id=eq.${currentUserId}`,
         },
         (payload) => {
-          const row = payload.new as { body?: string | null };
-          const message = "You were mentioned in a comment";
+          const row = payload.new as { type?: string; body?: string | null };
+          const message =
+            row.type === "mention" ? "You were mentioned"
+            : row.type === "assigned" ? "Something was assigned to you"
+            : "New notification";
           toast(message, { description: row.body ?? undefined, icon: "💬" });
           queryClient.invalidateQueries({
             queryKey: ["notifications", activeOrg.id],

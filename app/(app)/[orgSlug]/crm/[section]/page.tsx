@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation";
-import type { Filter } from "@/components/crm/filters";
+import type { Filter } from "@/components/crm/toolbar";
 import { ListView } from "@/components/crm/list-view";
 import { LIFECYCLE, PAGE_SIZE } from "@/lib/crm/labels";
-import { accepted, loadViews, orEmpty, ownerFilter, pageNumber, readSearch, type Search } from "@/lib/crm/pages";
+import { accepted, addedFilter, loadViews, orEmpty, OWNER_PRESETS, ownerFilter, pageNumber, readSearch, type Search } from "@/lib/crm/pages";
 import {
   listCompaniesInput,
   listContactsInput,
@@ -17,7 +17,6 @@ const KIND: Filter = {
   label: "Kind",
   options: Object.entries(LIFECYCLE).map(([value, label]) => ({ value, label })),
 };
-const ADDED: Filter = { key: "created_from", label: "Added since" };
 
 export default async function CrmListPage({
   params,
@@ -48,21 +47,21 @@ export default async function CrmListPage({
 
   const filters: Filter[] =
     section === "leads"
-      ? [owner, ADDED]
+      ? [owner, addedFilter()]
       : section === "contacts"
-        ? [KIND, owner, ADDED]
+        ? [KIND, owner, addedFilter()]
         : [
             KIND,
             owner,
             {
               key: "uses_getrepair",
-              label: "GetRepair account",
+              label: "Uses GetRepair",
               options: [
                 { value: "true", label: "Yes" },
                 { value: "false", label: "No" },
               ],
             },
-            ADDED,
+            addedFilter(),
           ];
   return (
     <ListView
@@ -72,6 +71,16 @@ export default async function CrmListPage({
       total={total}
       page={page}
       filters={filters}
+      presets={
+        section === "leads"
+          ? OWNER_PRESETS
+          : [
+              OWNER_PRESETS[0],
+              { label: "Customers", params: { lifecycle: "customer" } },
+              { label: "Leads", params: { lifecycle: "lead" } },
+              ...OWNER_PRESETS.slice(1),
+            ]
+      }
       views={views}
     />
   );

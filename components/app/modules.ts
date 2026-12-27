@@ -1,0 +1,163 @@
+"use client";
+
+import {
+  Archive,
+  BarChart3,
+  Building2,
+  CheckSquare,
+  CircleDollarSign,
+  ClipboardList,
+  Contact,
+  FileText,
+  FolderKanban,
+  Gauge,
+  History,
+  Home,
+  Inbox,
+  LayoutDashboard,
+  IterationCw,
+  ListChecks,
+  Mail,
+  MessagesSquare,
+  Plug,
+  Settings,
+  SlidersHorizontal,
+  Split,
+  Tag,
+  TextCursorInput,
+  Trophy,
+  Upload,
+  User,
+  UserPlus,
+  Users,
+  Workflow,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
+import { useShell } from "@/components/app/shell-context";
+import type { Module } from "@/lib/navigating";
+import { projectTree } from "@/lib/project-tree";
+import { canManageMembers, canWrite } from "@/lib/rbac";
+
+// The parts of the app, along the top, and the screens of each, in the left panel.
+
+export type MenuItem = {
+  label: string;
+  href: string;
+  icon: LucideIcon;
+  count?: number;
+  /** Active only on its own page, not on those below it. */
+  exact?: boolean;
+};
+export type MenuProject = { id: string; name: string; color: string | null; icon: string | null; depth: number };
+export type MenuSection = { title?: string; items?: MenuItem[]; projects?: MenuProject[] };
+
+export const MODULE_TITLE: Record<Module, string> = {
+  crm: "CRM",
+  tasks: "Tasks",
+  chat: "Chat",
+  settings: "Settings",
+};
+
+/** The modules this person has. */
+export function useModules(): (MenuItem & { module: Module })[] {
+  const { activeSlug, role, counts } = useShell();
+  const base = `/${activeSlug}`;
+  return [
+    ...(canWrite(role) ? [{ module: "crm" as const, label: "CRM", href: `${base}/crm`, icon: Contact }] : []),
+    { module: "tasks", label: "Tasks", href: base, icon: CheckSquare, count: counts.inbox },
+    { module: "chat", label: "Chat", href: `${base}/chat`, icon: MessagesSquare },
+  ];
+}
+
+/** What the left panel lists for a module. */
+export function useModuleMenu(module: Module): MenuSection[] {
+  const { activeSlug, role, counts, projects } = useShell();
+  const base = `/${activeSlug}`;
+  const admin = canManageMembers(role);
+  const item = (label: string, path: string, icon: LucideIcon, more?: Partial<MenuItem>): MenuItem => ({
+    label,
+    href: `${base}${path}`,
+    icon,
+    ...more,
+  });
+
+  if (module === "crm")
+    return [
+      {
+        items: [
+          item("Home", "/crm", Home, { exact: true }),
+          item("Leads", "/crm/leads", UserPlus),
+          item("Contacts", "/crm/contacts", Users),
+          item("Companies", "/crm/companies", Building2),
+          item("Deals", "/crm/deals", CircleDollarSign),
+          item("Activities", "/crm/activities", ListChecks),
+          item("Tasks", "/crm/tasks", CheckSquare),
+          item("Dashboards", "/crm/dashboards", LayoutDashboard),
+          item("Reports", "/crm/reports", BarChart3),
+          item("Performance", "/crm/performance", Trophy),
+          item("Change log", "/crm/changes", History),
+        ],
+      },
+    ];
+
+  if (module === "chat") return [{ items: [item("Chat", "/chat", MessagesSquare)] }];
+
+  if (module === "settings")
+    return [
+      {
+        title: "Workspace",
+        items: [
+          item("My profile", "/settings/profile", User),
+          item("Email notifications", "/settings/notifications", Mail),
+          item("Workspace settings", "/settings/general", Settings),
+          ...(admin
+            ? [
+                item("Members", "/settings/members", Users),
+              ]
+            : []),
+          ...(canWrite(role) ? [item("Integrations", "/settings/integrations", Plug)] : []),
+        ],
+      },
+      ...(admin ? [{ title: "CRM", items: [item("Fields", "/settings/crm/fields", TextCursorInput), item("Pipelines", "/settings/crm", CircleDollarSign, { exact: true }), item("Home page", "/settings/crm/home", Home), item("Lead routing", "/settings/crm/routing", Split), item("Workflows", "/settings/crm/workflows", Workflow)] }] : []),
+      {
+        title: "Tasks",
+        items: [
+          item("Types", "/settings/labels", Tag),
+          item("Fields", "/settings/fields", SlidersHorizontal),
+          ...(admin
+            ? [
+                item("Automations", "/settings/automations", Zap),
+                item("Import tasks", "/settings/import", Upload),
+              ]
+            : []),
+        ],
+      },
+      { title: "Chat", items: [item("Chat settings", "/settings/chat", MessagesSquare)] },
+    ];
+
+  const tree = projectTree(projects);
+  const below = (parent: string | null, depth: number): MenuProject[] =>
+    (tree.get(parent) ?? []).flatMap((p) => [{ ...p, depth }, ...below(p.id, depth + 1)]);
+  return [
+    {
+      items: [
+        item("Home", "", Home, { exact: true }),
+        item("My tasks", "/my-tasks", CheckSquare, { count: counts.myTasks }),
+        item("Inbox", "/inbox", Inbox, { count: counts.inbox }),
+        ...(canWrite(role)
+          ? [
+              item("Sprints", "/sprints", IterationCw),
+              item("Workload", "/workload", Gauge),
+              item("Reports", "/reports", BarChart3),
+            ]
+          : []),
+        item("All projects", "/projects", FolderKanban, { exact: true }),
+        item("Docs", "/docs", FileText),
+        item("Forms", "/forms", ClipboardList),
+        item("Archive", "/archive", Archive),
+      ],
+    },
+    ...(projects.length > 0 ? [{ title: "Projects", projects: below(null, 0) }] : []),
+  ];
+}

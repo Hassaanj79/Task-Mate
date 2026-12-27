@@ -3,7 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import { emitEvent } from "@/lib/automation/engine";
-import { emailTaskMention } from "@/lib/email/task-emails";
+import { emailTaskComment } from "@/lib/email/task-emails";
 import { richTextToPlain } from "@/lib/richtext";
 import type { RichText } from "@/lib/database.types";
 
@@ -59,8 +59,8 @@ export async function addComment(
         body: snippet,
       })),
     );
-    emailTaskMention(supabase, user.id, taskId, recipients, richTextToPlain(body as RichText));
   }
+  emailTaskComment(supabase, user.id, taskId, recipients, richTextToPlain(body as RichText));
 
   return { error: null, id: data.id };
 }

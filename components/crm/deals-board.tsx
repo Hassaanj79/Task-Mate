@@ -14,51 +14,52 @@ import {
   useSensors,
   type DragEndEvent,
 } from "@dnd-kit/core";
-import { Columns3, List, Plus } from "lucide-react";
+import { ChevronsLeftRight, ChevronsRightLeft, Columns3, List, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useCrm } from "@/components/crm/crm-context";
-import { useFilters } from "@/components/crm/filters";
-import { selectClass } from "@/components/crm/parts";
+import { Badge } from "@/components/crm/parts";
+import { usePeek } from "@/components/crm/peek";
 import { RecordDialog } from "@/components/crm/record-dialog";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { LoseDialog } from "@/components/crm/lose-dialog";
+import { Toolbar, useFilters, type Filter, type Preset } from "@/components/crm/toolbar";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { shortDay } from "@/components/reports/format";
 import { saveRecord } from "@/lib/actions/crm";
+import { isOverdue } from "@/lib/dates";
 import { money } from "@/lib/crm/labels";
 import type { Deal, Stage } from "@/lib/crm/service";
-import { initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 type Column = { stage: Stage; deals: Deal[]; count: number; amount: number | null };
+const DOT = { open: "bg-info", won: "bg-success", lost: "bg-border-strong" };
 
 export function ViewSwitch({ view }: { view: "board" | "list" }) {
   const { orgSlug } = useCrm();
   const { search } = useFilters();
-  const pipeline = search.get("pipeline");
   const href = (list: boolean) => {
-    const next = new URLSearchParams({ ...(list && { view: "list" }), ...(pipeline && { pipeline }) });
+    const next = new URLSearchParams(list ? { view: "list" } : {});
+    for (const key of ["pipeline", "q", "owner"]) if (search.get(key)) next.set(key, search.get(key)!);
     return `/${orgSlug}/crm/deals${next.size ? `?${next}` : ""}`;
   };
   return (
-    <div className="flex rounded-lg border bg-card p-0.5">
+    <div className="flex rounded-lg bg-secondary p-0.5">
       {(
         [
           ["board", "Board", Columns3],
           ["list", "List", List],
         ] as const
       ).map(([key, label, Icon]) => (
-        <Button
+        <Link
           key={key}
-          asChild
-          size="xs"
-          variant={view === key ? "secondary" : "ghost"}
+          href={href(key === "list")}
           aria-current={view === key ? "page" : undefined}
+          className={cn(
+            "flex h-6 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium",
+            view === key ? "bg-card shadow-xs" : "text-muted-foreground hover:text-foreground",
+          )}
         >
-          <Link href={href(key === "list")}>
-            <Icon /> {label}
-          </Link>
-        </Button>
+          <Icon className="size-3.5" /> {label}
+        </Link>
       ))}
     </div>
   );
@@ -67,18 +68,22 @@ export function ViewSwitch({ view }: { view: "board" | "list" }) {
 export function DealsBoard({
   pipelineId,
   columns,
-  ownerOptions,
+  filters,
+  presets,
 }: {
   pipelineId: string;
   columns: Column[];
-  ownerOptions: { value: string; label: string }[];
+  filters: Filter[];
+  presets: Preset[];
 }) {
-  const { orgSlug, pipelines } = useCrm();
-  const { search, set } = useFilters();
+  const { orgSlug } = useCrm();
   const [addingTo, setAddingTo] = useState<string | null>(null);
   const [dragging, setDragging] = useState<Deal | null>(null);
   // Where a card was dropped, until the saved data arrives.
   const [moved, setMoved] = useState<{ deal: Deal; to: string } | null>(null);
+  const [losing, setLosing] = useState(false);
+  // Finished stages start folded up: they hold most deals and need the least attention.
+  const [flipped, setFlipped] = useState<Set<string>>(new Set());
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 6 } }),
@@ -87,88 +92,53 @@ export function DealsBoard({
 
   const shown = moved
     ? columns.map((c) => {
-        const amount = moved.deal.amount ?? 0;
-        if (c.stage.id === moved.deal.stage.id && c.stage.id !== moved.to)
-          return {
-            ...c,
-            deals: c.deals.filter((d) => d.id !== moved.deal.id),
-            count: c.count - 1,
-            amount: c.amount === null ? null : c.amount - amount,
-          };
-        if (c.stage.id === moved.to)
-          return {
-            ...c,
-            deals: [moved.deal, ...c.deals.filter((d) => d.id !== moved.deal.id)],
-            count: c.count + 1,
-            amount: c.amount === null ? null : c.amount + amount,
-          };
-        return c;
+        const by = c.stage.id === moved.to ? 1 : c.stage.id === moved.deal.stage.id ? -1 : 0;
+        if (!by) return c;
+        const others = c.deals.filter((d) => d.id !== moved.deal.id);
+        return {
+          ...c,
+          deals: by === 1 ? [moved.deal, ...others] : others,
+          count: c.count + by,
+          amount: c.amount === null ? null : c.amount + by * (moved.deal.amount ?? 0),
+        };
       })
     : columns;
+  const open = shown.filter((c) => c.stage.kind === "open");
+  const sum = (of: "count" | "amount") => open.reduce((n, c) => n + (c[of] ?? 0), 0);
 
-  async function drop({ active, over }: DragEndEvent) {
+  async function move(deal: Deal, to: string, reason?: string) {
+    setLosing(false);
+    const { error } = await saveRecord(orgSlug, "deal", deal.id, {
+      stage: to,
+      ...(reason && { lost_reason: reason }),
+    });
+    setMoved(null);
+    if (error) toast.error(error);
+  }
+
+  function drop({ active, over }: DragEndEvent) {
     setDragging(null);
     const deal = active.data.current?.deal as Deal;
     if (!over || over.id === deal.stage.id) return;
     const to = String(over.id);
     setMoved({ deal, to });
-    const { error } = await saveRecord(orgSlug, "deal", deal.id, { stage: to });
-    setMoved(null);
-    if (error) toast.error(error);
+    if (columns.find((c) => c.stage.id === to)?.stage.kind === "lost") setLosing(true);
+    else void move(deal, to);
   }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2 md:px-4">
-        <select
-          aria-label="Pipeline"
-          className={cn(selectClass, "w-auto max-w-56 font-medium")}
-          value={pipelineId}
-          onChange={(e) => set({ pipeline: e.target.value })}
-        >
-          {pipelines.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-        <form
-          role="search"
-          key={search.get("q") ?? ""}
-          onSubmit={(e) => {
-            e.preventDefault();
-            set({ q: String(new FormData(e.currentTarget).get("q")).trim() || null });
-          }}
-        >
-          <Input
-            name="q"
-            type="search"
-            aria-label="Search deals"
-            placeholder="Search deals"
-            className="w-40"
-            defaultValue={search.get("q") ?? ""}
-          />
-        </form>
-        <select
-          aria-label="Owner"
-          className={cn(selectClass, "w-auto max-w-40")}
-          value={search.get("owner") ?? ""}
-          onChange={(e) => set({ owner: e.target.value || null })}
-        >
-          <option value="">Any owner</option>
-          {ownerOptions.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-        <div className="ml-auto flex items-center gap-2">
-          <ViewSwitch view="board" />
-          <Button size="sm" onClick={() => setAddingTo(columns[0]?.stage.id ?? "")}>
-            <Plus /> New deal
-          </Button>
-        </div>
-      </div>
+      <Toolbar
+        filters={filters}
+        presets={presets}
+        searchLabel="Search deals"
+        summary={`${sum("count").toLocaleString("en-US")} open${columns[0]?.amount === null ? "" : ` · ${money(sum("amount"))}`}`}
+      >
+        <ViewSwitch view="board" />
+        <Button variant="outline" size="sm" onClick={() => setAddingTo(columns[0]?.stage.id ?? "")}>
+          <Plus /> New deal
+        </Button>
+      </Toolbar>
       <DndContext
         id="crm-deals"
         sensors={sensors}
@@ -176,13 +146,34 @@ export function DealsBoard({
         onDragCancel={() => setDragging(null)}
         onDragEnd={drop}
       >
-        <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto p-3 md:p-4">
+        <div className="flex min-h-0 flex-1 gap-2.5 overflow-x-auto p-3 md:p-5">
           {shown.map((c) => (
-            <StageColumn key={c.stage.id} column={c} pipelineId={pipelineId} onAdd={() => setAddingTo(c.stage.id)} />
+            <StageColumn
+              key={c.stage.id}
+              column={c}
+              pipelineId={pipelineId}
+              folded={(c.stage.kind === "open") === flipped.has(c.stage.id)}
+              onFold={() => {
+                const next = new Set(flipped);
+                if (!next.delete(c.stage.id)) next.add(c.stage.id);
+                setFlipped(next);
+              }}
+              onAdd={() => setAddingTo(c.stage.id)}
+            />
           ))}
         </div>
-        <DragOverlay>{dragging && <DealCard deal={dragging} />}</DragOverlay>
+        <DragOverlay>{dragging && <DealCard deal={dragging} lifted />}</DragOverlay>
       </DndContext>
+      {losing && moved && (
+        <LoseDialog
+          stage={columns.find((c) => c.stage.id === moved.to)!.stage}
+          onClose={() => {
+            setLosing(false);
+            setMoved(null);
+          }}
+          onMove={(reason) => void move(moved.deal, moved.to, reason)}
+        />
+      )}
       {addingTo !== null && (
         <RecordDialog
           kind="deal"
@@ -198,10 +189,14 @@ export function DealsBoard({
 function StageColumn({
   column: { stage, deals, count, amount },
   pipelineId,
+  folded,
+  onFold,
   onAdd,
 }: {
   column: Column;
   pipelineId: string;
+  folded: boolean;
+  onFold: () => void;
   onAdd: () => void;
 }) {
   const { orgSlug } = useCrm();
@@ -209,35 +204,56 @@ function StageColumn({
   const { setNodeRef, isOver } = useDroppable({ id: stage.id });
   const more = new URLSearchParams({ view: "list", pipeline: pipelineId, stage: stage.id });
   for (const key of ["q", "owner"]) if (search.get(key)) more.set(key, search.get(key)!);
+  const over = isOver && "border-ring bg-accent ring-2 ring-ring/20";
+
+  if (folded)
+    return (
+      <section ref={setNodeRef} aria-label={stage.name} className="flex shrink-0">
+        <button
+          type="button"
+          onClick={onFold}
+          aria-label={`Show ${stage.name}`}
+          className={cn(
+            "flex w-10 flex-col items-center gap-2.5 rounded-xl border border-transparent bg-secondary/60 py-3 text-[13px] hover:bg-secondary",
+            over,
+          )}
+        >
+          <ChevronsLeftRight className="size-3.5 text-muted-foreground" />
+          <span className={cn("size-2 rounded-full", DOT[stage.kind])} />
+          <span className="font-semibold [writing-mode:vertical-rl]">{stage.name}</span>
+          <span className="text-xs text-muted-foreground tabular-nums [writing-mode:vertical-rl]">
+            {count.toLocaleString("en-US")}
+          </span>
+        </button>
+      </section>
+    );
   return (
     <section
       ref={setNodeRef}
       aria-label={stage.name}
-      className={cn(
-        "flex w-64 shrink-0 flex-col rounded-xl border bg-muted/60",
-        isOver && "border-ring ring-2 ring-ring/20",
-      )}
+      className={cn("flex w-62 shrink-0 flex-col rounded-xl border border-transparent bg-secondary/60", over)}
     >
-      <header
-        className={cn(
-          "rounded-t-xl border-t-3 px-3 pt-2 pb-2",
-          { open: "border-t-info", won: "border-t-success", lost: "border-t-border-strong" }[stage.kind],
-        )}
-      >
-        <div className="flex items-center gap-2">
+      <header className="group/head px-3 pt-2.5 pb-2">
+        <div className="flex h-6 items-center gap-2">
+          <span className={cn("size-2 shrink-0 rounded-full", DOT[stage.kind])} />
           <h2 className="truncate text-[13px] font-semibold">{stage.name}</h2>
-          <span className="text-xs text-muted-foreground">{count.toLocaleString("en-US")}</span>
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            className="ml-auto"
-            aria-label={`New deal in ${stage.name}`}
-            onClick={onAdd}
-          >
-            <Plus />
-          </Button>
+          <span className="text-xs text-muted-foreground tabular-nums">{count.toLocaleString("en-US")}</span>
+          <span className="ml-auto flex">
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              className="opacity-0 group-hover/head:opacity-100 focus-visible:opacity-100"
+              aria-label={`Fold up ${stage.name}`}
+              onClick={onFold}
+            >
+              <ChevronsRightLeft />
+            </Button>
+            <Button variant="ghost" size="icon-xs" aria-label={`New deal in ${stage.name}`} onClick={onAdd}>
+              <Plus />
+            </Button>
+          </span>
         </div>
-        <p className="text-xs text-muted-foreground">
+        <p className="pl-4 text-xs text-muted-foreground tabular-nums">
           {amount !== null && money(amount)}
           {stage.kind === "open" && ` · ${stage.probability}% chance`}
         </p>
@@ -246,10 +262,11 @@ function StageColumn({
         {deals.map((d) => (
           <DraggableDeal key={d.id} deal={d} />
         ))}
+        {count === 0 && <p className="py-6 text-center text-xs text-muted-foreground">Drop a deal here</p>}
         {count > deals.length && (
           <Link
             href={`/${orgSlug}/crm/deals?${more}`}
-            className="block rounded-lg py-2 text-center text-xs font-medium text-primary hover:underline"
+            className="block rounded-lg py-2 text-center text-xs font-medium text-muted-foreground hover:bg-card hover:text-foreground"
           >
             Show all {count.toLocaleString("en-US")}
           </Link>
@@ -260,6 +277,7 @@ function StageColumn({
 }
 
 function DraggableDeal({ deal }: { deal: Deal }) {
+  const openPeek = usePeek();
   const { setNodeRef, listeners, attributes, isDragging } = useDraggable({ id: deal.id, data: { deal } });
   return (
     <div
@@ -267,36 +285,58 @@ function DraggableDeal({ deal }: { deal: Deal }) {
       {...listeners}
       {...attributes}
       aria-label={`${deal.name}, ${deal.stage.name}`}
-      className={cn("touch-manipulation", isDragging && "opacity-40")}
+      onClick={(e) => {
+        // The name is a real link, for opening in a new tab; a plain click opens the panel.
+        if ((e.target as HTMLElement).closest("a") && (e.metaKey || e.ctrlKey || e.shiftKey)) return;
+        openPeek({ kind: "deal", id: deal.id });
+      }}
+      className={cn(
+        "touch-manipulation rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/40",
+        isDragging && "opacity-40",
+      )}
     >
       <DealCard deal={deal} />
     </div>
   );
 }
 
-function DealCard({ deal }: { deal: Deal }) {
+function DealCard({ deal, lifted = false }: { deal: Deal; lifted?: boolean }) {
   const { orgSlug } = useCrm();
+  const with_ = deal.company?.name ?? deal.contact?.name;
+  const late = deal.stage.kind === "open" && !!deal.close_date && isOverdue(deal.close_date);
   return (
-    <div className="cursor-grab rounded-lg border bg-card p-2.5 text-[13px] shadow-xs">
+    <div
+      className={cn(
+        "cursor-pointer rounded-lg border bg-card p-3 text-[13px] shadow-xs transition hover:border-border-strong hover:shadow-sm",
+        lifted && "rotate-1 cursor-grabbing shadow-lg",
+      )}
+    >
       <Link
         href={`/${orgSlug}/crm/deals/${deal.id}`}
         draggable={false}
-        className="font-medium break-words hover:text-primary hover:underline"
+        onClick={(e) => {
+          if (!(e.metaKey || e.ctrlKey || e.shiftKey)) e.preventDefault();
+        }}
+        className="line-clamp-2 leading-snug font-medium break-words hover:text-primary"
       >
         {deal.name}
       </Link>
-      {(deal.company || deal.contact) && (
-        <p className="truncate text-xs text-muted-foreground">{deal.company?.name ?? deal.contact?.name}</p>
+      {with_ && with_ !== deal.name && <p className="mt-0.5 truncate text-xs text-muted-foreground">{with_}</p>}
+      {(deal.amount !== null || deal.close_date || deal.owner) && (
+        <div className="mt-2.5 flex min-h-6 items-center gap-2 text-xs">
+          {deal.amount !== null && <span className="text-[13px] font-semibold tabular-nums">{money(deal.amount)}</span>}
+          {deal.close_date && deal.stage.kind === "open" && (
+            <span className={late ? "font-medium text-warning" : "text-muted-foreground"} title="Expected close">
+              {shortDay(deal.close_date)}
+            </span>
+          )}
+          {deal.owner && (
+            <span className="ml-auto" title={deal.owner.name}>
+              <Badge id={deal.owner.id} name={deal.owner.name} size="sm" />
+            </span>
+          )}
+        </div>
       )}
-      <div className="mt-1.5 flex min-h-5 items-center gap-2 text-xs">
-        {deal.amount !== null && <span className="font-semibold tabular-nums">{money(deal.amount)}</span>}
-        {deal.close_date && <span className="text-muted-foreground">{shortDay(deal.close_date)}</span>}
-        {deal.owner && (
-          <Avatar className="ml-auto size-5" title={deal.owner.name}>
-            <AvatarFallback className="text-[9px]">{initials(deal.owner.name)}</AvatarFallback>
-          </Avatar>
-        )}
-      </div>
     </div>
   );
 }

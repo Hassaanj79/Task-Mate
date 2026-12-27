@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell } from "lucide-react";
+import { Bell, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -10,11 +10,10 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { fetchNotifications } from "@/lib/queries";
 import { markNotificationsRead } from "@/lib/actions/notifications";
 import { initials, displayName, relativeTime } from "@/lib/format";
-import { taskHref } from "@/lib/links";
+import { notificationTarget, workflowNote } from "@/lib/links";
 import { useShell } from "@/components/app/shell-context";
 
 export function NotificationsBell() {
@@ -53,7 +52,7 @@ export function NotificationsBell() {
             Open inbox
           </Link>
         </div>
-        <ScrollArea className="max-h-80">
+        <div className="max-h-80 overflow-y-auto overscroll-contain">
           {notes.length === 0 ? (
             <p className="px-3 py-8 text-center text-sm text-muted-foreground">
               You&apos;re all caught up.
@@ -63,27 +62,25 @@ export function NotificationsBell() {
               {notes.map((n) => (
                 <Link
                   key={n.id}
-                  href={
-                    n.task
-                      ? taskHref(activeSlug, n.task.project_id, n.task.id)
-                      : `/${activeSlug}/inbox`
-                  }
+                  href={notificationTarget(activeSlug, n).href}
                   className="flex items-start gap-2.5 rounded-md px-2 py-2 transition hover:bg-accent"
                 >
                   <Avatar className="size-7">
                     <AvatarImage src={n.actor?.avatar_url ?? undefined} />
                     <AvatarFallback className="text-[10px]">
-                      {initials(n.actor?.full_name, n.actor?.email)}
+                      {n.type === "workflow" ? <Zap className="size-3.5" /> : initials(n.actor?.full_name, n.actor?.email)}
                     </AvatarFallback>
                   </Avatar>
                   <div className="min-w-0 flex-1">
                     <p className="text-[12.5px] leading-snug text-secondary-foreground">
-                      <span className="font-semibold text-foreground">
-                        {displayName(n.actor)}
-                      </span>{" "}
-                      {n.type === "mention" ? "mentioned you in" : (n.body ?? "updated")}{" "}
+                      {n.type !== "workflow" && (
+                        <span className="font-semibold text-foreground">{displayName(n.actor)}</span>
+                      )}{" "}
+                      {n.type === "mention" ? "mentioned you in"
+                      : n.type === "workflow" ? workflowNote(n.body)
+                      : (n.body ?? "updated")}{" "}
                       <span className="font-medium text-foreground">
-                        {n.task?.title ?? "a task"}
+                        {notificationTarget(activeSlug, n).title}
                       </span>
                     </p>
                     {n.type === "mention" && n.body && (
@@ -102,7 +99,7 @@ export function NotificationsBell() {
               ))}
             </div>
           )}
-        </ScrollArea>
+        </div>
       </PopoverContent>
     </Popover>
   );

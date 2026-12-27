@@ -351,19 +351,37 @@ export type NotificationRow = {
   created_at: string;
   actor: Profile | null;
   task: { id: string; title: string; project_id: string } | null;
+  company?: { id: string; name: string } | null;
+  contact?: { id: string; name: string } | null;
+  deal?: { id: string; name: string } | null;
+  doc?: { id: string; title: string } | null;
+  form?: { id: string; title: string; project_id: string } | null;
 };
+
+const NOTIFICATION =
+  "id, type, body, read, created_at, actor:profiles!notifications_actor_id_fkey(*), task:tasks(id, title, project_id)";
+const ABOUT_CRM = "company:crm_companies(id, name), contact:crm_contacts(id, name), deal:crm_deals(id, name)";
 
 // RLS restricts rows to the current recipient automatically.
 export async function fetchNotifications(orgId: string): Promise<NotificationRow[]> {
   const supabase = createClient();
-  const { data, error } = await supabase
-    .from("notifications")
-    .select(
-      "id, type, body, read, created_at, actor:profiles!notifications_actor_id_fkey(*), task:tasks(id, title, project_id)",
-    )
-    .eq("org_id", orgId)
-    .order("created_at", { ascending: false })
-    .limit(40);
+  const read = (columns: string) =>
+    supabase
+      .from("notifications")
+      .select(columns)
+      .eq("org_id", orgId)
+      .order("created_at", { ascending: false })
+      .limit(40);
+  let { data, error } = await read(
+    `${NOTIFICATION}, ${ABOUT_CRM}, doc:docs(id, title), form:forms(id, title, project_id)`,
+  );
+  // Until migration 0042 is applied none are about forms.
+  if (error?.code === "PGRST200")
+    ({ data, error } = await read(`${NOTIFICATION}, ${ABOUT_CRM}, doc:docs(id, title)`));
+  // Until migration 0041 is applied none are about documents.
+  if (error?.code === "PGRST200") ({ data, error } = await read(`${NOTIFICATION}, ${ABOUT_CRM}`));
+  // Until migration 0031 is applied they are only about tasks.
+  if (error?.code === "PGRST200") ({ data, error } = await read(NOTIFICATION));
   if (error) throw error;
   return (data ?? []) as unknown as NotificationRow[];
 }

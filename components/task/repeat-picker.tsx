@@ -14,6 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { PropertyRow } from "@/components/task/property-row";
 import { setRecurrence } from "@/lib/actions/power";
 import { fetchRecurrence, qk } from "@/lib/queries";
 import { REPEAT_UNITS, WEEKDAYS, repeatText, type RepeatRule } from "@/lib/recurrence";
@@ -59,8 +60,7 @@ export function RepeatPicker({
   }
 
   return (
-    <>
-      <span className="text-muted-foreground">Repeat</span>
+    <PropertyRow icon={Repeat} label="Repeat">
       {canWrite ? (
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
@@ -68,11 +68,11 @@ export function RepeatPicker({
               type="button"
               aria-label={`Repeat: ${text}`}
               className={cn(
-                "flex min-h-8 items-center gap-1.5 rounded-md px-1.5 text-left hover:bg-accent",
+                "min-h-8 w-full rounded-lg px-2 text-left hover:bg-muted",
                 !data.rule && "text-muted-foreground",
               )}
             >
-              <Repeat className="size-3.5 shrink-0" /> {text}
+              {text}
             </button>
           </PopoverTrigger>
           <PopoverContent align="start" className="w-80 gap-3">
@@ -80,9 +80,9 @@ export function RepeatPicker({
           </PopoverContent>
         </Popover>
       ) : (
-        <span>{text}</span>
+        <span className="px-2">{text}</span>
       )}
-    </>
+    </PropertyRow>
   );
 }
 

@@ -28,8 +28,9 @@ export function PipelineSettings() {
   const { pipelines } = useCrm();
   const [adding, setAdding] = useState(false);
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto p-3 md:p-4">
-      <div className="max-w-3xl space-y-4">
+    <div>
+      <h2 className="text-lg font-semibold">Pipelines</h2>
+      <div className="mt-1 space-y-4">
         <div className="flex items-center justify-between gap-3">
           <p className="text-[13px] text-muted-foreground">
             A pipeline is the list of stages a deal goes through. Only admins can change them.

@@ -43,11 +43,17 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith("/auth") ||
     pathname.startsWith("/invite") ||
     pathname.startsWith("/download") ||
+    // Shared forms and documents: whoever has the link.
+    pathname.startsWith("/f/") ||
+    pathname.startsWith("/d/") ||
     pathname === "/forgot-password" ||
     // Token-authenticated: these routes check the caller themselves.
     pathname === "/api/mcp" ||
     pathname.startsWith("/api/v1/") ||
-    // MCP clients look here for OAuth; a 404 tells them to use the key.
+    pathname.startsWith("/api/oauth/") ||
+    // Takes no input and says nothing: it only has waiting emails sent.
+    pathname === "/api/crm/deliver" ||
+    // MCP clients look here for how to sign in.
     pathname.startsWith("/.well-known/");
 
   // Not signed in and hitting a protected route -> send to login.

@@ -1,17 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
-import { Plus, LayoutGrid, List, Pencil, CalendarDays, ChartGantt } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { Plus, LayoutGrid, List, Pencil, CalendarDays, ChartGantt, ClipboardList, FileText } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useProject } from "@/components/project/project-context";
 import { ProjectIcon } from "@/components/project/project-icon";
+import { ProjectSwitcher } from "@/components/project/project-switcher";
 import { ProjectDialog } from "@/components/project/project-dialog";
 import { ManageFields } from "@/components/project/manage-fields";
 import { TemplateMenu } from "@/components/project/template-menu";
 import { SavedViews } from "@/components/views/saved-views";
 import { parseView, writeView } from "@/lib/view-config";
+import { useScreenPath } from "@/lib/navigating";
 import { canWrite } from "@/lib/rbac";
 import { useEffect, useState } from "react";
 
@@ -28,7 +30,7 @@ export function ProjectHeader({
   projectIcon: string | null;
   orgSlug: string;
 }) {
-  const pathname = usePathname();
+  const pathname = useScreenPath();
   const searchParams = useSearchParams();
   const { role, orgId, requestAdd } = useProject();
   const base = `/${orgSlug}/projects/${projectId}`;
@@ -58,7 +60,7 @@ export function ProjectHeader({
   const inSavedView = searchParams.has("view");
 
   const tab = (href: string, label: string, icon: React.ReactNode) => {
-    const active = pathname === href && !inSavedView;
+    const active = (pathname === href || pathname.startsWith(`${href}/`)) && !inSavedView;
     return (
       <Link
         href={query ? `${href}?${query}` : href}
@@ -77,7 +79,8 @@ export function ProjectHeader({
 
   return (
     <div className="shrink-0 border-b px-6 pt-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-1">
         <button
           type="button"
           onClick={() => writable && setEditOpen(true)}
@@ -99,6 +102,8 @@ export function ProjectHeader({
             <Pencil className="size-4 shrink-0 text-muted-foreground opacity-0 transition group-hover:opacity-100" />
           )}
         </button>
+          <ProjectSwitcher current={projectId} />
+        </div>
         {writable && (
           <div className="flex shrink-0 items-center gap-2">
             <ManageFields />
@@ -130,6 +135,8 @@ export function ProjectHeader({
         {tab(`${base}/list`, "List", <List className="size-4" />)}
         {tab(`${base}/calendar`, "Calendar", <CalendarDays className="size-4" />)}
         {tab(`${base}/timeline`, "Timeline", <ChartGantt className="size-4" />)}
+        {tab(`${base}/docs`, "Docs", <FileText className="size-4" />)}
+        {tab(`${base}/forms`, "Forms", <ClipboardList className="size-4" />)}
         <SavedViews base={base} />
       </div>
     </div>

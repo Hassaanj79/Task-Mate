@@ -7,6 +7,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { IterationCw } from "lucide-react";
+import { PropertyRow, plainControl } from "@/components/task/property-row";
 import { useSprints } from "@/components/sprints/use-sprints";
 import { sprintDates } from "@/lib/sprints";
 
@@ -30,10 +32,9 @@ export function SprintPicker({
   const { sprints, available } = useSprints(orgId);
   if (!available || (inherited && !value) || (!value && sprints.length === 0)) return null;
   return (
-    <>
-      <span className="text-muted-foreground">Sprint</span>
+    <PropertyRow icon={IterationCw} label="Sprint">
       {inherited ? (
-        <span className="truncate py-1" title="Subtasks follow their parent task">
+        <span className="block truncate px-2 py-1" title="Subtasks follow their parent task">
           {sprints.find((s) => s.id === value)?.name}
         </span>
       ) : (
@@ -42,7 +43,7 @@ export function SprintPicker({
           disabled={disabled}
           onValueChange={(v) => onChange(v === NONE ? null : v)}
         >
-          <SelectTrigger className="h-8 w-full" aria-label="Sprint">
+          <SelectTrigger className={plainControl} aria-label="Sprint">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -60,6 +61,6 @@ export function SprintPicker({
           </SelectContent>
         </Select>
       )}
-    </>
+    </PropertyRow>
   );
 }

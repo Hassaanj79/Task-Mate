@@ -1,7 +1,10 @@
-// Copies one brand's HubSpot records into a CRM workspace, through the app's API.
+// Copies one brand's HubSpot leads into a CRM workspace, through the app's API.
+// Customers stay behind: they come from the GetRepair admin panel.
 //
 //   node --env-file=.env.import scripts/import-hubspot.mjs getrepair
 //   node --env-file=.env.import scripts/import-hubspot.mjs getrepair --run "Workspace name"
+//   Add --only 10 to either for just ten companies, with their contacts, deals
+//   and activities.
 //
 // Without --run it's a trial: it reads HubSpot, says what would come over, and
 // saves nothing. Running it again only adds what's missing; records already
@@ -12,11 +15,19 @@
 //   CRM_URL=http://localhost:3000
 //   CRM_KEY=grtm_…                key of the workspace to fill, with write access
 
-const [brand, ...flags] = process.argv.slice(2);
-const run = flags[0] === "--run";
-const into = flags[1];
-if (!["getrepair", "novex"].includes(brand) || (flags.length > 0 && !(run && into))) {
-  console.error('Usage: import-hubspot.mjs getrepair|novex [--run "Workspace name"]');
+const [brand, ...rest] = process.argv.slice(2);
+const flags = new Map();
+for (let i = 0; i < rest.length; i += 2) flags.set(rest[i], rest[i + 1]);
+const run = flags.has("--run");
+const into = flags.get("--run");
+const only = flags.has("--only") ? Number(flags.get("--only")) : null;
+if (
+  !["getrepair", "novex"].includes(brand) ||
+  [...flags.keys()].some((f) => f !== "--run" && f !== "--only") ||
+  (run && !into) ||
+  (only !== null && !(Number.isInteger(only) && only > 0))
+) {
+  console.error('Usage: import-hubspot.mjs getrepair|novex [--only 10] [--run "Workspace name"]');
   process.exit(1);
 }
 const { HUBSPOT_TOKEN, CRM_URL, CRM_KEY, HUBSPOT_URL = "https://api.hubapi.com" } = process.env;
@@ -89,7 +100,7 @@ function note(issue, name) {
 
 const clip = (value, max) => value?.trim().slice(0, max) || undefined;
 const moment = (value) => (value ? new Date(/^\d+$/.test(value) ? Number(value) : value).toISOString() : undefined);
-const lifecycleOf = (stage) => (stage === "customer" ? "customer" : stage === "other" ? "other" : "lead");
+const lifecycleOf = (stage) => (stage === "other" ? "other" : "lead");
 const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 const plainText = (html) =>
   html
@@ -149,6 +160,31 @@ const novexPipelines = new Set(pipelines.filter(isNovex).map((p) => p.id));
 const known = new Set(pipelines.map((p) => p.id));
 const novexDeals = deals.filter((d) => novexPipelines.has(d.properties.pipeline));
 const otherDeals = deals.filter((d) => !novexPipelines.has(d.properties.pipeline));
+
+// A customer, or a shop with a GetRepair account, also on trial.
+const isCustomer = (r) =>
+  r.properties.lifecyclestage === "customer" || !!(r.properties.getrepair_org_id || r.properties.getrepair_role);
+const customers = new Set(companies.filter(isCustomer).map((c) => c.id));
+// Their people and deals stay behind as well.
+const customerContacts = new Set(
+  contacts.filter((c) => isCustomer(c) || linked(c, "companies").some((id) => customers.has(id))).map((c) => c.id),
+);
+const customerDeals = new Set(
+  deals
+    .filter(
+      (d) =>
+        linked(d, "companies").some((id) => customers.has(id)) ||
+        linked(d, "contacts").some((id) => customerContacts.has(id)),
+    )
+    .map((d) => d.id),
+);
+function lead(what, left) {
+  return (r) => {
+    if (!left.has(r.id)) return true;
+    note(`Customers' ${what}, left out`, r.properties.name ?? r.properties.dealname ?? `${r.properties.firstname ?? ""} ${r.properties.lastname ?? ""}`.trim());
+    return false;
+  };
+}
 const dealLinks = (list, type) => new Set(list.flatMap((d) => linked(d, type)));
 
 // A company or contact is Novex's when it has a Novex deal and no other deal.
@@ -170,18 +206,22 @@ const wanted = (novexIds) => (r) => novexIds.has(r.id) === (brand === "novex");
 
 const mine = {
   pipelines: pipelines.filter((p) => isNovex(p) === (brand === "novex")),
-  companies: companies.filter(wanted(novexCompanies)),
-  contacts: contacts.filter(wanted(novexContacts)),
-  deals: deals.filter(wanted(novexDealIds)).filter((d) => {
+  companies: companies.filter(wanted(novexCompanies)).filter(lead("companies", customers)),
+  contacts: contacts.filter(wanted(novexContacts)).filter(lead("contacts", customerContacts)),
+  deals: deals.filter(wanted(novexDealIds)).filter(lead("deals", customerDeals)).filter((d) => {
     if (known.has(d.properties.pipeline)) return true;
     note("Deals without a pipeline, left out", d.properties.dealname ?? d.id);
     return false;
   }),
 };
 const ids = Object.fromEntries(LINKS.map((t) => [t, new Set(mine[t].map((r) => r.id))]));
+// What happened with a customer is theirs, also when it names a lead.
+const ofCustomer = (links) =>
+  [customers, customerContacts, customerDeals].some((left, n) => links[n].some((id) => left.has(id)));
 const activities = Object.keys(ACTIVITIES).flatMap((type, i) =>
   activitySets[i].flatMap((a) => {
     const links = LINKS.map((t) => linked(a, t));
+    if (ofCustomer(links)) return [];
     if (links.some((l, n) => l.some((id) => ids[LINKS[n]].has(id)))) return [{ type, a }];
     if (links.every((l) => l.length === 0) && brand === "getrepair") note("Activities linked to nothing, left out", `${type} ${a.id}`);
     return [];
@@ -194,7 +234,7 @@ const oldest = (a, b) => (a.properties.createdate ?? "").localeCompare(b.propert
 const cleanDomain = (d) => d?.trim().toLowerCase().replace(/^[a-z]+:\/\//, "").replace(/^www\./, "").replace(/[/?#].*$/, "") || undefined;
 
 const domains = new Set();
-const companyRows = mine.companies.sort(oldest).map((c) => {
+let companyRows = mine.companies.sort(oldest).map((c) => {
   const p = c.properties;
   const name = clip(p.name, 300) ?? clip(p.domain, 300) ?? `Company ${c.id}`;
   if (!p.name?.trim()) note("Companies without a name, called by their domain or id", name);
@@ -228,7 +268,7 @@ const companyRows = mine.companies.sort(oldest).map((c) => {
   };
 });
 
-const contactRows = mine.contacts.sort(oldest).flatMap((c) => {
+let contactRows = mine.contacts.sort(oldest).flatMap((c) => {
   const p = c.properties;
   const row = {
     hubspot_id: c.id,
@@ -250,7 +290,7 @@ const contactRows = mine.contacts.sort(oldest).flatMap((c) => {
 
 const stages = new Map(mine.pipelines.flatMap((p) => p.stages.map((s) => [s.id, { ...s, pipeline: p }])));
 const kindOf = (s) => ({ 1: "won", 0: "lost" })[Number(s.metadata.probability)] ?? "open";
-const dealRows = mine.deals.sort(oldest).flatMap((d) => {
+let dealRows = mine.deals.sort(oldest).flatMap((d) => {
   const p = d.properties;
   const name = clip(p.dealname, 300) ?? `Deal ${d.id}`;
   const stage = stages.get(p.dealstage);
@@ -279,7 +319,7 @@ const dealRows = mine.deals.sort(oldest).flatMap((d) => {
   ];
 });
 
-const activityRows = activities.map(({ type, a }) => {
+let activityRows = activities.map(({ type, a }) => {
   const p = a.properties;
   const subject = clip(p.hs_call_title ?? p.hs_email_subject ?? p.hs_meeting_title ?? p.hs_task_subject, 500);
   const words = p.hs_note_body ?? p.hs_call_body ?? p.hs_email_text ?? p.hs_email_html ?? p.hs_meeting_body ?? p.hs_task_body;
@@ -301,14 +341,41 @@ const activityRows = activities.map(({ type, a }) => {
   };
 });
 
-console.log(`\nFor ${brand}:`);
+if (only) {
+  // The companies with the most to look at first (a contact, a deal, something
+  // that happened), then the newest.
+  const has = [contactRows, dealRows, activityRows].map((rows) => new Set(rows.map((r) => r.company_id)));
+  const full = (c) => has.filter((h) => h.has(c.hubspot_id)).length;
+  companyRows = companyRows
+    .toSorted((a, b) => full(b) - full(a) || (b.created_at ?? "").localeCompare(a.created_at ?? ""))
+    .slice(0, only);
+  // Only what has all its links here: a later full run skips what's already
+  // there, so a link missing now would stay missing.
+  const picked = (rows) => new Set(rows.map((r) => r.hubspot_id));
+  const inside = (id, set) => !id || set.has(id);
+  const theirs = picked(companyRows);
+  contactRows = contactRows.filter((c) => theirs.has(c.company_id));
+  const people = picked(contactRows);
+  dealRows = dealRows.filter((d) => theirs.has(d.company_id) && inside(d.contact_id, people));
+  const sales = picked(dealRows);
+  activityRows = activityRows.filter(
+    (a) =>
+      (a.company_id || a.contact_id || a.deal_id) &&
+      inside(a.company_id, theirs) &&
+      inside(a.contact_id, people) &&
+      inside(a.deal_id, sales),
+  );
+}
+
+console.log(`\nFor ${brand}${only ? `, only ${only} companies` : ""}:`);
 console.log(`  pipelines   ${mine.pipelines.map((p) => p.label.trim()).join(", ")}`);
 for (const [name, rows] of Object.entries({ companies: companyRows, contacts: contactRows, deals: dealRows }))
   console.log(`  ${name.padEnd(11)} ${rows.length}`);
 for (const type of new Set(activityRows.map((a) => a.type)))
   console.log(`  ${`${type}s`.padEnd(11)} ${activityRows.filter((a) => a.type === type).length}`);
 console.log(`  (in HubSpot in all: ${companies.length} companies, ${contacts.length} contacts, ${deals.length} deals)`);
-for (const [issue, names] of issues)
+if (only) for (const c of companyRows) console.log(`    ${c.name}`);
+for (const [issue, names] of only ? [] : issues)
   console.log(`\n${issue}: ${names.length}\n  ${names.slice(0, 10).join("\n  ")}${names.length > 10 ? "\n  …" : ""}`);
 
 // ---- 4. Save them ----
@@ -355,8 +422,20 @@ if (into !== workspace) {
 }
 
 const existing = (await must("GET", "crm/pipelines")).data;
+// A pipeline that's already there must have the stages its deals are in.
+const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+const absent = new Set(
+  dealRows.flatMap((d) => {
+    const there = existing.find((e) => same(e.name, d.pipeline));
+    return there && !there.stages.some((s) => same(s.name, d.stage)) ? [`${d.pipeline}: ${d.stage}`] : [];
+  }),
+);
+if (absent.size) {
+  console.error(`\nStopped: add these stages to the pipelines first. Nothing was saved.\n  ${[...absent].join("\n  ")}`);
+  process.exit(1);
+}
 for (const p of mine.pipelines) {
-  if (existing.some((e) => e.name.toLowerCase() === p.label.trim().toLowerCase())) continue;
+  if (existing.some((e) => same(e.name, p.label))) continue;
   await must("POST", "crm/pipelines", {
     name: p.label.trim(),
     stages: [...p.stages]

@@ -5,14 +5,14 @@ import { CalendarClock, Check, Mail, Phone, Pencil, StickyNote, Trash2, Users } 
 import { toast } from "sonner";
 import { ConfirmDelete } from "@/components/crm/confirm";
 import { useCrm } from "@/components/crm/crm-context";
+import { MentionText, MentionTextarea } from "@/components/crm/mention-textarea";
 import { Pill, selectClass, TextLink } from "@/components/crm/parts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { shortDay } from "@/components/reports/format";
 import { deleteRecords, saveRecord } from "@/lib/actions/crm";
 import { addDays, isOverdue, todayKey } from "@/lib/dates";
-import { ACTIVITY } from "@/lib/crm/labels";
+import { ACTIVITY, type About } from "@/lib/crm/labels";
 import type { Activity } from "@/lib/crm/service";
 import type { ActivityType } from "@/lib/crm/types";
 import { relativeTime } from "@/lib/format";
@@ -20,9 +20,6 @@ import { cn } from "@/lib/utils";
 
 const ICONS = { note: StickyNote, call: Phone, email: Mail, meeting: Users, task: CalendarClock };
 const TYPES = Object.keys(ACTIVITY) as ActivityType[];
-
-/** The records a new activity is about. */
-export type About = { company_id?: string; contact_id?: string; deal_id?: string };
 
 export function ActivityComposer({ about, onDone }: { about: About; onDone?: () => void }) {
   const { orgSlug, people, me } = useCrm();
@@ -50,8 +47,11 @@ export function ActivityComposer({ about, onDone }: { about: About; onDone?: () 
   }
 
   return (
-    <form key={round} onSubmit={add} className="space-y-2 rounded-xl border bg-card p-3">
-      <div role="group" aria-label="What to add" className="flex flex-wrap gap-1">
+    <form key={round} onSubmit={add} className="rounded-xl border bg-card shadow-xs transition focus-within:border-border-strong"
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.currentTarget.requestSubmit();
+      }}>
+      <div role="group" aria-label="What to add" className="flex gap-0.5 overflow-x-auto border-b p-1.5">
         {TYPES.map((t) => {
           const Icon = ICONS[t];
           return (
@@ -68,6 +68,7 @@ export function ActivityComposer({ about, onDone }: { about: About; onDone?: () 
           );
         })}
       </div>
+      <div className="space-y-2 p-3">
       {type !== "note" && (
         <Input
           name="subject"
@@ -77,13 +78,19 @@ export function ActivityComposer({ about, onDone }: { about: About; onDone?: () 
           placeholder={followUp ? "What needs doing?" : "Subject"}
         />
       )}
-      <Textarea
+      <MentionTextarea
         name="body"
         rows={2}
         required={type === "note"}
         aria-label="Details"
         placeholder={
-          type === "email" ? "What the email said. This only logs it; nothing is sent." : "Details"
+          {
+            note: "Write a note… Type @ to tag someone.",
+            call: "How did the call go? Type @ to tag someone.",
+            email: "What the email said. This only logs it; nothing is sent.",
+            meeting: "What was discussed? Type @ to tag someone.",
+            task: "Details. Type @ to tag someone.",
+          }[type]
         }
       />
       <div className="flex flex-wrap items-center gap-2">
@@ -109,11 +116,20 @@ export function ActivityComposer({ about, onDone }: { about: About; onDone?: () 
           {followUp ? "Add follow-up" : `Log ${ACTIVITY[type].toLowerCase()}`}
         </Button>
       </div>
+      </div>
     </form>
   );
 }
 
-export function ActivityItem({ activity: a, showLinks = false }: { activity: Activity; showLinks?: boolean }) {
+export function ActivityItem({
+  activity: a,
+  showLinks = false,
+  onChanged,
+}: {
+  activity: Activity;
+  showLinks?: boolean;
+  onChanged?: () => void;
+}) {
   const { orgSlug, isAdmin } = useCrm();
   const base = `/${orgSlug}/crm`;
   const Icon = ICONS[a.type];
@@ -121,13 +137,20 @@ export function ActivityItem({ activity: a, showLinks = false }: { activity: Act
   const [deleting, setDeleting] = useState(false);
   const [busy, setBusy] = useState(false);
   const followUp = a.type === "task";
+  // A deal is often named after its company: once is enough.
+  const links = [
+    a.deal && { name: a.deal.name, href: `${base}/deals/${a.deal.id}` },
+    a.company && { name: a.company.name, href: `${base}/companies/${a.company.id}` },
+    a.contact && { name: a.contact.name, href: `${base}/contacts/${a.contact.id}` },
+  ].filter((l, i, all) => !!l && all.findIndex((x) => x?.name === l.name) === i) as { name: string; href: string }[];
 
   async function change(input: object) {
     setBusy(true);
     const { error } = await saveRecord(orgSlug, "activity", a.id, input);
     setBusy(false);
-    if (error) toast.error(error);
-    else setEditing(false);
+    if (error) return toast.error(error);
+    setEditing(false);
+    onChanged?.();
   }
 
   return (
@@ -163,18 +186,25 @@ export function ActivityItem({ activity: a, showLinks = false }: { activity: Act
             </Pill>
           )}
           <span className="text-xs text-muted-foreground">
-            {followUp ? `for ${a.owner?.name ?? "nobody"}` : `${ACTIVITY[a.type]} by ${a.author?.name ?? "Unknown"}`}
-            {" · "}
-            <time dateTime={a.happened_at} suppressHydrationWarning>
-              {relativeTime(a.happened_at)}
-            </time>
+            {followUp ? (
+              `for ${a.owner?.name ?? "nobody"}`
+            ) : (
+              <>
+                {ACTIVITY[a.type]} by {a.author?.name ?? "Unknown"} ·{" "}
+                <time dateTime={a.happened_at} suppressHydrationWarning>
+                  {relativeTime(a.happened_at)}
+                </time>
+              </>
+            )}
           </span>
         </p>
-        {showLinks && (a.deal || a.company || a.contact) && (
-          <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs">
-            {a.deal && <TextLink href={`${base}/deals/${a.deal.id}`}>{a.deal.name}</TextLink>}
-            {a.company && <TextLink href={`${base}/companies/${a.company.id}`}>{a.company.name}</TextLink>}
-            {a.contact && <TextLink href={`${base}/contacts/${a.contact.id}`}>{a.contact.name}</TextLink>}
+        {showLinks && links.length > 0 && (
+          <p className="mt-1 flex flex-wrap gap-x-3 text-xs">
+            {links.map((l) => (
+              <TextLink key={l.href} href={l.href}>
+                {l.name}
+              </TextLink>
+            ))}
           </p>
         )}
         {editing ? (
@@ -191,7 +221,7 @@ export function ActivityItem({ activity: a, showLinks = false }: { activity: Act
             }}
           >
             <Input name="subject" aria-label="Subject" maxLength={500} defaultValue={a.subject ?? ""} />
-            <Textarea name="body" aria-label="Details" rows={3} defaultValue={a.body ?? ""} />
+            <MentionTextarea name="body" aria-label="Details" rows={3} defaultValue={a.body ?? ""} />
             {followUp && (
               <Input name="due" type="date" aria-label="Due" className="w-36" defaultValue={a.due_date ?? ""} />
             )}
@@ -205,11 +235,11 @@ export function ActivityItem({ activity: a, showLinks = false }: { activity: Act
             </div>
           </form>
         ) : (
-          a.body && <p className="mt-1 break-words whitespace-pre-wrap text-foreground/90">{a.body}</p>
+          a.body && <p className="mt-1 break-words whitespace-pre-wrap text-foreground/90"><MentionText>{a.body}</MentionText></p>
         )}
       </div>
       {!editing && (
-        <div className="flex shrink-0 gap-0.5 opacity-60 group-hover:opacity-100">
+        <div className="flex shrink-0 gap-0.5 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 max-md:opacity-60">
           <Button variant="ghost" size="icon-xs" aria-label="Edit" onClick={() => setEditing(true)}>
             <Pencil />
           </Button>
@@ -228,6 +258,7 @@ export function ActivityItem({ activity: a, showLinks = false }: { activity: Act
           onConfirm={async () => {
             const { error } = await deleteRecords(orgSlug, "activity", [a.id]);
             if (error) toast.error(error);
+            else onChanged?.();
           }}
         />
       )}

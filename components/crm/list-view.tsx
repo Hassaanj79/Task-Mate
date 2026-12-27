@@ -1,14 +1,17 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Columns3, Filter as FilterIcon, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Columns3, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDelete } from "@/components/crm/confirm";
 import { useCrm } from "@/components/crm/crm-context";
-import { FilterPanel, useFilters, type Filter } from "@/components/crm/filters";
-import { LifecyclePill, selectClass, StagePill, TextLink } from "@/components/crm/parts";
+import type { FormKind } from "@/components/crm/fields";
 import { Pages } from "@/components/crm/pages-nav";
-import { RecordDialog, type FormKind } from "@/components/crm/record-dialog";
+import { Badge, InlineSelect, TextLink } from "@/components/crm/parts";
+import { usePeek } from "@/components/crm/peek";
+import { LifecycleSelect, OwnerSelect, phoneLink, shown as shownValue, StageSelect } from "@/components/crm/quick-edit";
+import { RecordDialog } from "@/components/crm/record-dialog";
+import { Toolbar, useFilters, type Filter, type Preset } from "@/components/crm/toolbar";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -20,9 +23,10 @@ import {
 import { shortDay } from "@/components/reports/format";
 import { deleteRecords, updateRecords } from "@/lib/actions/crm";
 import { dayKey } from "@/lib/dates";
+import { allFields, shownFields } from "@/lib/crm/fields";
 import { LIFECYCLE, money, PAGE_SIZE } from "@/lib/crm/labels";
 import type { Company, Contact, Deal } from "@/lib/crm/service";
-import type { CrmView, Lifecycle } from "@/lib/crm/types";
+import type { CrmField, CrmView } from "@/lib/crm/types";
 import { cn } from "@/lib/utils";
 
 export type ListSection = "leads" | "contacts" | "companies" | "deals";
@@ -44,37 +48,54 @@ const text = (key: keyof AnyRow, label: string): Column => ({
   label,
   cell: (r) => r[key] as string | null,
 });
-const COLUMNS = {
-  owner: { key: "owner", label: "Owner", cell: (r) => r.owner?.name },
-  lifecycle: { key: "lifecycle", label: "Kind", cell: (r) => <LifecyclePill value={r.lifecycle as Lifecycle} /> },
-  company: {
-    key: "company",
-    label: "Company",
-    cell: (r, base) => r.company && <TextLink href={`${base}/companies/${r.company.id}`}>{r.company.name}</TextLink>,
-  },
-  created: {
-    key: "created",
-    label: "Added",
-    sort: "newest",
-    cell: (r) => r.created_at && shortDay(dayKey(r.created_at)),
-  },
-  updated: {
-    key: "updated",
-    label: "Changed",
-    sort: "updated",
-    cell: (r) => r.updated_at && shortDay(dayKey(r.updated_at)),
-  },
-} satisfies Record<string, Column>;
+const outside = (key: "email" | "phone", label: string, href: (v: string) => string): Column => ({
+  key,
+  label,
+  cell: (r) =>
+    r[key] && (
+      <a href={href(r[key])} className="underline-offset-4 hover:text-primary hover:underline">
+        {r[key]}
+      </a>
+    ),
+});
+const phone = outside("phone", "Phone", phoneLink);
+const owner = (kind: FormKind): Column => ({
+  key: "owner",
+  label: "Owner",
+  cell: (r) => <OwnerSelect kind={kind} id={r.id} owner={r.owner} />,
+});
+const lifecycle = (kind: "company" | "contact"): Column => ({
+  key: "lifecycle",
+  label: "Kind",
+  cell: (r) => <LifecycleSelect kind={kind} id={r.id} value={r.lifecycle!} />,
+});
+const company: Column = {
+  key: "company",
+  label: "Company",
+  cell: (r, base) => r.company && <TextLink href={`${base}/companies/${r.company.id}`}>{r.company.name}</TextLink>,
+};
+const created: Column = {
+  key: "created",
+  label: "Added",
+  sort: "newest",
+  cell: (r) => r.created_at && shortDay(dayKey(r.created_at)),
+};
+const updated: Column = {
+  key: "updated",
+  label: "Changed",
+  sort: "updated",
+  cell: (r) => r.updated_at && shortDay(dayKey(r.updated_at)),
+};
 
 const CONTACT_COLUMNS: Column[] = [
-  text("email", "Email"),
-  text("phone", "Phone"),
-  COLUMNS.company,
-  COLUMNS.owner,
-  COLUMNS.created,
-  COLUMNS.lifecycle,
+  company,
+  outside("email", "Email", (v) => `mailto:${v}`),
+  phone,
+  lifecycle("contact"),
+  owner("contact"),
   text("job_title", "Job title"),
-  COLUMNS.updated,
+  created,
+  updated,
 ];
 
 const SECTIONS: Record<
@@ -85,44 +106,49 @@ const SECTIONS: Record<
     kind: "contact",
     path: "contacts",
     one: "lead",
-    search: "Name, email or phone",
-    columns: CONTACT_COLUMNS.filter((c) => c.key !== "lifecycle"),
-    shown: ["email", "phone", "company", "owner", "created"],
+    search: "Search leads",
+    columns: CONTACT_COLUMNS,
+    shown: ["company", "email", "phone", "lifecycle", "owner", "created"],
   },
   contacts: {
     kind: "contact",
     path: "contacts",
     one: "contact",
-    search: "Name, email or phone",
+    search: "Search contacts",
     columns: CONTACT_COLUMNS,
-    shown: ["email", "phone", "company", "lifecycle", "owner"],
+    shown: ["company", "email", "phone", "lifecycle", "owner"],
   },
   companies: {
     kind: "company",
     path: "companies",
     one: "company",
-    search: "Name, domain, phone or city",
+    search: "Search companies",
     columns: [
-      text("domain", "Domain"),
-      text("phone", "Phone"),
+      text("domain", "Website"),
+      phone,
       text("city", "City"),
       text("state", "State"),
-      COLUMNS.lifecycle,
-      COLUMNS.owner,
+      lifecycle("company"),
+      owner("company"),
+      {
+        key: "payments",
+        label: "Payments",
+        number: true,
+        cell: (r) => (typeof r.properties?.payments === "number" ? money(r.properties.payments) : null),
+      },
       text("industry", "Industry"),
-      COLUMNS.created,
-      COLUMNS.updated,
+      created,
+      updated,
     ],
-    shown: ["domain", "phone", "city", "state", "lifecycle", "owner"],
+    shown: ["domain", "phone", "city", "state", "lifecycle", "owner", "payments"],
   },
   deals: {
     kind: "deal",
     path: "deals",
     one: "deal",
-    search: "Deal name",
+    search: "Search deals",
     columns: [
-      { key: "stage", label: "Stage", cell: (r) => r.stage && <StagePill stage={r.stage} /> },
-      { key: "pipeline", label: "Pipeline", cell: (r) => r.pipeline?.name },
+      { key: "stage", label: "Stage", cell: (r) => r.stage && <StageSelect id={r.id} stage={r.stage} /> },
       {
         key: "amount",
         label: "Amount",
@@ -130,7 +156,7 @@ const SECTIONS: Record<
         number: true,
         cell: (r) => (r.amount == null ? null : money(r.amount)),
       },
-      COLUMNS.company,
+      company,
       {
         key: "contact",
         label: "Contact",
@@ -143,13 +169,44 @@ const SECTIONS: Record<
         sort: "close_date",
         cell: (r) => r.close_date && shortDay(r.close_date),
       },
-      COLUMNS.owner,
-      COLUMNS.created,
-      COLUMNS.updated,
+      owner("deal"),
+      { key: "pipeline", label: "Pipeline", cell: (r) => r.pipeline?.name },
+      created,
+      updated,
     ],
-    shown: ["stage", "pipeline", "amount", "company", "close_date", "owner"],
+    shown: ["stage", "amount", "company", "close_date", "owner", "pipeline"],
   },
 };
+
+/** The built-in columns as the workspace renamed or hid them, and one for each of its own fields. */
+function withFields(columns: Column[], section: ListSection, kind: FormKind, rows: CrmField[]): Column[] {
+  const lifecycle = section === "leads" ? "lead" : undefined;
+  const shownKeys = shownFields(kind, rows, lifecycle);
+  const fieldOf = (key: string) => (key === "company" || key === "contact" ? `${key}_id` : key);
+  const every = allFields(kind, rows);
+  const kept = columns.flatMap((c) => {
+    const field = every.find((f) => f.key === fieldOf(c.key));
+    if (!field) return [c];
+    if (!shownKeys.some((f) => f.key === field.key)) return [];
+    return [field.renamed ? { ...c, label: field.label } : c];
+  });
+  const own = shownKeys
+    .filter((f) => f.id)
+    .map((f): Column => ({
+      key: f.key,
+      label: f.label,
+      number: f.type === "number" || f.type === "money",
+      cell: (r) => {
+        const value = r.properties?.[f.prop!];
+        return value == null ? null : shownValue(f, String(value));
+      },
+    }));
+  // Before the dates it was added and changed.
+  return [...kept.filter((c) => c !== created && c !== updated), ...own, created, updated];
+}
+
+/** Names and expected dates run upwards; the rest have the newest or largest first. */
+const ascends = (sort: string) => sort === "name" || sort === "close_date";
 
 export function ListView({
   section,
@@ -157,6 +214,7 @@ export function ListView({
   total,
   page,
   filters,
+  presets,
   views,
   actions,
 }: {
@@ -165,165 +223,168 @@ export function ListView({
   total: number;
   page: number;
   filters: Filter[];
+  presets: Preset[];
   views: CrmView[];
   actions?: React.ReactNode;
 }) {
-  const { orgSlug } = useCrm();
+  const { orgSlug, fields } = useCrm();
   const base = `/${orgSlug}/crm`;
-  const { search, set } = useFilters();
+  const openPeek = usePeek();
+  const { search, set, pending } = useFilters();
   const config = SECTIONS[section];
   const [adding, setAdding] = useState(false);
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   // Rows chosen on another page or before a filter don't count.
   const selected = rows.filter((r) => chosen.has(r.id)).map((r) => r.id);
 
   const shown = search.get("cols")?.split(",") ?? config.shown;
-  const columns = config.columns.filter((c) => shown.includes(c.key));
+  const available = withFields(config.columns, section, config.kind, fields);
+  const columns = available.filter((c) => shown.includes(c.key));
   const sort = search.get("sort") ?? "newest";
+  const filtering = ["q", ...filters.map((f) => f.key)].some((k) => search.get(k));
 
   function toggleColumn(key: string) {
-    const next = config.columns.map((c) => c.key).filter((k) => (k === key ? !shown.includes(k) : shown.includes(k)));
+    const next = available.map((c) => c.key).filter((k) => (k === key ? !shown.includes(k) : shown.includes(k)));
     set({ cols: next.join(",") || "none" });
   }
 
-  const sortable = (c: { label: string; sort?: string }) =>
-    c.sort ? (
+  function heading({ label, sort: by }: { label: string; sort?: string }) {
+    if (!by) return label;
+    const Arrow = ascends(by) ? ArrowUp : ArrowDown;
+    return (
       <button
         type="button"
-        onClick={() => set({ sort: c.sort === "newest" ? null : c.sort! })}
-        className="hover:text-foreground"
+        onClick={() => set({ sort: by === "newest" ? null : by })}
+        className={cn("group/sort inline-flex items-center gap-1 hover:text-foreground", sort === by && "text-foreground")}
       >
-        {c.label}
-        {sort === c.sort && <span aria-hidden> {c.sort === "name" || c.sort === "close_date" ? "↑" : "↓"}</span>}
+        {label}
+        <Arrow className={cn("size-3", sort !== by && "opacity-0 group-hover/sort:opacity-40")} aria-hidden />
       </button>
-    ) : (
-      c.label
     );
-  const sortState = (value?: string) =>
-    value && sort === value ? (value === "name" || value === "close_date" ? "ascending" : "descending") : undefined;
+  }
+  const sortState = (by?: string) => (by && sort === by ? (ascends(by) ? "ascending" : "descending") : undefined);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-      <aside
-        aria-label="Filters"
-        className={cn(
-          "shrink-0 overflow-y-auto border-b bg-card md:block md:w-60 md:border-r md:border-b-0",
-          !filtersOpen && "hidden",
-        )}
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <Toolbar
+        section={section}
+        filters={filters}
+        presets={presets}
+        views={views}
+        searchLabel={config.search}
+        summary={`${total.toLocaleString("en-US")} ${total === 1 ? config.one : section}`}
       >
-        <FilterPanel section={section} filters={filters} views={views} searchLabel={config.search} />
-      </aside>
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <div className="flex min-h-12 flex-wrap items-center gap-2 border-b px-3 py-2 md:px-4">
-          {selected.length > 0 ? (
-            <Bulk kind={config.kind} ids={selected} onDone={() => setChosen(new Set())} />
-          ) : (
-            <>
-              <Button
-                variant="outline"
-                size="sm"
-                className="md:hidden"
-                aria-expanded={filtersOpen}
-                onClick={() => setFiltersOpen(!filtersOpen)}
+        {actions}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="sm" aria-label="Choose columns">
+              <Columns3 /> <span className="max-sm:hidden">Columns</span>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="max-h-96 w-56 overflow-y-auto">
+            {available.map((c) => (
+              <DropdownMenuCheckboxItem
+                key={c.key}
+                checked={shown.includes(c.key)}
+                onCheckedChange={() => toggleColumn(c.key)}
+                onSelect={(e) => e.preventDefault()}
               >
-                <FilterIcon /> Filters
-              </Button>
-              <p className="text-[13px] text-muted-foreground">
-                {total.toLocaleString("en-US")} {total === 1 ? "record" : "records"}
-              </p>
-              <div className="ml-auto flex items-center gap-2">
-                {actions}
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="sm">
-                      <Columns3 /> <span className="max-sm:sr-only">Columns</span>
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-48">
-                    {config.columns.map((c) => (
-                      <DropdownMenuCheckboxItem
-                        key={c.key}
-                        checked={shown.includes(c.key)}
-                        onCheckedChange={() => toggleColumn(c.key)}
-                        onSelect={(e) => e.preventDefault()}
-                      >
-                        {c.label}
-                      </DropdownMenuCheckboxItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-                <Button size="sm" onClick={() => setAdding(true)}>
-                  <Plus /> New {config.one}
-                </Button>
-              </div>
-            </>
-          )}
-        </div>
-        <div className="min-h-0 flex-1 overflow-auto">
-          {rows.length === 0 ? (
-            <p className="px-6 py-20 text-center text-sm text-muted-foreground">
-              {search.size > 0 ? "Nothing matches these filters." : `No ${section} yet. Add the first one.`}
+                {c.label}
+              </DropdownMenuCheckboxItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
+          <Plus /> New {config.one}
+        </Button>
+      </Toolbar>
+      <div className={cn("min-h-0 flex-1 overflow-auto bg-card transition-opacity", pending && "opacity-60")}>
+        {rows.length === 0 ? (
+          <div className="flex flex-col items-center gap-3 px-6 py-24 text-center">
+            <p className="text-sm text-muted-foreground">
+              {filtering ? "Nothing matches these filters." : `No ${section} yet.`}
             </p>
-          ) : (
-            <table className="w-full text-[13px]">
-              <thead className="sticky top-0 z-10 bg-background">
-                <tr className="border-b text-left text-xs text-muted-foreground">
-                  <th className="w-10 py-2 pl-3 md:pl-4">
+            {!filtering && (
+              <Button size="sm" onClick={() => setAdding(true)}>
+                <Plus /> Add the first {config.one}
+              </Button>
+            )}
+          </div>
+        ) : (
+          <table className="w-full text-[13px]">
+            <thead className="sticky top-0 z-10 bg-card shadow-[inset_0_-1px_0_var(--border)]">
+              <tr className="text-left text-xs text-muted-foreground">
+                <th className="w-10 py-2.5 pl-3 md:pl-5">
+                  <Checkbox
+                    aria-label="Choose all on this page"
+                    checked={selected.length === rows.length ? true : selected.length > 0 ? "indeterminate" : false}
+                    onCheckedChange={(on) => setChosen(new Set(on === true ? rows.map((r) => r.id) : []))}
+                  />
+                </th>
+                <th scope="col" className="px-2.5 font-medium" aria-sort={sortState("name")}>
+                  {heading({ label: "Name", sort: "name" })}
+                </th>
+                {columns.map((c) => (
+                  <th
+                    key={c.key}
+                    scope="col"
+                    aria-sort={sortState(c.sort)}
+                    className={cn("px-2.5 font-medium whitespace-nowrap", c.number && "text-right")}
+                  >
+                    {heading(c)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                // The whole row is a bigger target for the mouse; the name is the
+                // button for the keyboard.
+                <tr
+                  key={r.id}
+                  onClick={(e) => {
+                    if (!(e.target as HTMLElement).closest("a, button, select, input, label"))
+                      openPeek({ kind: config.kind, id: r.id });
+                  }}
+                  className={cn("h-11.5 cursor-pointer border-b hover:bg-muted/60", chosen.has(r.id) && "bg-accent/60")}
+                >
+                  <td className="pl-3 md:pl-5">
                     <Checkbox
-                      aria-label="Choose all on this page"
-                      checked={selected.length === rows.length ? true : selected.length > 0 ? "indeterminate" : false}
-                      onCheckedChange={(on) => setChosen(new Set(on === true ? rows.map((r) => r.id) : []))}
+                      aria-label={`Choose ${r.name}`}
+                      checked={chosen.has(r.id)}
+                      onCheckedChange={() => {
+                        const next = new Set(chosen);
+                        if (!next.delete(r.id)) next.add(r.id);
+                        setChosen(next);
+                      }}
                     />
-                  </th>
-                  <th scope="col" className="px-2 py-2 font-medium" aria-sort={sortState("name")}>
-                    {sortable({ label: "Name", sort: "name" })}
-                  </th>
-                  {columns.map((c) => (
-                    <th
-                      key={c.key}
-                      scope="col"
-                      aria-sort={sortState(c.sort)}
-                      className={cn("px-2 py-2 font-medium whitespace-nowrap", c.number && "text-right")}
+                  </td>
+                  <td className="max-w-72 min-w-44 px-2.5">
+                    <button
+                      type="button"
+                      onClick={() => openPeek({ kind: config.kind, id: r.id })}
+                      className="flex max-w-full items-center gap-2.5 rounded-md text-left font-medium outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/40"
                     >
-                      {sortable(c)}
-                    </th>
+                      <Badge id={r.id} name={r.name} square={config.kind !== "contact"} />
+                      <span className="truncate">{r.name}</span>
+                    </button>
+                  </td>
+                  {columns.map((c) => (
+                    <td
+                      key={c.key}
+                      className={cn("max-w-60 truncate px-2.5", c.number && "text-right font-medium tabular-nums")}
+                    >
+                      {c.cell(r as AnyRow, base) || <span className="text-muted-foreground/50">–</span>}
+                    </td>
                   ))}
                 </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.id} className={cn("border-b hover:bg-muted/50", chosen.has(r.id) && "bg-muted")}>
-                    <td className="py-2 pl-3 md:pl-4">
-                      <Checkbox
-                        aria-label={`Choose ${r.name}`}
-                        checked={chosen.has(r.id)}
-                        onCheckedChange={() => {
-                          const next = new Set(chosen);
-                          if (!next.delete(r.id)) next.add(r.id);
-                          setChosen(next);
-                        }}
-                      />
-                    </td>
-                    <td className="max-w-72 truncate px-2 py-2">
-                      <TextLink href={`${base}/${config.path}/${r.id}`}>{r.name}</TextLink>
-                    </td>
-                    {columns.map((c) => (
-                      <td
-                        key={c.key}
-                        className={cn("max-w-56 truncate px-2 py-2", c.number && "text-right tabular-nums")}
-                      >
-                        {c.cell(r as AnyRow, base) || <span className="text-muted-foreground/60">–</span>}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-        <Pages page={page} pages={Math.ceil(total / PAGE_SIZE)} />
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
+      <Pages page={page} pages={Math.ceil(total / PAGE_SIZE)} />
+      {selected.length > 0 && <Bulk kind={config.kind} ids={selected} onDone={() => setChosen(new Set())} />}
       {adding && (
         <RecordDialog
           kind={config.kind}
@@ -350,55 +411,54 @@ function Bulk({ kind, ids, onDone }: { kind: FormKind; ids: string[]; onDone: ()
         onDone();
       }
     });
+  const button = "h-7 rounded-md px-2.5 text-[13px] font-medium hover:bg-background/15";
 
   return (
-    <>
-      <span className="text-[13px] font-medium">{records} chosen</span>
-      <select
-        aria-label="Set owner"
-        className={cn(selectClass, "w-36")}
+    <div
+      role="region"
+      aria-label="Change the chosen records"
+      className="absolute bottom-14 left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-xl bg-foreground py-1.5 pr-1.5 pl-3.5 text-background shadow-lg"
+    >
+      <span className="mr-2 text-[13px] font-medium whitespace-nowrap">{records} chosen</span>
+      <InlineSelect
+        label="Set owner"
         value=""
         disabled={busy}
-        onChange={(e) => {
-          const owner = e.target.value === "none" ? null : e.target.value;
-          apply(() => updateRecords(orgSlug, kind, ids, { owner }), `Owner set on ${records}`);
-        }}
+        options={[
+          { value: "", label: "Set owner…" },
+          { value: "none", label: "Nobody" },
+          ...people.map((p) => ({ value: p.id, label: p.name })),
+        ]}
+        onChange={(v) =>
+          v && apply(() => updateRecords(orgSlug, kind, ids, { owner: v === "none" ? null : v }), `Owner set on ${records}`)
+        }
+        className={button}
       >
-        <option value="">Set owner…</option>
-        <option value="none">Nobody</option>
-        {people.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.name}
-          </option>
-        ))}
-      </select>
+        Set owner
+      </InlineSelect>
       {kind !== "deal" && (
-        <select
-          aria-label="Set kind"
-          className={cn(selectClass, "w-36")}
+        <InlineSelect
+          label="Set kind"
           value=""
           disabled={busy}
-          onChange={(e) => {
-            const lifecycle = e.target.value;
-            apply(() => updateRecords(orgSlug, kind, ids, { lifecycle }), `Kind set on ${records}`);
-          }}
+          options={[
+            { value: "", label: "Set kind…" },
+            ...Object.entries(LIFECYCLE).map(([value, label]) => ({ value, label })),
+          ]}
+          onChange={(v) => v && apply(() => updateRecords(orgSlug, kind, ids, { lifecycle: v }), `Kind set on ${records}`)}
+          className={button}
         >
-          <option value="">Set kind…</option>
-          {Object.entries(LIFECYCLE).map(([key, label]) => (
-            <option key={key} value={key}>
-              {label}
-            </option>
-          ))}
-        </select>
+          Set kind
+        </InlineSelect>
       )}
       {isAdmin && (
-        <Button variant="destructive" size="sm" disabled={busy} onClick={() => setDeleting(true)}>
-          <Trash2 /> Delete
-        </Button>
+        <button type="button" disabled={busy} onClick={() => setDeleting(true)} className={cn(button, "flex items-center gap-1.5")}>
+          <Trash2 className="size-3.5" /> Delete
+        </button>
       )}
-      <Button variant="ghost" size="sm" onClick={onDone}>
-        Cancel
-      </Button>
+      <button type="button" aria-label="Cancel" onClick={onDone} className={cn(button, "px-1.5")}>
+        <X className="size-4" />
+      </button>
       {deleting && (
         <ConfirmDelete
           title={`Delete ${records}?`}
@@ -407,6 +467,6 @@ function Bulk({ kind, ids, onDone }: { kind: FormKind; ids: string[]; onDone: ()
           onConfirm={() => apply(() => deleteRecords(orgSlug, kind, ids), `Deleted ${records}`)}
         />
       )}
-    </>
+    </div>
   );
 }

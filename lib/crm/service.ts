@@ -2,6 +2,8 @@ import "server-only";
 import { requireWrite, type ApiContext } from "@/lib/api/auth";
 import { ApiError, fromDb, invalid, notFound } from "@/lib/api/errors";
 import { listMembers, UUID } from "@/lib/api/service";
+import { allFields, canRequire, storedKey, type Field } from "@/lib/crm/fields";
+import { activityNews, recordNews } from "@/lib/crm/news";
 import { dayToTimestamp } from "@/lib/dates";
 import type {
   ActivityInput,
@@ -12,6 +14,8 @@ import type {
   ContactPatch,
   DealInput,
   DealPatch,
+  FieldInput,
+  FieldPatch,
   ListActivities,
   ListChanges,
   ListCompanies,
@@ -26,8 +30,10 @@ import type {
   CrmCompany,
   CrmContact,
   CrmDeal,
+  CrmField,
   CrmPipeline,
   CrmStage,
+  FieldEntity,
   Properties,
   StageKind,
 } from "@/lib/crm/types";
@@ -38,7 +44,7 @@ import type {
 
 type DbError = { code?: string; message: string };
 
-function crmError(error: DbError): ApiError {
+export function crmError(error: DbError): ApiError {
   const { code, message } = error;
   if (code === "23505") {
     if (message.includes("email")) return invalid("There is already a contact with this email address.");
@@ -46,6 +52,8 @@ function crmError(error: DbError): ApiError {
     if (message.includes("getrepair")) return invalid("Another company has this getrepair_org_id.");
     return invalid("That name is already taken.");
   }
+  if (code === "42501" && message.includes("crm_fields"))
+    return new ApiError(403, "forbidden", "Only admins can change fields.");
   if (code === "23503") {
     if (message.includes("still referenced"))
       return invalid("It still has deals in it. Move them first.");
@@ -60,7 +68,7 @@ function crmError(error: DbError): ApiError {
   return fromDb(error);
 }
 
-function ok<T>({ data, error }: { data: T; error: DbError | null }): NonNullable<T> {
+export function ok<T>({ data, error }: { data: T; error: DbError | null }): NonNullable<T> {
   if (error) throw crmError(error);
   return data as NonNullable<T>;
 }
@@ -70,15 +78,15 @@ const isId = (s: string) => UUID.test(s);
 
 // ---- People and the workspace, looked up once per request ----
 
-type Member = { id: string; name: string; email: string };
+type Member = { id: string; name: string; email: string; role: string };
 const memberCache = new WeakMap<ApiContext, Promise<Member[]>>();
-function members(ctx: ApiContext): Promise<Member[]> {
+export function members(ctx: ApiContext): Promise<Member[]> {
   let found = memberCache.get(ctx);
   if (!found) memberCache.set(ctx, (found = listMembers(ctx).then((r) => r.data)));
   return found;
 }
 
-async function findPerson(ctx: ApiContext, value: string): Promise<string> {
+export async function findPerson(ctx: ApiContext, value: string): Promise<string> {
   if (same(value, "me")) return ctx.userId;
   const person = (await members(ctx)).find((m) => same(m.id, value) || same(m.email, value));
   if (!person) throw invalid(`"${value}" is not a member of this workspace.`);
@@ -220,6 +228,140 @@ export async function deletePipeline(ctx: ApiContext, pipelineId: string) {
 }
 
 /** Deals and money per stage, with the weighted value (amount × probability). */
+// ---- Fields ----
+
+/** The workspace's own fields and its changes to the built-in ones. Empty until migration 0032 is applied. */
+export async function fieldRows(ctx: ApiContext): Promise<CrmField[]> {
+  const { data, error } = await ctx.db
+    .from("crm_fields")
+    .select("*")
+    .eq("org_id", ctx.orgId)
+    .order("created_at")
+    .order("id");
+  if (error) {
+    const e = crmError(error);
+    if (e.code === "not_configured") return [];
+    throw e;
+  }
+  return data;
+}
+
+/** Every field, for tools that need to know what a record can hold. */
+export async function listFields(ctx: ApiContext) {
+  const rows = await fieldRows(ctx);
+  return {
+    data: (["company", "contact", "deal"] as const).flatMap((entity) =>
+      allFields(entity, rows).map((f) => ({
+        entity,
+        /** Fields with in_properties go in the record's `properties` under this name. */
+        name: f.prop ?? f.key,
+        in_properties: f.prop !== undefined,
+        label: f.label,
+        type: f.type,
+        options: f.options ?? [],
+        required: f.required ?? false,
+        hidden: f.hidden ?? false,
+        applies_to: f.applies ?? "all",
+      })),
+    ),
+  };
+}
+
+/** How many records have each property. null until migration 0032 is applied. */
+export async function propertyCounts(ctx: ApiContext) {
+  const { data, error } = await ctx.db.rpc("crm_property_counts", { p_org: ctx.orgId });
+  if (!error) return data;
+  const e = crmError(error);
+  if (e.code === "not_configured") return null;
+  throw e;
+}
+
+function checkField(fields: Field[], own: Field | null, input: FieldPatch, type: Field["type"]) {
+  if (input.label && fields.some((f) => f !== own && same(f.label, input.label!)))
+    throw invalid(`There is already a field called ${input.label}.`);
+  if (type === "select" && input.options?.length === 0) throw invalid("Add at least one choice.");
+}
+
+export async function addField(ctx: ApiContext, input: FieldInput) {
+  requireWrite(ctx);
+  const { entity, key, ...rest } = input;
+  const fields = allFields(entity, await fieldRows(ctx));
+  checkField(fields, null, { ...rest, options: rest.options ?? [] }, rest.type);
+  const taken = new Set(fields.map(storedKey));
+  if (key !== undefined && taken.has(key)) throw invalid("That is already a field.");
+  const base =
+    input.label
+      .normalize("NFKD")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+      .slice(0, 60) || "field";
+  let name = key ?? base;
+  for (let n = 2; key === undefined && taken.has(name); n++) name = `${base}_${n}`;
+  return ok(
+    await ctx.db
+      .from("crm_fields")
+      .insert({
+        ...rest,
+        options: rest.type === "select" ? rest.options : [],
+        org_id: ctx.orgId,
+        entity,
+        key: name,
+        custom: true,
+      })
+      .select("id")
+      .single(),
+  );
+}
+
+/** `key` as in the list: a built-in field's own, or that of one of the workspace's. */
+export async function editField(ctx: ApiContext, entity: FieldEntity, key: string, input: FieldPatch) {
+  requireWrite(ctx);
+  const rows = await fieldRows(ctx);
+  const fields = allFields(entity, rows);
+  const field = fields.find((f) => f.key === key);
+  if (!field) throw notFound("Field");
+  checkField(fields, field, input, field.type);
+  if (input.hidden && field.locked) throw invalid(`The CRM needs ${field.label}: it can't be hidden.`);
+  if (input.required && !canRequire(field)) throw invalid(`${field.label} can't be required.`);
+  const { options, label, ...rest } = input;
+  if (field.id && label === null) throw invalid("Give the field a name.");
+  const patch = { ...rest, ...(label !== undefined && { label }), ...(field.type === "select" && options && { options }) };
+  if (Object.keys(patch).length === 0) return;
+  const row = rows.find((r) => r.entity === entity && r.key === storedKey(field) && r.custom === !!field.id);
+  if (row) {
+    const done = ok(await ctx.db.from("crm_fields").update(patch).eq("id", row.id).select("id"));
+    if (done.length === 0) throw new ApiError(403, "forbidden", "Only admins can change fields.");
+  } else
+    ok(
+      await ctx.db
+        .from("crm_fields")
+        .insert({ org_id: ctx.orgId, entity, key: field.key, custom: false, ...patch })
+        .select("id"),
+    );
+}
+
+export async function orderFields(ctx: ApiContext, entity: FieldEntity, keys: string[]) {
+  requireWrite(ctx);
+  const byKey = new Map(allFields(entity, await fieldRows(ctx)).map((f) => [f.key, f]));
+  const chosen = keys.flatMap((k) => byKey.get(k) ?? []);
+  // Fields someone else added meanwhile go last.
+  const rest = [...byKey.values()].filter((f) => !chosen.includes(f));
+  const { error } = await ctx.db.rpc("order_crm_fields", {
+    p_org: ctx.orgId,
+    p_entity: entity,
+    p_keys: [...new Set([...chosen, ...rest].map(storedKey))],
+  });
+  if (error) throw crmError(error);
+}
+
+/** Together with its value in every record. Only the workspace's own fields. */
+export async function deleteField(ctx: ApiContext, id: string) {
+  requireWrite(ctx);
+  if (!isId(id)) throw notFound("Field");
+  if (!ok(await ctx.db.rpc("delete_crm_field", { p_id: id }))) throw notFound("Field");
+}
+
 export async function getOverview(ctx: ApiContext, filter: { owner?: string; q?: string } = {}) {
   const owner = filter.owner && !same(filter.owner, "none") ? await findPerson(ctx, filter.owner) : null;
   const [{ data: pipelines }, totals] = await Promise.all([
@@ -634,42 +776,53 @@ async function refuseTakenDomain(ctx: ApiContext, domain: string | null | undefi
   if (taken) throw invalid(`${taken.name} already has the domain ${domain} (id ${taken.id}).`);
 }
 
+/** Brought over from elsewhere: nobody needs to hear about it. */
+const isHistory = (input: { hubspot_id?: string | null; created_at?: string }) =>
+  Boolean(input.hubspot_id || input.created_at);
+
 export async function createCompany(ctx: ApiContext, input: CompanyInput) {
   requireWrite(ctx);
   const { owner, properties, ...fields } = input;
+  const owner_id = await ownerId(ctx, owner);
   const domain = cleanDomain(input.domain);
   await refuseTakenDomain(ctx, domain);
   const row = {
     ...blankToNull(fields),
     domain,
     properties: mergeProperties({}, properties),
-    owner_id: await ownerId(ctx, owner),
+    owner_id,
   };
   const { id } = ok(
     await ctx.db.from("crm_companies").insert({ org_id: ctx.orgId, ...row }).select("id").single(),
   );
-  return getCompany(ctx, id);
+  const now = await getCompany(ctx, id);
+  if (!isHistory(input)) recordNews(ctx, "company", null, now, owner_id);
+  return now;
 }
 
 export async function updateCompany(ctx: ApiContext, id: string, input: CompanyPatch) {
   requireWrite(ctx);
   const before = await getCompany(ctx, id);
   const { owner, properties, ...fields } = input;
+  const owner_id = await ownerId(ctx, owner);
   const domain = cleanDomain(input.domain);
   if (domain !== before.domain) await refuseTakenDomain(ctx, domain, before.id);
   await changed(ctx, "crm_companies", id, "Company", {
     ...blankToNull(fields),
     domain,
     properties: mergeProperties(before.properties, properties),
-    owner_id: await ownerId(ctx, owner),
+    owner_id,
   });
-  return getCompany(ctx, id);
+  const now = await getCompany(ctx, id);
+  if (!isHistory(input)) recordNews(ctx, "company", before, now, owner_id);
+  return now;
 }
 export const deleteCompany = (ctx: ApiContext, id: string) => removeRow(ctx, "crm_companies", id, "Company");
 
 export async function createContact(ctx: ApiContext, input: ContactInput) {
   requireWrite(ctx);
   const { owner, properties, ...fields } = input;
+  const owner_id = await ownerId(ctx, owner);
   const { id } = ok(
     await ctx.db
       .from("crm_contacts")
@@ -678,31 +831,37 @@ export async function createContact(ctx: ApiContext, input: ContactInput) {
         ...blankToNull(fields),
         email: input.email?.toLowerCase(),
         properties: mergeProperties({}, properties),
-        owner_id: await ownerId(ctx, owner),
+        owner_id,
       })
       .select("id")
       .single(),
   );
-  return getContact(ctx, id);
+  const now = await getContact(ctx, id);
+  if (!isHistory(input)) recordNews(ctx, "contact", null, now, owner_id);
+  return now;
 }
 
 export async function updateContact(ctx: ApiContext, id: string, input: ContactPatch) {
   requireWrite(ctx);
   const before = await getContact(ctx, id);
   const { owner, properties, ...fields } = input;
+  const owner_id = await ownerId(ctx, owner);
   await changed(ctx, "crm_contacts", id, "Contact", {
     ...blankToNull(fields),
     ...(input.email && { email: input.email.toLowerCase() }),
     properties: mergeProperties(before.properties, properties),
-    owner_id: await ownerId(ctx, owner),
+    owner_id,
   });
-  return getContact(ctx, id);
+  const now = await getContact(ctx, id);
+  if (!isHistory(input)) recordNews(ctx, "contact", before, now, owner_id);
+  return now;
 }
 export const deleteContact = (ctx: ApiContext, id: string) => removeRow(ctx, "crm_contacts", id, "Contact");
 
 export async function createDeal(ctx: ApiContext, input: DealInput) {
   requireWrite(ctx);
   const { owner, properties, pipeline, stage, ...fields } = input;
+  const owner_id = await ownerId(ctx, owner);
   const { id } = ok(
     await ctx.db
       .from("crm_deals")
@@ -711,28 +870,55 @@ export async function createDeal(ctx: ApiContext, input: DealInput) {
         ...blankToNull(fields),
         ...(await placeDeal(ctx, { pipeline, stage })),
         properties: mergeProperties({}, properties),
-        owner_id: await ownerId(ctx, owner),
+        owner_id,
       })
       .select("id")
       .single(),
   );
-  return getDeal(ctx, id);
+  const now = await getDeal(ctx, id);
+  if (!isHistory(input)) recordNews(ctx, "deal", null, now, owner_id);
+  return now;
 }
 
 export async function updateDeal(ctx: ApiContext, id: string, input: DealPatch) {
   requireWrite(ctx);
   const before = await getDeal(ctx, id);
   const { owner, properties, pipeline, stage, ...fields } = input;
+  const owner_id = await ownerId(ctx, owner);
   const place = await placeDeal(ctx, { pipeline, stage }, { pipeline_id: before.pipeline.id });
   await changed(ctx, "crm_deals", id, "Deal", {
     ...blankToNull(fields),
     ...place,
     properties: mergeProperties(before.properties, properties),
-    owner_id: await ownerId(ctx, owner),
+    owner_id,
   });
-  return getDeal(ctx, id);
+  const now = await getDeal(ctx, id);
+  if (!isHistory(input)) recordNews(ctx, "deal", before, now, owner_id);
+  return now;
 }
 export const deleteDeal = (ctx: ApiContext, id: string) => removeRow(ctx, "crm_deals", id, "Deal");
+
+/** Everyone who has the CRM, and so can be tagged. */
+const team = async (ctx: ApiContext) => (await members(ctx)).filter((m) => m.role !== "guest");
+
+/** Who looks after the records an activity is about. */
+async function ownersOf(ctx: ApiContext, a: Activity): Promise<string[]> {
+  const found = await Promise.all(
+    ([["crm_deals", a.deal], ["crm_contacts", a.contact], ["crm_companies", a.company]] as const).map(
+      async ([table, record]) => {
+        if (!record) return null;
+        const { data } = await ctx.db
+          .from(table as "crm_deals")
+          .select("owner_id")
+          .eq("org_id", ctx.orgId)
+          .eq("id", record.id)
+          .maybeSingle();
+        return data?.owner_id ?? null;
+      },
+    ),
+  );
+  return found.filter((id): id is string => id !== null);
+}
 
 export async function createActivity(ctx: ApiContext, input: ActivityInput) {
   requireWrite(ctx);
@@ -750,7 +936,9 @@ export async function createActivity(ctx: ApiContext, input: ActivityInput) {
       .select("id")
       .single(),
   );
-  return getActivity(ctx, id);
+  const now = await getActivity(ctx, id);
+  if (!isHistory(input)) activityNews(ctx, null, now, await team(ctx), await ownersOf(ctx, now));
+  return now;
 }
 
 export async function updateActivity(ctx: ApiContext, id: string, input: ActivityPatch) {
@@ -762,7 +950,9 @@ export async function updateActivity(ctx: ApiContext, id: string, input: Activit
     ...(done !== undefined && done !== before.done && { done_at: done ? new Date().toISOString() : null }),
     owner_id: await ownerId(ctx, owner),
   });
-  return getActivity(ctx, id);
+  const now = await getActivity(ctx, id);
+  if (!isHistory(input)) activityNews(ctx, before, now, await team(ctx), []);
+  return now;
 }
 export const deleteActivity = (ctx: ApiContext, id: string) =>
   removeRow(ctx, "crm_activities", id, "Activity");

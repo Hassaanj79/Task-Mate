@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { getActiveOrg, requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { Screen } from "@/components/app/screen";
 import { ProjectProvider } from "@/components/project/project-context";
 import { ProjectHeader } from "@/components/project/project-header";
 import { TaskPanel } from "@/components/task/task-panel";
@@ -52,7 +53,11 @@ export default async function ProjectLayout({
           projectIcon={project.icon}
           orgSlug={orgSlug}
         />
-        <div className="min-h-0 flex-1">{children}</div>
+        <div className="flex min-h-0 flex-1 flex-col">
+          <Screen project>
+            <div className="min-h-0 flex-1">{children}</div>
+          </Screen>
+        </div>
       </div>
       <TaskPanel />
     </ProjectProvider>

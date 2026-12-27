@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { CheckSquare, AlertCircle, Circle, CheckCircle2 } from "lucide-react";
-import { Topbar } from "@/components/app/topbar";
 import { PriorityFlag, DueDateBadge } from "@/components/task/task-bits";
 import { ProjectIcon } from "@/components/project/project-icon";
 import { dayKey, isOverdue, todayKey } from "@/lib/dates";
@@ -69,10 +68,6 @@ export function MyTasksView({
 
   return (
     <div className="flex h-full flex-col">
-      <Topbar
-        title="My Tasks"
-        icon={<CheckSquare className="size-[19px] text-primary" />}
-      />
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-3xl space-y-6 px-7 py-7">
           {tasks.length === 0 && (

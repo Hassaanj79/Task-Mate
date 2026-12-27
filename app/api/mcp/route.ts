@@ -5,7 +5,7 @@ import { emitEvent } from "@/lib/automation/engine";
 import {
   emailTaskChanges,
   emailTaskCreated,
-  emailTaskMention,
+  emailTaskComment,
   snapshotTasks,
 } from "@/lib/email/task-emails";
 import { handleMcp } from "@/lib/api/mcp";
@@ -187,7 +187,7 @@ export async function POST(request: Request) {
           );
         }
         await emitEvent(supabase, { taskId, type: "comment_added", actorId: userId });
-        emailTaskMention(supabase, userId, taskId, mentionIds, text);
+        emailTaskComment(supabase, userId, taskId, mentionIds, text);
         return NextResponse.json({ id: c.id, added: true, notified: mentionIds.length });
       }
 

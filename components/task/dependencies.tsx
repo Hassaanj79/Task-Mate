@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Separator } from "@/components/ui/separator";
+import { Section } from "@/components/task/property-row";
 import { useProject } from "@/components/project/project-context";
 import { setDependency } from "@/lib/actions/power";
 import { fetchDependencies, qk, searchTasks, type LinkedTask } from "@/lib/queries";
@@ -87,16 +87,12 @@ export function Dependencies({ taskId, canWrite }: { taskId: string; canWrite: b
   );
 
   return (
-    <>
-      <div>
-        <h3 className="mb-2 text-sm font-medium">Dependencies</h3>
+    <Section title="Dependencies">
         <div className="grid gap-4 sm:grid-cols-2">
           {side("Waiting on", data.waitingOn, (other, on) => void set(taskId, other, on))}
           {side("Blocking", data.blocking, (other, on) => void set(other, taskId, on))}
         </div>
-      </div>
-      <Separator />
-    </>
+    </Section>
   );
 }
 

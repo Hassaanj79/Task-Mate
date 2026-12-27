@@ -22,6 +22,9 @@ type ShellContextValue = ShellData & {
   setSearchOpen: (v: boolean) => void;
   collapsed: boolean;
   toggleCollapsed: () => void;
+  /** Where a module puts its own buttons in the top bar. */
+  actionsSlot: HTMLElement | null;
+  setActionsSlot: (el: HTMLElement | null) => void;
 };
 
 const Ctx = createContext<ShellContextValue | null>(null);
@@ -41,6 +44,7 @@ export function ShellProvider({
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null);
   const [collapsed, setCollapsed] = useState(false);
 
   useEffect(() => {
@@ -66,6 +70,8 @@ export function ShellProvider({
         setSearchOpen,
         collapsed,
         toggleCollapsed,
+        actionsSlot,
+        setActionsSlot,
       }}
     >
       {children}

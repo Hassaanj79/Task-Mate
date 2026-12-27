@@ -1,8 +1,6 @@
-import { Home } from "lucide-react";
 import { getActiveOrg, getProfile } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { ProjectGrid } from "@/components/project/project-grid";
-import { Topbar } from "@/components/app/topbar";
 import { DashboardPanels } from "@/components/screens/dashboard-panels";
 import { fetchAll } from "@/lib/task-query";
 import { addDays, dayKey, todayKey } from "@/lib/dates";
@@ -151,10 +149,6 @@ export default async function OrgDashboard({
 
   return (
     <div className="flex h-full flex-col">
-      <Topbar
-        title="Home"
-        icon={<Home className="size-[19px] text-muted-foreground" />}
-      />
       <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto max-w-6xl px-6 py-8">
         <ProjectGrid

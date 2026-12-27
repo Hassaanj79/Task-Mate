@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 
@@ -43,13 +44,25 @@ export async function setAvatar(avatarUrl: string | null) {
   return { error: null };
 }
 
-export async function setEmailNotifications(on: boolean) {
+const emailChoices = z.strictObject({
+  email_notifications: z.boolean(),
+  email_off: z.array(z.enum(["assigned", "mentions", "comments", "updates"])).optional(),
+  email_when: z.enum(["any", "work", "off"]).optional(),
+  work_days: z.array(z.number().int().min(0).max(6)).min(1, "Choose at least one day.").max(7).optional(),
+  work_start: z.string().regex(/^\d\d:\d\d$/).optional(),
+  work_end: z.string().regex(/^\d\d:\d\d$/).optional(),
+  timezone: z.string().max(100).optional(),
+});
+export type EmailSettings = z.infer<typeof emailChoices>;
+
+export async function saveEmailSettings(input: EmailSettings) {
   const user = await requireUser();
+  const choices = emailChoices.safeParse(input);
+  if (!choices.success) return { error: choices.error.issues[0].message };
+  if (choices.data.work_start && choices.data.work_start === choices.data.work_end)
+    return { error: "The start and the end can't be the same." };
   const supabase = await createClient();
-  const { error } = await supabase
-    .from("profiles")
-    .update({ email_notifications: on === true })
-    .eq("id", user.id);
+  const { error } = await supabase.from("profiles").update(choices.data).eq("id", user.id);
   if (error) return { error: error.message };
   revalidatePath("/", "layout");
   return { error: null };

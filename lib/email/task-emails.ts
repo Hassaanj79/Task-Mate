@@ -8,6 +8,7 @@ import { displayName } from "@/lib/format";
 import { taskHref } from "@/lib/links";
 import { richTextToPlain } from "@/lib/richtext";
 import { siteUrl } from "@/lib/site-url";
+import { sendAt, wants, type EmailChoices } from "@/lib/email/hours";
 import { emailConfigured, sendEmails } from "@/lib/email/send";
 import {
   taskDigestEmail,
@@ -100,14 +101,16 @@ export function emailTaskChanges(db: Client, actorId: string, before: Snapshots,
       context(db, actorId),
     ]);
     const perPerson = new Map<string, Recipient[]>();
-    for (const p of people) perPerson.set(p.user_id, [...(perPerson.get(p.user_id) ?? []), p]);
+    for (const p of people)
+      if (wants(p, byId.get(p.task_id)!.added.includes(p.user_id) ? "assigned" : "updates"))
+        perPerson.set(p.user_id, [...(perPerson.get(p.user_id) ?? []), p]);
 
     await deliver(
       [...perPerson.values()].map((rows) => {
         const first = byId.get(rows[0].task_id)!;
         if (rows.length === 1)
           return {
-            to: rows[0].email,
+            ...addressed(rows[0]),
             ...taskEmail({
               ...common(ctx, first.task),
               reason: rows[0].reason,
@@ -117,7 +120,7 @@ export function emailTaskChanges(db: Client, actorId: string, before: Snapshots,
             }),
           };
         return {
-          to: rows[0].email,
+          ...addressed(rows[0]),
           ...taskDigestEmail({
             ...common(ctx, first.task),
             homeUrl: `${ctx.site}/${first.task.org?.slug ?? ""}`,
@@ -143,8 +146,8 @@ export function emailTaskCreated(
     if (!task) return;
     const [people, ctx] = await Promise.all([recipients(db, [taskId]), context(db, actorId)]);
     await deliver(
-      people.map((p) => ({
-        to: p.email,
+      people.filter((p) => wants(p, p.reason === "assignee" ? "assigned" : "updates")).map((p) => ({
+        ...addressed(p),
         ...taskEmail({
           ...common(ctx, task),
           reason: p.reason,
@@ -157,32 +160,35 @@ export function emailTaskCreated(
   });
 }
 
-/** The database drops anyone who can't open the task. */
-export function emailTaskMention(
+/**
+ * To the people mentioned, and to those the task concerns. The database drops
+ * anyone who can't open it.
+ */
+export function emailTaskComment(
   db: Client,
   actorId: string,
   taskId: string,
-  userIds: string[],
+  mentioned: string[],
   comment: string,
 ) {
-  if (userIds.length === 0) return;
   later(async () => {
     const task = (await snapshotTasks(db, [taskId])).get(taskId);
     if (!task) return;
     const [people, ctx] = await Promise.all([
-      recipients(db, [taskId], userIds),
+      recipients(db, [taskId], mentioned),
       context(db, actorId),
     ]);
     await deliver(
       people
-        .filter((p) => userIds.includes(p.user_id))
-        .map((p) => ({
-          to: p.email,
+        .map((p) => ({ p, you: mentioned.includes(p.user_id) }))
+        .filter(({ p, you }) => wants(p, you ? "mentions" : "comments"))
+        .map(({ p, you }) => ({
+          ...addressed(p),
           ...taskEmail({
             ...common(ctx, task),
-            reason: "mentioned",
+            reason: you ? "mentioned" : p.reason,
             task: details(ctx, task),
-            event: { kind: "mention", comment },
+            event: { kind: you ? "mention" : "comment", comment },
             assignedYou: false,
           }),
         })),
@@ -207,7 +213,9 @@ function later(work: () => Promise<void>) {
   }
 }
 
-type Recipient = { task_id: string; user_id: string; email: string; reason: Reason };
+type Recipient = { task_id: string; user_id: string; email: string; reason: Reason } & EmailChoices;
+
+const addressed = (r: Recipient) => ({ to: r.email, at: sendAt(r) });
 
 async function recipients(db: Client, taskIds: string[], also: string[] = []) {
   const { data, error } = await db.rpc("task_email_recipients", {
@@ -234,7 +242,7 @@ const taskUrl = (ctx: Context, t: Snapshot) =>
 const common = (ctx: Context, t: Snapshot) => ({
   actor: ctx.actor,
   workspace: t.org?.name ?? "",
-  settingsUrl: `${ctx.site}/${t.org?.slug ?? ""}/settings/profile`,
+  settingsUrl: `${ctx.site}/${t.org?.slug ?? ""}/settings/notifications`,
 });
 
 const NO_STATUS = "No status";
@@ -322,6 +330,6 @@ async function editedDescriptionRecently(db: Client, actorId: string, taskId: st
   return (count ?? 0) > 1; // the first is the save we're reporting
 }
 
-async function deliver(messages: ({ to: string } & Email)[]) {
+async function deliver(messages: ({ to: string; at: Date | null } & Email)[]) {
   if (messages.length > 0) await sendEmails(messages);
 }

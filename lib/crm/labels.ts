@@ -31,12 +31,14 @@ export const money = (n: number) => (Number.isInteger(n) ? whole : cents).format
 export function fieldLabel(name: string): string {
   if (name === "lifecycle") return "Kind";
   const words = name.replace(/^getrepair_(?!org_id)/, "").replace(/_id$/, "").replace(/_/g, " ").trim();
+  if (words === "mrr") return "Monthly revenue";
   return words ? words[0].toUpperCase() + words.slice(1) : name;
 }
 
 export function valueText(value: unknown): string {
   if (value === null || value === undefined || value === "") return "empty";
   if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (Array.isArray(value)) return value.join(", ") || "empty";
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);
 }
@@ -59,6 +61,8 @@ export const VIA: Record<CrmChange["via"], string> = {
   api: "through the API",
   mcp: "through an AI assistant (MCP)",
   system: "by the system",
+  workflow: "Workflow",
+  routing: "Lead routing",
 };
 
 export const ENTITY: Record<CrmChange["entity"], string> = {
@@ -68,7 +72,26 @@ export const ENTITY: Record<CrmChange["entity"], string> = {
   activity: "activity",
   pipeline: "pipeline",
   stage: "stage",
+  field: "field",
+  route: "routing rule",
+  workflow: "workflow",
+  home: "home page",
 };
 
 /** Rows per page in the lists. */
 export const PAGE_SIZE = 50;
+
+/** The records a new activity is about. */
+export type About = { company_id?: string; contact_id?: string; deal_id?: string };
+
+/** Something logged on a deal also shows on its contact and company. */
+export function aboutRecord(
+  kind: "company" | "contact" | "deal",
+  record: { id: string; company?: { id: string } | null; contact?: { id: string } | null },
+): About {
+  return {
+    ...(kind !== "company" && record.company && { company_id: record.company.id }),
+    ...(kind === "deal" && record.contact && { contact_id: record.contact.id }),
+    [`${kind}_id`]: record.id,
+  };
+}

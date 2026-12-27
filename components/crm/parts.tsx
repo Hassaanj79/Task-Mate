@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { LIFECYCLE, KIND } from "@/lib/crm/labels";
 import type { Lifecycle, StageKind } from "@/lib/crm/types";
+import { initials, orgColor } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const TONE = {
@@ -32,11 +33,100 @@ export function StagePill({ stage }: { stage: { name: string; kind: StageKind } 
   );
 }
 
+/** Names of records: plain until pointed at, so a page full of them stays calm. */
 export function TextLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <Link href={href} className="font-medium text-primary underline-offset-4 hover:underline">
+    <Link href={href} className="font-medium underline-offset-4 hover:text-primary hover:underline">
       {children}
     </Link>
+  );
+}
+
+/** Initials on a colour of its own. Companies are square, people round. */
+export function Badge({
+  id,
+  name,
+  square = false,
+  size = "md",
+}: {
+  id: string;
+  name: string;
+  square?: boolean;
+  size?: "sm" | "md" | "lg";
+}) {
+  const color = orgColor(id);
+  return (
+    <span
+      aria-hidden
+      style={{ color, background: `color-mix(in oklch, ${color} 15%, var(--card))` }}
+      className={cn(
+        "inline-flex shrink-0 items-center justify-center font-semibold",
+        { sm: "size-5.5 text-[9.5px]", md: "size-7 text-[10.5px]", lg: "size-11 text-[15px]" }[size],
+        square ? (size === "lg" ? "rounded-xl" : "rounded-lg") : "rounded-full",
+      )}
+    >
+      {initials(name)}
+    </span>
+  );
+}
+
+/** Looks like its children, works like a drop-down. */
+export function InlineSelect({
+  label,
+  value,
+  options,
+  onChange,
+  disabled,
+  className,
+  children,
+}: {
+  label: string;
+  value: string;
+  options: { value: string; label: string; group?: string }[];
+  onChange: (value: string) => void;
+  disabled?: boolean;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  const groups = [...new Set(options.map((o) => o.group))];
+  const items = (group?: string) =>
+    options
+      .filter((o) => o.group === group)
+      .map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ));
+  return (
+    <span
+      className={cn(
+        "relative inline-flex max-w-full items-center gap-1.5 rounded-md whitespace-nowrap transition focus-within:ring-3 focus-within:ring-ring/40",
+        disabled && "opacity-50",
+        className,
+      )}
+    >
+      {children}
+      <select
+        aria-label={label}
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+        onClick={(e) => e.stopPropagation()}
+        className="absolute inset-0 size-full cursor-pointer appearance-none text-base opacity-0 md:text-sm"
+      >
+        {/* The value can be something that's no longer a choice. */}
+        {!options.some((o) => o.value === value) && <option value={value} />}
+        {groups.map((g) =>
+          g ? (
+            <optgroup key={g} label={g}>
+              {items(g)}
+            </optgroup>
+          ) : (
+            items()
+          ),
+        )}
+      </select>
+    </span>
   );
 }
 

@@ -71,20 +71,49 @@ export function ManageFields() {
   );
 }
 
-function FieldList() {
-  const { role } = useProject();
-  const { fields } = useFields();
-  const queryClient = useQueryClient();
-  const [deleting, setDeleting] = useState<CustomField | null>(null);
-  const admin = canConfigureOrg(role);
+type Run = (action: Promise<{ error: string | null }>) => Promise<boolean>;
 
-  async function run(action: Promise<{ error: string | null }>) {
+/** Saves a change to a field, and has every screen that shows fields read them again. */
+export function useSaveField(): Run {
+  const queryClient = useQueryClient();
+  return async (action) => {
     const res = await action;
     if (res.error) toast.error(res.error);
     queryClient.invalidateQueries({ queryKey: ["fields"] });
     queryClient.invalidateQueries({ queryKey: ["tasks"] });
     return !res.error;
-  }
+  };
+}
+
+function FieldList() {
+  const { role } = useProject();
+  const { fields } = useFields();
+  const run = useSaveField();
+  const admin = canConfigureOrg(role);
+  return (
+    <div className="space-y-3">
+      <FieldRows fields={fields} canEdit={(f) => f.project_id !== null || admin} run={run} />
+      {fields.length === 0 && (
+        <p className="text-sm text-muted-foreground">No custom fields yet.</p>
+      )}
+      <NewField admin={admin} run={run} />
+    </div>
+  );
+}
+
+export function FieldRows({
+  fields,
+  canEdit: editable,
+  run,
+  note,
+}: {
+  fields: CustomField[];
+  canEdit: (field: CustomField) => boolean;
+  run: Run;
+  /** More about a field, below it. */
+  note?: (field: CustomField) => React.ReactNode;
+}) {
+  const [deleting, setDeleting] = useState<CustomField | null>(null);
 
   function swap(a: CustomField, b: CustomField) {
     // Positions may be equal; the neighbour's own side decides then.
@@ -96,7 +125,6 @@ function FieldList() {
       ]).then(([x, y]) => (x.error ? x : y)),
     );
   }
-  const editable = (f: CustomField) => f.project_id !== null || admin;
 
   return (
     <div className="space-y-3">
@@ -104,7 +132,7 @@ function FieldList() {
         const can = editable(f);
         return (
           <div key={f.id} role="group" aria-label={f.name} className="space-y-2 rounded-lg border p-2.5">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Input
                 key={f.name}
                 defaultValue={f.name}
@@ -120,9 +148,9 @@ function FieldList() {
                     });
                 }}
                 onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-                className="h-8 flex-1"
+                className="h-8 flex-1 max-sm:basis-full"
               />
-              <span className="w-24 text-xs text-muted-foreground">{fieldTypeLabel(f.type)}</span>
+              <span className="w-24 text-xs max-sm:flex-1 text-muted-foreground">{fieldTypeLabel(f.type)}</span>
               {f.project_id === null && (
                 <span title="In every project">
                   <Globe aria-label="In every project" className="size-4 text-muted-foreground" />
@@ -166,13 +194,10 @@ function FieldList() {
                 onChange={(options) => run(updateField(f.id, { options }))}
               />
             )}
+            {note?.(f)}
           </div>
         );
       })}
-      {fields.length === 0 && (
-        <p className="text-sm text-muted-foreground">No custom fields yet.</p>
-      )}
-      <NewField admin={admin} run={run} />
 
       <AlertDialog open={deleting !== null} onOpenChange={(o) => !o && setDeleting(null)}>
         <AlertDialogContent>
@@ -253,24 +278,43 @@ function Options({
   );
 }
 
-function NewField({
-  admin,
-  run,
-}: {
-  admin: boolean;
-  run: (action: Promise<{ error: string | null }>) => Promise<boolean>;
-}) {
+export function NewField({ admin, run }: { admin: boolean; run: Run }) {
   const { orgId, projectId } = useProject();
+  const [everywhere, setEverywhere] = useState(false);
+  return (
+    <NewFieldForm orgId={orgId} projectId={everywhere ? null : projectId} run={run}>
+      {admin && (
+        <label className="flex items-center gap-2 text-sm">
+          <Switch checked={everywhere} onCheckedChange={setEverywhere} />
+          Use in every project
+        </label>
+      )}
+    </NewFieldForm>
+  );
+}
+
+export function NewFieldForm({
+  orgId,
+  projectId,
+  run,
+  children,
+}: {
+  orgId: string;
+  /** null: in every project. */
+  projectId: string | null;
+  run: Run;
+  /** Where the field goes, if that can be chosen. */
+  children?: React.ReactNode;
+}) {
   const [name, setName] = useState("");
   const [type, setType] = useState<FieldType>("text");
   const [options, setOptions] = useState<FieldOption[]>([]);
-  const [everywhere, setEverywhere] = useState(false);
   const [pending, setPending] = useState(false);
 
   async function add() {
     setPending(true);
     const ok = await run(
-      createField({ orgId, projectId: everywhere ? null : projectId, name, type, options }),
+      createField({ orgId, projectId, name, type, options }),
     );
     setPending(false);
     if (!ok) return;
@@ -280,14 +324,14 @@ function NewField({
 
   return (
     <div role="group" aria-label="New field" className="space-y-2 border-t pt-3">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Input
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="New field name…"
           aria-label="New field name"
           maxLength={60}
-          className="h-9 flex-1"
+          className="h-9 flex-1 max-sm:basis-full"
         />
         <Select value={type} onValueChange={(v) => setType(v as FieldType)}>
           <SelectTrigger className="h-9 w-36" aria-label="Field type">
@@ -309,12 +353,7 @@ function NewField({
         </Button>
       </div>
       {hasOptions(type) && <Options options={options} onChange={setOptions} />}
-      {admin && (
-        <label className="flex items-center gap-2 text-sm">
-          <Switch checked={everywhere} onCheckedChange={setEverywhere} />
-          Use in every project
-        </label>
-      )}
+      {children}
     </div>
   );
 }

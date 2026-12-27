@@ -12,24 +12,21 @@ import {
 } from "@/components/ui/popover";
 import { LabelChip } from "@/components/task/task-bits";
 import { fetchLabels } from "@/lib/queries";
-import { setTaskLabel, createLabel } from "@/lib/actions/tasks";
+import { createLabel } from "@/lib/actions/tasks";
 import { LABEL_COLORS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import type { Label } from "@/lib/database.types";
 
 export function LabelPicker({
   orgId,
-  taskId,
   selectedIds,
   disabled,
-  onChange,
+  onToggle,
 }: {
   orgId: string;
-  taskId: string;
   selectedIds: string[];
   disabled?: boolean;
-  onChange: () => void;
+  onToggle: (labelId: string, attach: boolean) => void;
 }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -42,13 +39,6 @@ export function LabelPicker({
 
   const selected = labels.filter((l) => selectedIds.includes(l.id));
 
-  async function toggle(label: Label) {
-    const attach = !selectedIds.includes(label.id);
-    const res = await setTaskLabel(taskId, orgId, label.id, attach);
-    if (res.error) toast.error(res.error);
-    else onChange();
-  }
-
   async function create() {
     const name = newName.trim();
     if (!name) return;
@@ -60,8 +50,7 @@ export function LabelPicker({
     }
     setNewName("");
     queryClient.invalidateQueries({ queryKey: ["labels", orgId] });
-    await setTaskLabel(taskId, orgId, res.label.id, true);
-    onChange();
+    onToggle(res.label.id, true);
   }
 
   return (
@@ -72,7 +61,13 @@ export function LabelPicker({
       {!disabled && (
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
-            <Button variant="outline" size="sm" className="h-6 gap-1 px-2 text-xs">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-6 gap-1 px-2 text-xs"
+              aria-label="Change types"
+            >
               <Tag className="size-3" />
               {selected.length === 0 && "Add type"}
             </Button>
@@ -82,7 +77,8 @@ export function LabelPicker({
               {labels.map((l) => (
                 <button
                   key={l.id}
-                  onClick={() => toggle(l)}
+                  type="button"
+                  onClick={() => onToggle(l.id, !selectedIds.includes(l.id))}
                   className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-accent"
                 >
                   <span
@@ -117,7 +113,7 @@ export function LabelPicker({
                   }
                 }}
               />
-              <Button size="icon" className="size-8 shrink-0" onClick={create}>
+              <Button type="button" size="icon" className="size-8 shrink-0" onClick={create} aria-label="Add type">
                 <Plus className="size-4" />
               </Button>
             </div>

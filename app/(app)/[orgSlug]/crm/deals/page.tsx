@@ -1,9 +1,9 @@
 import { DealsBoard, ViewSwitch } from "@/components/crm/deals-board";
-import type { Filter } from "@/components/crm/filters";
+import type { Filter } from "@/components/crm/toolbar";
 import { ListView } from "@/components/crm/list-view";
 import { NoPipeline } from "@/components/crm/no-pipeline";
 import { KIND, PAGE_SIZE } from "@/lib/crm/labels";
-import { accepted, loadViews, orEmpty, ownerFilter, pageNumber, readSearch, type Search } from "@/lib/crm/pages";
+import { accepted, addedFilter, loadViews, orEmpty, OWNER_PRESETS, ownerFilter, pageNumber, readSearch, type Search } from "@/lib/crm/pages";
 import { listDealsInput, type ListDeals } from "@/lib/crm/schemas";
 import { getOverview, listDeals, listPipelines } from "@/lib/crm/service";
 import { crmSession } from "@/lib/crm/session";
@@ -49,7 +49,7 @@ export default async function DealsPage({
         options: Object.entries(KIND).map(([value, label]) => ({ value, label })),
       },
       owner,
-      { key: "created_from", label: "Added since" },
+      addedFilter(),
     ];
     return (
       <ListView
@@ -58,6 +58,12 @@ export default async function DealsPage({
         total={total}
         page={page}
         filters={filters}
+        presets={[
+          OWNER_PRESETS[0],
+          { label: "Open", params: { status: "open" } },
+          { label: "Won", params: { status: "won" } },
+          { label: "Mine", params: { owner: "me" } },
+        ]}
         views={views}
         actions={<ViewSwitch view="list" />}
       />
@@ -77,7 +83,17 @@ export default async function DealsPage({
   return (
     <DealsBoard
       pipelineId={pipeline.id}
-      ownerOptions={owner.options!}
+      key={pipeline.id}
+      filters={[
+        {
+          key: "pipeline",
+          label: "Pipeline",
+          required: true,
+          options: pipelines.map((p) => ({ value: p.id, label: p.name })),
+        },
+        owner,
+      ]}
+      presets={OWNER_PRESETS}
       columns={pipeline.stages.map((stage, i) => ({
         stage,
         deals: columns[i].data,

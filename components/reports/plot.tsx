@@ -32,6 +32,7 @@ export function Plot({
   format = String,
   formatAxis = format,
   minStep = 1,
+  onPick,
 }: {
   kind: "line" | "bar";
   label: string;
@@ -43,6 +44,8 @@ export function Plot({
   format?: (value: number) => string;
   formatAxis?: (value: number) => string;
   minStep?: number;
+  /** Clicking a position, or Enter on it. */
+  onPick?: (index: number) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -78,12 +81,14 @@ export function Plot({
       e.preventDefault();
       setActive(Math.min(count - 1, Math.max(0, (at ?? (step > 0 ? -1 : count)) + step)));
     } else if (e.key === "Escape") setActive(null);
+    else if (e.key === "Enter" && at !== null) onPick?.(at);
   }
 
   return (
     <div
       ref={box}
-      className="relative rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      className={cn("relative rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50", onPick && at !== null && "cursor-pointer")}
+      onClick={() => at !== null && onPick?.(at)}
       role="group"
       tabIndex={0}
       aria-label={label}
@@ -98,7 +103,7 @@ export function Plot({
       onPointerLeave={() => setActive(null)}
     >
       <span id={hint} className="sr-only">
-        Use the left and right arrow keys to read values.
+        Use the left and right arrow keys to read values{onPick && ", and Enter to see the records"}.
       </span>
       <svg width="100%" height={HEIGHT} className="block" aria-hidden>
         {width > 0 && (

@@ -2,42 +2,19 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import type { z } from "zod";
 import type { ApiContext } from "@/lib/api/auth";
-import { ApiError } from "@/lib/api/errors";
+import { check, run, type Result } from "@/lib/crm/action";
 import { UUID } from "@/lib/api/service";
 import * as schema from "@/lib/crm/schemas";
+import { tasksOf } from "@/lib/crm/record-tasks";
 import * as crm from "@/lib/crm/service";
 import { crmSession } from "@/lib/crm/session";
-import type { ViewSection } from "@/lib/crm/types";
+import { tell, type CrmContext } from "@/lib/email/crm-emails";
+import type { FieldEntity, ViewSection } from "@/lib/crm/types";
 
 // What the CRM's screens can change. Same rules and code as the API.
 
-type Failed = { error: string };
-type Result<T = null> = Failed | { error: null; data: T };
 export type RecordKind = "company" | "contact" | "deal" | "activity";
-
-async function run<T>(orgSlug: string, work: (ctx: ApiContext) => Promise<T>): Promise<Result<T>> {
-  const { ctx } = await crmSession(orgSlug);
-  try {
-    const data = await work(ctx);
-    return { error: null, data };
-  } catch (e) {
-    if (!(e instanceof ApiError)) {
-      console.error("crm:", e);
-      return { error: "Something went wrong. Try again." };
-    }
-    return { error: e.code === "forbidden" ? "Only admins can do that." : e.message };
-  }
-}
-
-function check<S extends z.ZodType>(s: S, value: unknown): z.output<S> {
-  const result = s.safeParse(value);
-  if (result.success) return result.data;
-  const issue = result.error.issues[0];
-  const field = String(issue.path[0] ?? "").replace(/_/g, " ");
-  throw new ApiError(400, "invalid_request", field ? `Check the ${field}: ${issue.message}` : issue.message);
-}
 
 /** Adds a record (id null) or changes one. */
 export async function saveRecord(
@@ -102,16 +79,26 @@ export async function updateRecords(
   ids: string[],
   change: { owner?: string | null; lifecycle?: string },
 ): Promise<Result<number>> {
-  const result = await run(orgSlug, async (ctx) => {
-    for (const id of ids.slice(0, 100)) {
-      if (kind === "company") await crm.updateCompany(ctx, id, check(schema.companyPatch, change));
-      else if (kind === "contact") await crm.updateContact(ctx, id, check(schema.contactPatch, change));
-      else await crm.updateDeal(ctx, id, check(schema.dealPatch, change));
+  const result = await run(orgSlug, async (session) => {
+    // One email about all of them, not one each.
+    const ctx: CrmContext = { ...session, outbox: [] };
+    try {
+      await changeEach(ctx, kind, ids.slice(0, 100), change);
+    } finally {
+      tell(session, ...ctx.outbox!);
     }
     return ids.length;
   });
   refresh();
   return result;
+}
+
+async function changeEach(ctx: CrmContext, kind: "company" | "contact" | "deal", ids: string[], change: object) {
+  for (const id of ids) {
+    if (kind === "company") await crm.updateCompany(ctx, id, check(schema.companyPatch, change));
+    else if (kind === "contact") await crm.updateContact(ctx, id, check(schema.contactPatch, change));
+    else await crm.updateDeal(ctx, id, check(schema.dealPatch, change));
+  }
 }
 
 /** Companies, contacts or deals to link to, by the text typed. */
@@ -120,22 +107,52 @@ export async function lookUp(
   kind: "company" | "contact" | "deal",
   q: string,
 ): Promise<Result<{ id: string; name: string; note: string }[]>> {
+  return run(orgSlug, (ctx) => find(ctx, kind, q, 8));
+}
+
+/** The same for all three at once. */
+export async function searchAll(orgSlug: string, q: string) {
   return run(orgSlug, async (ctx) => {
-    const input = { q: q.trim().slice(0, 200) || undefined, limit: 8, sort: "updated" };
-    if (kind === "company")
-      return (await crm.listCompanies(ctx, input)).data.map((c) => ({
-        id: c.id,
-        name: c.name,
-        note: c.domain ?? c.city ?? "",
-      }));
-    if (kind === "contact")
-      return (await crm.listContacts(ctx, input)).data.map((c) => ({
-        id: c.id,
-        name: c.name,
-        note: c.company?.name ?? c.email ?? "",
-      }));
-    return (await crm.listDeals(ctx, input)).data.map((d) => ({ id: d.id, name: d.name, note: d.stage.name }));
+    const [contact, company, deal] = await Promise.all(
+      (["contact", "company", "deal"] as const).map((kind) => find(ctx, kind, q, 5)),
+    );
+    return { contact, company, deal };
   });
+}
+
+/** What the side panel shows. */
+export async function peek(orgSlug: string, kind: "company" | "contact" | "deal", id: string) {
+  return run(orgSlug, async (ctx) => {
+    const get = { company: crm.getCompany, contact: crm.getContact, deal: crm.getDeal }[kind];
+    const [record, activities, tasks] = await Promise.all([
+      get(ctx, id),
+      crm.listActivities(ctx, { [`${kind}_id`]: id, limit: 10 }),
+      tasksOf(ctx, { [`${kind}_id`]: id }),
+    ]);
+    return { record, activities: activities.data, tasks };
+  });
+}
+
+async function find(
+  ctx: ApiContext,
+  kind: "company" | "contact" | "deal",
+  q: string,
+  limit: number,
+): Promise<{ id: string; name: string; note: string }[]> {
+  const input = { q: q.trim().slice(0, 200) || undefined, limit, sort: "updated" };
+  if (kind === "company")
+    return (await crm.listCompanies(ctx, input)).data.map((c) => ({
+      id: c.id,
+      name: c.name,
+      note: c.domain ?? c.city ?? "",
+    }));
+  if (kind === "contact")
+    return (await crm.listContacts(ctx, input)).data.map((c) => ({
+      id: c.id,
+      name: c.name,
+      note: c.company?.name ?? c.email ?? "",
+    }));
+  return (await crm.listDeals(ctx, input)).data.map((d) => ({ id: d.id, name: d.name, note: d.stage.name }));
 }
 
 export async function savePipeline(
@@ -155,6 +172,37 @@ export async function savePipeline(
 
 export async function deletePipeline(orgSlug: string, id: string): Promise<Result<unknown>> {
   const result = await run(orgSlug, (ctx) => crm.deletePipeline(ctx, id));
+  refresh();
+  return result;
+}
+
+// ---- Fields. The database lets only admins change them. ----
+
+export async function addField(orgSlug: string, input: unknown): Promise<Result<{ id: string }>> {
+  const result = await run(orgSlug, (ctx) => crm.addField(ctx, check(schema.fieldInput, input)));
+  refresh();
+  return result;
+}
+
+export async function editField(
+  orgSlug: string,
+  entity: FieldEntity,
+  key: string,
+  input: unknown,
+): Promise<Result<unknown>> {
+  const result = await run(orgSlug, (ctx) => crm.editField(ctx, entity, key, check(schema.fieldPatch, input)));
+  refresh();
+  return result;
+}
+
+export async function orderFields(orgSlug: string, entity: FieldEntity, keys: string[]): Promise<Result<unknown>> {
+  const result = await run(orgSlug, (ctx) => crm.orderFields(ctx, entity, keys.slice(0, 1000)));
+  refresh();
+  return result;
+}
+
+export async function deleteField(orgSlug: string, id: string): Promise<Result<unknown>> {
+  const result = await run(orgSlug, (ctx) => crm.deleteField(ctx, id));
   refresh();
   return result;
 }

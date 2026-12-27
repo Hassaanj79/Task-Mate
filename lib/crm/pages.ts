@@ -2,8 +2,9 @@ import "server-only";
 import { notFound } from "next/navigation";
 import type { ApiContext } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/errors";
-import type { Filter } from "@/components/crm/filters";
+import type { Filter, Preset } from "@/components/crm/toolbar";
 import { listMembers } from "@/lib/api/service";
+import { addDays, todayKey } from "@/lib/dates";
 import { listPipelines, type Change } from "@/lib/crm/service";
 import type { CrmView, ViewSection } from "@/lib/crm/types";
 
@@ -109,4 +110,22 @@ export async function namesIn(ctx: ApiContext, changes: Change[]): Promise<Map<s
       (r) => [r.id, r.name],
     ),
   );
+}
+
+export const OWNER_PRESETS: Preset[] = [
+  { label: "All", params: {} },
+  { label: "Mine", params: { owner: "me" } },
+  { label: "No owner", params: { owner: "none" } },
+];
+
+export function addedFilter(): Filter {
+  const today = todayKey();
+  return {
+    key: "created_from",
+    label: "Added",
+    options: [
+      { value: today, label: "Today" },
+      ...[7, 30, 90].map((n) => ({ value: addDays(today, -n), label: `Last ${n} days` })),
+    ],
+  };
 }

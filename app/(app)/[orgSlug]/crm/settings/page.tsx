@@ -1,9 +1,6 @@
-import { notFound } from "next/navigation";
-import { PipelineSettings } from "@/components/crm/pipeline-settings";
-import { crmSession } from "@/lib/crm/session";
+import { redirect } from "next/navigation";
 
-export default async function CrmSettingsPage({ params }: { params: Promise<{ orgSlug: string }> }) {
-  const { isAdmin } = await crmSession((await params).orgSlug);
-  if (!isAdmin) notFound();
-  return <PipelineSettings />;
+/** The CRM's settings are with all the others now. */
+export default async function OldCrmSettings({ params }: { params: Promise<{ orgSlug: string }> }) {
+  redirect(`/${(await params).orgSlug}/settings/crm`);
 }

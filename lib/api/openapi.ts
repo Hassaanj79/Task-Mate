@@ -54,6 +54,12 @@ const schemas = {
     visibility: { enum: ["workspace", "private"] },
     created_at: time,
   }),
+  LinkedRecord: object({
+    link_id: { ...uuid, description: "For DELETE /crm/links/{id}." },
+    type: { enum: ["company", "contact", "deal"] },
+    id: uuid,
+    name: string,
+  }),
   Task: object({
     id: uuid,
     title: string,
@@ -70,6 +76,11 @@ const schemas = {
     created_at: time,
     updated_at: time,
     url: string,
+    crm: {
+      type: "array",
+      items: ref("LinkedRecord"),
+      description: "What it's linked to in the CRM. In lists only with in_crm, company_id, contact_id or deal_id.",
+    },
   }),
   TaskDetail: {
     allOf: [
