@@ -68,11 +68,11 @@ export function useScreenPath(): string {
   return useNavigating()?.path ?? pathname;
 }
 
-export type Module = "crm" | "tasks" | "chat" | "settings";
+export type Module = "crm" | "tasks" | "chat" | "support" | "settings";
 
 /** Which part of the app a path belongs to, and which project if it's about one. */
 export function placeOf(path: string): { module: Module; project: string | null } {
   const [, , area, id] = path.split("/");
-  if (area === "crm" || area === "chat" || area === "settings") return { module: area, project: null };
+  if (area === "crm" || area === "chat" || area === "support" || area === "settings") return { module: area, project: null };
   return { module: "tasks", project: (area === "projects" && id) || null };
 }

@@ -15,9 +15,12 @@ export function listen(
     onState?: (joined: boolean) => void;
     /** Shows this person as here, and tells who else is. */
     presence?: { me: string; onChange: (people: string[]) => void };
+    /** Open to whoever knows the topic, as with a visitor of a website (migration 0046). */
+    open?: boolean;
+    client?: ReturnType<typeof createClient>;
   },
 ): Live {
-  const supabase = createClient();
+  const supabase = p.client ?? createClient();
   let channel: RealtimeChannel | null = null;
   let joined = false;
   let stopped = false;
@@ -29,7 +32,7 @@ export function listen(
     await supabase.realtime.setAuth();
     if (stopped) return;
     const ch = supabase.channel(topic, {
-      config: { private: true, broadcast: { self: false }, ...(p.presence && { presence: { key: p.presence.me } }) },
+      config: { private: !p.open, broadcast: { self: false }, ...(p.presence && { presence: { key: p.presence.me } }) },
     });
     channel = ch;
     for (const [event, handler] of Object.entries(p.on ?? {}))

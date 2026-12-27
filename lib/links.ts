@@ -8,6 +8,9 @@ type Named = { id: string; name: string } | null | undefined;
 
 export type ChatNote = { id: string; thread_id: string | null; channel: { id: string; name: string; kind: "channel" | "dm" } };
 
+/** A conversation with a visitor of a website. */
+export type SupportNote = { id: string; visitor: { name: string | null; email: string | null } | null };
+
 /** What a notification is about, and where it leads. */
 export function notificationTarget(
   orgSlug: string,
@@ -21,6 +24,7 @@ export function notificationTarget(
     chat_message_id?: string | null;
     /** Gone for someone who left the channel. */
     chat?: ChatNote | null;
+    support?: SupportNote | null;
     type: string;
   },
 ): { title: string; href: string } {
@@ -29,6 +33,8 @@ export function notificationTarget(
     if (record) return { title: record.name, href: `/${orgSlug}/crm/${section}/${record.id}` };
   if (n.doc) return { title: n.doc.title || "Untitled", href: `/${orgSlug}/docs/${n.doc.id}` };
   if (n.form) return { title: n.form.title, href: `/${orgSlug}/projects/${n.form.project_id}/forms/${n.form.id}` };
+  if (n.support)
+    return { title: n.support.visitor?.name || n.support.visitor?.email || "a visitor", href: `/${orgSlug}/support?c=${n.support.id}` };
   if (n.chat)
     return {
       title: n.chat.channel.kind === "dm" ? "a direct message" : `#${n.chat.channel.name}`,

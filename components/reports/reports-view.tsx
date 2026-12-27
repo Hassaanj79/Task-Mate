@@ -1,5 +1,6 @@
 "use client";
 
+import { CustomDates } from "@/components/reports/custom-dates";
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -23,7 +24,6 @@ import {
 } from "@/components/reports/parts";
 import { AssigneeAvatar } from "@/components/task/task-bits";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -39,7 +39,6 @@ import { displayName } from "@/lib/format";
 import { taskHref } from "@/lib/links";
 import { fetchReport, fetchTimeRows, qk, type ReportFilter } from "@/lib/queries";
 import {
-  MAX_DAYS,
   PERIODS,
   buckets,
   daysBetween,
@@ -522,40 +521,6 @@ function Timesheet({
 }
 
 /** Applied on Enter or when leaving a field, so half-typed dates don't count. */
-function CustomDates({
-  from,
-  to,
-  onChange,
-}: {
-  from: string;
-  to: string;
-  onChange: (range: { from: string; to: string }) => void;
-}) {
-  const [range, setRange] = useState({ from, to });
-  function apply() {
-    if (!range.from || !range.to || (range.from === from && range.to === to)) return;
-    if (range.from > range.to) toast.error("The first day can't be after the last day.");
-    else if (daysBetween(range) > MAX_DAYS) toast.error(`Choose at most ${MAX_DAYS} days.`);
-    else onChange(range);
-  }
-  const field = (key: "from" | "to", label: string) => (
-    <Input
-      type="date"
-      aria-label={label}
-      className="h-8 w-36"
-      value={range[key]}
-      onChange={(e) => setRange({ ...range, [key]: e.target.value })}
-      onBlur={apply}
-      onKeyDown={(e) => e.key === "Enter" && apply()}
-    />
-  );
-  return (
-    <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-      {field("from", "First day")} to {field("to", "Last day")}
-    </span>
-  );
-}
-
 function ExportTime({
   orgId,
   filter,

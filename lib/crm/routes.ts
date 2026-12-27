@@ -49,6 +49,7 @@ export const CRM_ROUTES: Routes = {
     PATCH: async (ctx, req, id) => crm.updateContact(ctx, id, await body(req, schema.contactPatch)),
     DELETE: (ctx, _, id) => crm.deleteContact(ctx, id),
   },
+  "crm/customers": { POST: async (ctx, req) => crm.saveCustomer(ctx, await body(req, schema.customerInput)) },
   "crm/deals": {
     GET: async (ctx, req) => crm.listDeals(ctx, query(req, schema.listDealsInput)),
     POST: async (ctx, req) => crm.createDeal(ctx, await body(req, schema.dealInput)),

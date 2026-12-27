@@ -1,0 +1,200 @@
+import { createClient } from "@/lib/supabase/client";
+import { words } from "@/lib/chat/api";
+import { sizeOf } from "@/lib/support/visitor";
+import type { Lifecycle, Properties, StageKind } from "@/lib/crm/types";
+import type { Conversation, Counts, InboxRow, Priority, Macro, Site, SupportFile, SupportFunctions, SupportMessage, View, Visitor } from "@/lib/support/types";
+
+// Support, for the team: read and changed straight from the browser. The
+// database's rules and functions (migration 0046) decide who may.
+
+export const supportKeys = {
+  all: (orgId: string) => ["support", orgId] as const,
+  counts: (orgId: string) => ["support", orgId, "counts"] as const,
+  inbox: (orgId: string, view: View, query: string, site: string | null, tag: string | null, priority: Priority | null) => ["support", orgId, "inbox", view, query, site, tag, priority] as const,
+  conversation: (orgId: string, id: string) => ["support", orgId, "conversation", id] as const,
+  /** Set up once, and seldom changed: not read again with every message. */
+  sites: (orgId: string) => ["support-setup", orgId, "sites"] as const,
+  macros: (orgId: string) => ["support-setup", orgId, "macros"] as const,
+  articles: (orgId: string) => ["support-setup", orgId, "articles"] as const,
+  tags: (orgId: string) => ["support-setup", orgId, "tags"] as const,
+  workflows: (orgId: string) => ["support-setup", orgId, "workflows"] as const,
+  away: (orgId: string) => ["support-setup", orgId, "away"] as const,
+  reassign: (orgId: string) => ["support-setup", orgId, "reassign"] as const,
+};
+
+/** Calls one of the functions; what went wrong comes back in words. */
+export async function callSupport<K extends keyof SupportFunctions>(
+  fn: K,
+  args: SupportFunctions[K]["Args"],
+): Promise<{ data: SupportFunctions[K]["Returns"]; error: null } | { data: null; error: string }> {
+  const { data, error } = await createClient().rpc(fn, args as never);
+  if (error) return { data: null, error: words(error) };
+  return { data: data as SupportFunctions[K]["Returns"], error: null };
+}
+
+/** null before migration 0046. */
+export async function fetchCounts(orgId: string): Promise<Counts | null> {
+  const { data, error } = await createClient().rpc("support_counts", { p_org: orgId });
+  if (error?.code === "PGRST202" || error?.code === "42883") return null;
+  if (error) throw error;
+  return data[0] ?? { mine: 0, unassigned: 0, open: 0, snoozed: 0, waiting: 0 };
+}
+
+export const PAGE = 50;
+export async function fetchInbox(orgId: string, view: View, query: string, site: string | null, tag: string | null, priority: Priority | null, before: string | null): Promise<InboxRow[]> {
+  const { data, error } = await createClient().rpc("support_inbox", {
+    p_org: orgId,
+    // Searching looks everywhere.
+    p_view: query ? "all" : view,
+    p_query: query || null,
+    p_site: site,
+    p_tag: tag,
+    p_before: before,
+    // Only from migration 0053 on.
+    ...(priority && { p_priority: priority }),
+  });
+  if (error) throw error;
+  return data;
+}
+
+type SupportDeal = { id: string; name: string; amount: number | null; stage: { name: string; kind: StageKind } | null };
+/** What the CRM knows about a visitor. */
+export type SupportContact = {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  job_title: string | null;
+  lifecycle: Lifecycle;
+  owner_id: string | null;
+  properties: Properties;
+  company: {
+    id: string; name: string; domain: string | null; phone: string | null; address: string | null; city: string | null; state: string | null; zip: string | null;
+    country: string | null; industry: string | null; description: string | null; deals: SupportDeal[]; lifecycle: Lifecycle; owner_id: string | null; properties: Properties; getrepair: Properties | null;
+  } | null;
+  deals: SupportDeal[];
+};
+const CONTACT = `id, name, email, phone, job_title, lifecycle, owner_id, properties,
+  company:crm_companies(id, name, domain, phone, address, city, state, zip, country, industry, description, lifecycle, owner_id, properties, getrepair,
+    deals:crm_deals(id, name, amount, stage:crm_stages(name, kind)))`;
+
+type Chat = Pick<Conversation, "id" | "site_id" | "status" | "assignee_id" | "rating" | "last_text" | "last_from" | "last_message_at">;
+export const CHATS = 50;
+/**
+ * Every conversation with someone, also from their other browsers and devices:
+ * those with the same contact in the CRM or, without one, the same address.
+ */
+async function fetchChats(v: Visitor): Promise<Chat[]> {
+  const db = createClient();
+  const ids = new Set([v.id]);
+  if (v.contact_id || v.email) {
+    const same = db.from("support_visitors").select("id, email").eq("org_id", v.org_id).order("last_seen", { ascending: false }).limit(100);
+    const { data, error } = await (v.contact_id ? same.eq("contact_id", v.contact_id) : same.is("contact_id", null).ilike("email", v.email!.replace(/[\\%_]/g, "\\$&")));
+    if (error) throw error;
+    // In a pattern * stands for anything as well.
+    for (const o of data) if (v.contact_id || o.email?.toLowerCase() === v.email!.toLowerCase()) ids.add(o.id);
+  }
+  const { data, error } = await db.from("support_conversations").select("id, site_id, status, assignee_id, rating, last_text, last_from, last_message_at")
+    .eq("org_id", v.org_id).in("visitor_id", [...ids]).order("last_message_at", { ascending: false }).limit(CHATS);
+  if (error) throw error;
+  return data as Chat[];
+}
+
+export type OpenConversation = {
+  conversation: Conversation;
+  visitor: Visitor;
+  contact: SupportContact | null;
+  messages: SupportMessage[];
+  /** All of theirs, this one too. */
+  chats: Chat[];
+};
+const VISITOR = "id, org_id, site_id, live, external_id, name, email, email_ok, data, about, contact_id, blocked_at, first_seen, last_seen";
+export async function fetchConversation(id: string): Promise<OpenConversation | null> {
+  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) return null;
+  const db = createClient();
+  const [c, m] = await Promise.all([
+    db.from("support_conversations").select("*").eq("id", id).maybeSingle(),
+    db.from("support_messages").select("*").eq("conversation_id", id).order("seq", { ascending: false }).limit(500),
+  ]);
+  if (c.error || m.error) throw c.error ?? m.error;
+  if (!c.data) return null;
+  const v = await db.from("support_visitors").select(VISITOR).eq("id", c.data.visitor_id).single();
+  if (v.error) throw v.error;
+  const visitor = v.data as unknown as Visitor;
+  const chats = fetchChats(visitor);
+  // Its error, if any, is thrown at the end.
+  chats.catch(() => {});
+  let contact: OpenConversation["contact"] = null;
+  if (visitor.contact_id) {
+    const [found, deals] = await Promise.all([
+      db.from("crm_contacts").select(CONTACT).eq("id", visitor.contact_id)
+        .order("created_at", { referencedTable: "company.deals", ascending: false }).limit(5, { referencedTable: "company.deals" }).maybeSingle(),
+      db.from("crm_deals").select("id, name, amount, stage:crm_stages(name, kind)").eq("contact_id", visitor.contact_id).order("created_at", { ascending: false }).limit(5),
+    ]);
+    if (found.data) contact = { ...(found.data as unknown as SupportContact), deals: (deals.data ?? []) as unknown as SupportContact["deals"] };
+  }
+  return { conversation: c.data, visitor, contact, messages: (m.data as SupportMessage[]).reverse(), chats: await chats };
+}
+
+export async function fetchSites(orgId: string): Promise<Site[]> {
+  const { data, error } = await createClient().from("support_sites").select("*").eq("org_id", orgId).order("created_at");
+  if (error) throw error;
+  return data;
+}
+export async function fetchMacros(orgId: string): Promise<Macro[]> {
+  const { data, error } = await createClient().from("support_replies").select("*").eq("org_id", orgId).order("title").limit(1000);
+  if (error) throw error;
+  return data;
+}
+export const ARTICLE_ROW = "id, org_id, site_id, title, summary, topic, source_url, published, views, helped, not_helped, updated_at";
+export type ArticleRow = Pick<import("@/lib/support/types").Article, "id" | "org_id" | "site_id" | "title" | "summary" | "topic" | "source_url" | "published" | "views" | "helped" | "not_helped" | "updated_at">;
+export async function fetchArticles(orgId: string): Promise<ArticleRow[]> {
+  const { data, error } = await createClient().from("support_articles").select(ARTICLE_ROW).eq("org_id", orgId).order("topic").order("title").limit(1000);
+  if (error) throw error;
+  return data as unknown as ArticleRow[];
+}
+/** Empty before migration 0053. */
+export async function fetchTags(orgId: string): Promise<string[]> {
+  const { data } = await createClient().rpc("support_tags", { p_org: orgId });
+  return data ?? [];
+}
+export async function fetchAway(orgId: string): Promise<string[]> {
+  const { data, error } = await createClient().from("support_away").select("user_id").eq("org_id", orgId);
+  if (error) throw error;
+  return data.map((a) => a.user_id);
+}
+/** Their own choice; null when they haven't made one and the website's setting counts. */
+export async function fetchReassign(orgId: string, me: string): Promise<boolean | null> {
+  const { data, error } = await createClient().from("support_choices").select("reassign").eq("org_id", orgId).eq("user_id", me).maybeSingle();
+  if (error) throw error;
+  return data?.reassign ?? null;
+}
+
+// -- Files ------------------------------------------------------------------------
+
+const BUCKET = "support-files";
+const plain = (name: string) => name.normalize("NFKD").replace(/[^\w.-]+/g, "_").slice(-80) || "file";
+
+export async function uploadAsTeam(orgId: string, userId: string, file: File): Promise<SupportFile> {
+  const path = `${orgId}/team/${userId}/${crypto.randomUUID()}/${plain(file.name)}`;
+  const [size, { error }] = await Promise.all([
+    sizeOf(file),
+    createClient().storage.from(BUCKET).upload(path, file, { contentType: file.type || "application/octet-stream" }),
+  ]);
+  if (error) throw new Error(/mime/i.test(error.message) ? `${file.name} is a kind of file that can't be sent here.` : `${file.name} couldn't be uploaded.`);
+  return { path, name: file.name.slice(0, 255), size: file.size, mime: file.type, ...size };
+}
+export async function supportFileUrl(path: string, download?: string): Promise<string | null> {
+  const { data } = await createClient().storage.from(BUCKET).createSignedUrl(path, 3600, download ? { download } : undefined);
+  return data?.signedUrl ?? null;
+}
+export const removeSupportFiles = (paths: string[]) => (paths.length ? createClient().storage.from(BUCKET).remove(paths) : null);
+
+/** A picture in an article, for everyone to see. */
+export async function uploadArticlePicture(orgId: string, file: File): Promise<string> {
+  const path = `${orgId}/${crypto.randomUUID()}/${plain(file.name)}`;
+  const storage = createClient().storage.from("support-public");
+  const { error } = await storage.upload(path, file, { contentType: file.type });
+  if (error) throw new Error(/mime|size/i.test(error.message) ? "Pictures can be PNG, JPEG, GIF or WebP, up to 10 MB." : "The picture couldn't be uploaded.");
+  return storage.getPublicUrl(path).data.publicUrl;
+}

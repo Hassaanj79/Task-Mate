@@ -1,4 +1,4 @@
-import type { ChatNote } from "@/lib/links";
+import type { ChatNote, SupportNote } from "@/lib/links";
 import type { EmailChoices } from "@/lib/email/hours";
 
 type Named = { id: string; name: string };
@@ -23,6 +23,7 @@ export type PushItem = {
     form?: { id: string; title: string; project_id: string };
     chat?: Omit<ChatNote, "thread_id"> & { thread_id?: string };
     chat_message_id?: string;
+    support?: SupportNote;
   };
   devices: { id: string; endpoint: string; p256dh: string; auth: string }[];
 };

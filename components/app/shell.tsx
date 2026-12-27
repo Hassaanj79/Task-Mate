@@ -8,6 +8,7 @@ import { RunningTimerBar } from "@/components/task/timer";
 import { SearchPalette } from "@/components/app/search-palette";
 import { NotificationsListener } from "@/components/app/notifications-listener";
 import { ChatProvider } from "@/components/chat/chat-context";
+import { SupportProvider } from "@/components/support/support-context";
 import { screenTone } from "@/lib/crm/tones";
 import { useScreenPath } from "@/lib/navigating";
 import { ShellProvider, useShell, type ShellData } from "@/components/app/shell-context";
@@ -22,7 +23,9 @@ export function Shell({
   return (
     <ShellProvider data={data}>
       <ChatProvider>
-        <ShellInner>{children}</ShellInner>
+        <SupportProvider>
+          <ShellInner>{children}</ShellInner>
+        </SupportProvider>
       </ChatProvider>
     </ShellProvider>
   );

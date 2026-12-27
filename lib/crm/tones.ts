@@ -35,6 +35,17 @@ export const TASKS_TONE: Record<string, Tone> = {
   archive: "slate",
 };
 
+export const SUPPORT_TONE: Record<string, Tone> = {
+  "": "violet",
+  mine: "blue",
+  unassigned: "amber",
+  snoozed: "pink",
+  closed: "green",
+  articles: "orange",
+  replies: "blue",
+  reports: "teal",
+};
+
 export const SETTINGS_TONE: Record<string, Tone> = {
   profile: "violet",
   notifications: "pink",
@@ -51,6 +62,7 @@ export const SETTINGS_TONE: Record<string, Tone> = {
   automations: "amber",
   import: "green",
   chat: "teal",
+  support: "violet",
 };
 
 /** The colour of a screen, from its address. The shell gives it to everything on the page. */
@@ -58,6 +70,7 @@ export function screenTone(path: string): Tone {
   const [, , area = "", id = "", sub = ""] = path.split("/");
   if (area === "crm") return AREA_TONE[id] ?? "orange";
   if (area === "chat") return "teal";
+  if (area === "support") return SUPPORT_TONE[id] ?? "violet";
   if (area === "settings") return SETTINGS_TONE[`${id}/${sub}`] ?? SETTINGS_TONE[id] ?? "slate";
   return TASKS_TONE[area] ?? "orange";
 }

@@ -22,6 +22,7 @@ export function ScreenSkeleton({ place: { path, search }, inner }: { place: Plac
   let body: React.ReactNode;
   if (module === "crm") body = <CrmBody path={path} section={id} record={!!sub} list={search.get("view") === "list"} />;
   else if (module === "chat") body = <Chat />;
+  else if (module === "support" && !["articles", "replies", "reports"].includes(id)) body = <Conversations />;
   else if (module === "settings") body = <Form path={path} />;
   else if (project) body = sub === "board" ? <Board /> : sub === "calendar" ? <Grid /> : <Rows />;
   else if (area === "") body = <Dashboard header={<HomeHeader path={path} />} />;
@@ -43,6 +44,22 @@ export function ScreenSkeleton({ place: { path, search }, inner }: { place: Plac
     </div>
   );
 }
+
+const Conversations = () => (
+  <div className="flex min-h-0 flex-1">
+    <div className="w-full shrink-0 space-y-5 border-r bg-card p-4 md:w-80">
+      {times(9, (i) => (
+        <div key={i} className="flex gap-3">
+          <Skeleton className="size-8 shrink-0 rounded-full" />
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-3.5 w-1/2" />
+            <Skeleton className={cn("h-3", WIDTHS[i % 5])} />
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>
+);
 
 function ProjectTop({ id }: { id: string }) {
   const project = useShell().projects.find((p) => p.id === id);

@@ -32,6 +32,7 @@ export function ChatInput({
   onEnter,
   onKeyDown,
   taggable,
+  everyone = true,
   className,
   ...props
 }: Omit<React.ComponentProps<"textarea">, "onChange" | "value"> & {
@@ -41,6 +42,8 @@ export function ChatInput({
   onEnter: () => void;
   /** Who can be tagged here. */
   taggable: string[];
+  /** Whether they can all be tagged at once. */
+  everyone?: boolean;
 }) {
   const { nameOf, me } = useChat();
   const listId = useId();
@@ -61,7 +64,7 @@ export function ChatInput({
           })
         : [
             ...taggable.filter((id) => id !== me).map((id): Choice => ({ key: id, name: nameOf(id), text: `@${nameOf(id)}`, face: id })),
-            { key: "all", name: EVERYONE, text: `@${EVERYONE}`, note: "Everyone here", face: null },
+            ...(everyone ? [{ key: "all", name: EVERYONE, text: `@${EVERYONE}`, note: "Everyone here", face: null }] : []),
           ]
             .filter((p) => p.name.toLowerCase().includes(q))
             .sort((a, b) => +b.name.toLowerCase().startsWith(q) - +a.name.toLowerCase().startsWith(q))

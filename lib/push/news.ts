@@ -6,9 +6,15 @@ import { notificationTarget, type ChatNote } from "@/lib/links";
 export type PushKind = "assigned" | "mentions" | "messages" | "updates";
 
 export const kindOf = (type: string): PushKind =>
-  type === "assigned" ? "assigned" : type === "mention" ? "mentions" : "updates";
+  type === "assigned" ? "assigned" : type === "mention" ? "mentions" : type === "support" ? "messages" : "updates";
 
 export type News = { title: string; body: string; url: string; tag: string };
+
+/** A visitor's message: the first line is who, the rest what they wrote. */
+export function visitorNote(body: string | null) {
+  const [who, ...text] = (body ?? "").split("\n");
+  return { who: who || "A visitor", text: text.join(" ") };
+}
 
 type About = Omit<Parameters<typeof notificationTarget>[1], "type">;
 
@@ -16,6 +22,10 @@ type About = Omit<Parameters<typeof notificationTarget>[1], "type">;
 export function newsOf(slug: string, n: { id: string; type: string; actor: string | null; body: string | null; about: About }): News {
   const { title: subject, href } = notificationTarget(slug, { ...n.about, type: n.type });
   const said = (n.body ?? "").trim();
+  if (n.type === "support") {
+    const { who, text } = visitorNote(n.body);
+    return { title: who, body: text, url: href, tag: `support-${n.about.support?.id ?? n.id}` };
+  }
   if (n.type === "mention")
     return { title: `${n.actor ?? "Someone"} mentioned you`, body: [subject, said].filter(Boolean).join(": "), url: href, tag: n.id };
   const what = said.replace(/[\s:]+$/, "") || "Something changed";

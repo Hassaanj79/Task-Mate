@@ -3,7 +3,10 @@
 import {
   Archive,
   BarChart3,
+  AlarmClock,
+  BookOpen,
   Building2,
+  CircleCheck,
   CheckSquare,
   CircleDollarSign,
   ClipboardList,
@@ -18,6 +21,9 @@ import {
   IterationCw,
   ListChecks,
   Bell,
+  Globe,
+  Headset,
+  MessageSquareText,
   MessagesSquare,
   Plug,
   Settings,
@@ -29,6 +35,7 @@ import {
   Trophy,
   Upload,
   User,
+  UserRoundX,
   UserPlus,
   Users,
   Workflow,
@@ -38,6 +45,7 @@ import {
 import { useShell } from "@/components/app/shell-context";
 import { screenTone, type Tone } from "@/lib/crm/tones";
 import { useChatCount } from "@/components/chat/chat-context";
+import { useSupport } from "@/components/support/support-context";
 import { placeOf, type Module } from "@/lib/navigating";
 import { projectTree } from "@/lib/project-tree";
 import { canManageMembers, canWrite } from "@/lib/rbac";
@@ -61,6 +69,7 @@ export const MODULE_TITLE: Record<Module, string> = {
   crm: "CRM",
   tasks: "Tasks",
   chat: "Chat",
+  support: "Support",
   settings: "Settings",
 };
 
@@ -68,17 +77,20 @@ export const MODULE_TITLE: Record<Module, string> = {
 export function useModules(): (MenuItem & { module: Module })[] {
   const { activeSlug, role, counts } = useShell();
   const chat = useChatCount();
+  const support = useSupport();
   const base = `/${activeSlug}`;
   return [
     ...(canWrite(role) ? [{ module: "crm" as const, label: "CRM", href: `${base}/crm`, icon: Contact }] : []),
     { module: "tasks", label: "Tasks", href: base, icon: CheckSquare, count: counts.inbox },
     { module: "chat", label: "Chat", href: `${base}/chat`, icon: MessagesSquare, count: chat },
+    ...(canWrite(role) ? [{ module: "support" as const, label: "Support", href: `${base}/support`, icon: Headset, count: Math.min(support.counts?.waiting ?? 0, 99) }] : []),
   ];
 }
 
 /** What the left panel lists for a module. */
 export function useModuleMenu(module: Module): MenuSection[] {
   const { activeSlug, role, counts, projects } = useShell();
+  const support = useSupport().counts;
   const base = `/${activeSlug}`;
   const admin = canManageMembers(role);
   const item = (label: string, path: string, icon: LucideIcon, more?: Partial<MenuItem>): MenuItem => ({
@@ -112,6 +124,29 @@ export function useModuleMenu(module: Module): MenuSection[] {
   // Chat has a panel of its own: ChatNav.
   if (module === "chat") return [];
 
+  if (module === "support")
+    return [
+      {
+        title: "Conversations",
+        items: [
+          item("Open", "/support", Inbox, { exact: true, count: support?.open }),
+          item("Yours", "/support/mine", User, { count: support?.mine }),
+          item("Team inbox", "/support/unassigned", UserRoundX, { count: support?.unassigned }),
+          item("Snoozed", "/support/snoozed", AlarmClock, { count: support?.snoozed }),
+          item("Closed", "/support/closed", CircleCheck),
+        ],
+      },
+      {
+        title: "Answers",
+        items: [
+          item("Help articles", "/support/articles", BookOpen),
+          item("Macros", "/support/macros", MessageSquareText),
+          item("Report", "/support/reports", BarChart3),
+        ],
+      },
+      ...(admin ? [{ title: "Setup", items: [item("Workflows", "/support/workflows", Zap), item("Websites", "/settings/support", Globe)] }] : []),
+    ];
+
   if (module === "settings")
     return [
       {
@@ -143,6 +178,7 @@ export function useModuleMenu(module: Module): MenuSection[] {
         ],
       },
       { title: "Chat", items: [item("Chat settings", "/settings/chat", MessagesSquare)] },
+      ...(admin ? [{ title: "Support", items: [item("Websites", "/settings/support", Globe)] }] : []),
     ];
 
   const tree = projectTree(projects);

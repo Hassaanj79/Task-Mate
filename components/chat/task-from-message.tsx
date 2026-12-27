@@ -25,18 +25,57 @@ const NOBODY = "nobody";
 
 /** Makes a task out of a message, and says so in its thread. */
 export function TaskFromMessage({ message: m, canReply, onClose }: { message: Message; canReply: boolean; onClose: () => void }) {
-  const { projects, activeSlug } = useShell();
-  const { channels, people, nameOf, orgId, base } = useChat();
+  const { channels, nameOf, base } = useChat();
   const qc = useQueryClient();
-  const text = decode(m.body, nameOf);
+  return (
+    <NewTask
+      text={decode(m.body, nameOf)}
+      source={`From ${nameOf(m.author_id)} in chat: ${window.location.origin}${base}/${m.channel_id}?${m.thread_id ? `thread=${m.thread_id}&` : ""}m=${m.id}`}
+      about="The message and a link to it go in the description."
+      projectId={channels.find((c) => c.id === m.channel_id)?.project_id}
+      tell={
+        canReply
+          ? {
+              label: "Reply with a link to the task",
+              send: (link) =>
+                sendMessage(qc, {
+                  channelId: m.channel_id,
+                  threadId: m.thread_id ?? m.id,
+                  body: `Made a task of this: ${link}`,
+                  mentions: [],
+                  all: false,
+                  files: [],
+                }),
+            }
+          : null
+      }
+      onClose={onClose}
+    />
+  );
+}
+
+/** A task that comes from something someone wrote. */
+export function NewTask({ text, source, about, projectId: wanted, tell: teller, onClose }: {
+  text: string;
+  /** The last line of its description: where it came from. */
+  source: string;
+  about: string;
+  projectId?: string | null;
+  /** Says there that the task was made. */
+  tell: { label: string; send: (link: string) => void } | null;
+  onClose: () => void;
+}) {
+  const { projects, activeSlug } = useShell();
+  const { people, nameOf, orgId } = useChat();
+  const qc = useQueryClient();
   const [title, setTitle] = useState(() => text.split("\n").find((l) => l.trim())?.trim().slice(0, 200) ?? "");
   const [projectId, setProject] = useState(() => {
     const has = (id: string | null | undefined) => (projects.some((p) => p.id === id) ? id! : null);
-    return has(channels.find((c) => c.id === m.channel_id)?.project_id) ?? has(localStorage.getItem(LAST_PROJECT)) ?? projects[0]?.id ?? "";
+    return has(wanted) ?? has(localStorage.getItem(LAST_PROJECT)) ?? projects[0]?.id ?? "";
   });
   const [assignee, setAssignee] = useState(NOBODY);
   const [due, setDue] = useState("");
-  const [tell, setTell] = useState(canReply);
+  const [tell, setTell] = useState(!!teller);
   const [saving, setSaving] = useState(false);
 
   async function submit(e: React.FormEvent) {
@@ -47,7 +86,6 @@ export function TaskFromMessage({ message: m, canReply, onClose }: { message: Me
     setSaving(true);
     try {
       const statuses = await qc.fetchQuery({ queryKey: qk.statuses(projectId), queryFn: () => fetchStatuses(projectId) });
-      const link = `${window.location.origin}${base}/${m.channel_id}?${m.thread_id ? `thread=${m.thread_id}&` : ""}m=${m.id}`;
       const line = (t: string) => ({ type: "paragraph", ...(t && { content: [{ type: "text", text: t }] }) });
       const res = await createTask({
         orgId,
@@ -59,7 +97,7 @@ export function TaskFromMessage({ message: m, canReply, onClose }: { message: Me
           ...(due && { due_date: due }),
           description: {
             type: "doc",
-            content: [...(text ? text.split("\n").map(line) : []), line(`From ${nameOf(m.author_id)} in chat: ${link}`)],
+            content: [...(text ? text.split("\n").map(line) : []), line(source)],
           },
         },
       });
@@ -67,15 +105,7 @@ export function TaskFromMessage({ message: m, canReply, onClose }: { message: Me
       localStorage.setItem(LAST_PROJECT, projectId);
       void qc.invalidateQueries({ queryKey: qk.tasks(projectId) });
       const href = taskHref(activeSlug, projectId, res.id);
-      if (tell && canReply)
-        sendMessage(qc, {
-          channelId: m.channel_id,
-          threadId: m.thread_id ?? m.id,
-          body: `Made a task of this: ${window.location.origin}${href}`,
-          mentions: [],
-          all: false,
-          files: [],
-        });
+      if (tell) teller?.send(`${window.location.origin}${href}`);
       toast.success("Task created", { action: { label: "Open", onClick: () => window.location.assign(href) } });
       onClose();
     } catch {
@@ -90,7 +120,7 @@ export function TaskFromMessage({ message: m, canReply, onClose }: { message: Me
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Create a task</DialogTitle>
-          <DialogDescription>The message and a link to it go in the description.</DialogDescription>
+          <DialogDescription>{about}</DialogDescription>
         </DialogHeader>
         {projects.length === 0 ? (
           <p className="text-sm">Make a project first, for the task to go in.</p>
@@ -125,10 +155,10 @@ export function TaskFromMessage({ message: m, canReply, onClose }: { message: Me
                 <Input id="chat-task-due" type="date" value={due} onChange={(e) => setDue(e.target.value)} />
               </div>
             </div>
-            {canReply && (
+            {teller && (
               <Label className="flex items-center gap-2 text-[13px] font-normal">
                 <Checkbox checked={tell} onCheckedChange={(v) => setTell(v === true)} />
-                Reply with a link to the task
+                {teller.label}
               </Label>
             )}
             <DialogFooter>

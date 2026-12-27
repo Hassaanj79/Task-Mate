@@ -151,6 +151,13 @@ export function IntegrationsSettings({
   -H "Content-Type: application/json" \\
   -d '{"project_id": "PROJECT_ID", "title": "Call the supplier", "priority": "high", "assignees": ["me"]}'`}
         />
+        <CopyBlock
+          label="From your admin panel: a customer's plan and status, shown in the CRM and in Support. Send it whenever they change"
+          text={`curl -X POST "${appUrl}/api/v1/crm/customers" \\
+  -H "Authorization: Bearer ${shownKey}" \\
+  -H "Content-Type: application/json" \\
+  -d '{"account_id": "ACCOUNT_ID", "email": "ann@example.com", "name": "Ann Lee", "company": "Lee Repairs", "plan": "Pro", "status": "active", "details": {"mrr": 99}}'`}
+        />
       </section>}
 
       {isAdmin && <section className="space-y-3">

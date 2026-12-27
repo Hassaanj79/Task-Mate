@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, Zap } from "lucide-react";
+import { Bell, Headset, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -14,6 +14,7 @@ import { fetchNotifications } from "@/lib/queries";
 import { markNotificationsRead } from "@/lib/actions/notifications";
 import { initials, displayName, relativeTime } from "@/lib/format";
 import { notificationTarget, workflowNote } from "@/lib/links";
+import { visitorNote } from "@/lib/push/news";
 import { useShell } from "@/components/app/shell-context";
 
 export function NotificationsBell() {
@@ -68,20 +69,23 @@ export function NotificationsBell() {
                   <Avatar className="size-7">
                     <AvatarImage src={n.actor?.avatar_url ?? undefined} />
                     <AvatarFallback person={n.actor?.id} className="text-[10px]">
-                      {n.type === "workflow" ? <Zap className="size-3.5" /> : initials(n.actor?.full_name, n.actor?.email)}
+                      {n.type === "support" ? <Headset className="size-3.5" /> : n.type === "workflow" ? <Zap className="size-3.5" /> : initials(n.actor?.full_name, n.actor?.email)}
                     </AvatarFallback>
                   </Avatar>
                   <div className="min-w-0 flex-1">
                     <p className="text-[12.5px] leading-snug text-secondary-foreground">
                       {n.type !== "workflow" && (
-                        <span className="font-semibold text-foreground">{displayName(n.actor)}</span>
+                        <span className="font-semibold text-foreground">{n.type === "support" ? visitorNote(n.body).who : displayName(n.actor)}</span>
                       )}{" "}
-                      {n.type === "mention" ? "mentioned you in"
+                      {n.type === "support" ? visitorNote(n.body).text
+                      : n.type === "mention" ? "mentioned you in"
                       : n.type === "workflow" ? workflowNote(n.body)
                       : (n.body ?? "updated")}{" "}
-                      <span className="font-medium text-foreground">
-                        {notificationTarget(activeSlug, n).title}
-                      </span>
+                      {n.type !== "support" && (
+                        <span className="font-medium text-foreground">
+                          {notificationTarget(activeSlug, n).title}
+                        </span>
+                      )}
                     </p>
                     {n.type === "mention" && n.body && (
                       <p className="truncate text-[11.5px] text-muted-foreground">

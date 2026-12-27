@@ -46,6 +46,9 @@ export async function updateSession(request: NextRequest) {
     // Shared forms and documents: whoever has the link.
     pathname.startsWith("/f/") ||
     pathname.startsWith("/d/") ||
+    // The chat of a website and its help pages, for anyone.
+    pathname.startsWith("/m/") ||
+    pathname.startsWith("/h/") ||
     pathname === "/forgot-password" ||
     // Token-authenticated: these routes check the caller themselves.
     pathname === "/api/mcp" ||

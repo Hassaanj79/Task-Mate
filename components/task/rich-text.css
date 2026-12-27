@@ -87,3 +87,23 @@
   border: 1px solid var(--border);
   border-radius: 10px;
 }
+/* Tables in help articles; documents have their own. */
+.tm-rich:not(.tm-doc) table {
+  width: 100%;
+  margin: 0.6rem 0;
+  border-collapse: collapse;
+}
+.tm-rich:not(.tm-doc) :is(th, td) {
+  min-width: 7rem;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.tm-rich:not(.tm-doc) th {
+  background: var(--muted);
+  font-weight: 600;
+}
+.tm-rich:not(.tm-doc) :is(th, td) > p {
+  margin: 0;
+}

@@ -337,7 +337,7 @@ function HighlightPicker({ editor, active }: { editor: Editor; active: boolean }
   );
 }
 
-function LinkPicker({ editor, active }: { editor: Editor; active: boolean }) {
+export function LinkPicker({ editor, active }: { editor: Editor; active: boolean }) {
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState("");
 

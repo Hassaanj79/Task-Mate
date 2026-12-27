@@ -10,6 +10,7 @@ import type {
   ActivityPatch,
   CompanyInput,
   CompanyPatch,
+  CustomerInput,
   ContactInput,
   ContactPatch,
   DealInput,
@@ -857,6 +858,40 @@ export async function updateContact(ctx: ApiContext, id: string, input: ContactP
   return now;
 }
 export const deleteContact = (ctx: ApiContext, id: string) => removeRow(ctx, "crm_contacts", id, "Contact");
+
+/** What the GetRepair app says about one of its customers, in one call. Can be sent again and again. */
+export async function saveCustomer(ctx: ApiContext, input: CustomerInput) {
+  requireWrite(ctx);
+  const email = input.email.toLowerCase();
+  const [{ data: companies }, { data: contacts }] = await Promise.all([
+    listCompanies(ctx, { getrepair_org_id: input.account_id, limit: 1 }),
+    listContacts(ctx, { email, limit: 1 }),
+  ]);
+  const known = contacts[0];
+  const said = { ...input.details, ...(input.plan !== undefined && { plan: input.plan }), ...(input.status !== undefined && { status: input.status }) };
+  const merge = (before: Properties | null) => mergeProperties(before ?? {}, said);
+
+  let company = companies[0];
+  if (!company && known?.company) {
+    // In the CRM since before they had an account.
+    const theirs = await getCompany(ctx, known.company.id);
+    if (!theirs.getrepair_org_id) company = theirs;
+  }
+  company = company
+    ? await updateCompany(ctx, company.id, { getrepair_org_id: input.account_id, getrepair: merge(company.getrepair) })
+    : await createCompany(ctx, { name: input.company ?? input.name ?? email, getrepair_org_id: input.account_id, getrepair: merge(null) });
+
+  const [first, ...last] = input.name?.split(/\s+/) ?? [];
+  const named = { ...(first && { first_name: first.slice(0, 120) }), ...(last.length && { last_name: last.join(" ").slice(0, 120) }) };
+  const contact = known
+    ? await updateContact(ctx, known.id, {
+        ...(!known.first_name && !known.last_name && named),
+        ...(input.phone && !known.phone && { phone: input.phone }),
+        company_id: company.id,
+      })
+    : await createContact(ctx, { email, ...named, phone: input.phone, company_id: company.id });
+  return { contact, company };
+}
 
 export async function createDeal(ctx: ApiContext, input: DealInput) {
   requireWrite(ctx);

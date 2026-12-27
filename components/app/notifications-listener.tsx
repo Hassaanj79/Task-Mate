@@ -75,6 +75,8 @@ export function NotificationsListener() {
           const n = all.find((x) => x.id === row.id);
           if (!n) return;
           const news = newsOf(activeSlug, { id: n.id, type: n.type, actor: n.actor && displayName(n.actor), body: n.body, about: n });
+          // Not for the conversation that's on screen.
+          if (n.support && document.hasFocus() && new URLSearchParams(window.location.search).get("c") === n.support.id) return;
           const open = () => latest.current.router.push(news.url);
           toast(news.title, { id: n.id, description: news.body, action: { label: "Open", onClick: open } });
           if (!latest.current.off?.includes(kindOf(n.type))) showHere(news, open);

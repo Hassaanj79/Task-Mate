@@ -197,6 +197,15 @@ export function crmPaths({ op, jsonBody, queryParams }: Tools) {
       create: schema.activityInput,
       change: schema.activityPatch,
     }),
+    "/crm/customers": {
+      post: op(
+        "saveCrmCustomer",
+        "Say which plan a customer has and how it stands. Finds or makes the contact and company; safe to send again",
+        object({ contact: ref("CrmContact"), company: ref("CrmCompany") }),
+        { requestBody: jsonBody(schema.customerInput) },
+        "201",
+      ),
+    },
     "/crm/pipelines": {
       get: op("listCrmPipelines", "Pipelines with their stages", object({ data: list(ref("CrmPipeline")) })),
       post: op(

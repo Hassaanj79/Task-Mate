@@ -3,13 +3,14 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, Zap } from "lucide-react";
+import { ChevronRight, Headset, Zap } from "lucide-react";
 import { EmptyState } from "@/components/app/empty-state";
 import { PageBody, PageHeader } from "@/components/app/page-header";
 import { Chip, listClass } from "@/components/app/section";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { fetchOrgActivity, fetchNotifications } from "@/lib/queries";
 import { markNotificationsRead } from "@/lib/actions/notifications";
+import { visitorNote } from "@/lib/push/news";
 import { workflowNote, notificationTarget, taskHref } from "@/lib/links";
 import { actionLabel } from "@/lib/activity-text";
 import { initials, displayName, relativeTime } from "@/lib/format";
@@ -53,8 +54,10 @@ export function InboxView({
     actor: n.actor,
     /** Nobody did it themselves. */
     auto: n.type === "workflow",
+    visitor: n.type === "support" ? visitorNote(n.body).who : null,
     action: n.type === "mention" ? "mentioned you in" : n.type === "workflow" ? workflowNote(n.body) : (n.body ?? "updated"),
     ...notificationTarget(orgSlug, n),
+    ...(n.type === "support" && { action: visitorNote(n.body).text, title: "" }),
     created_at: n.created_at,
     body: n.type === "mention" ? n.body : null,
   }));
@@ -63,6 +66,7 @@ export function InboxView({
     id: e.id,
     actor: e.actor,
     auto: false,
+    visitor: null as string | null,
     action: actionLabel(e.action),
     title: e.task?.title ?? "a task",
     href: e.task ? taskHref(orgSlug, e.task.project_id, e.task.id) : null,
@@ -100,13 +104,13 @@ export function InboxView({
                 <Avatar className="size-8">
                   <AvatarImage src={e.actor?.avatar_url ?? undefined} />
                   <AvatarFallback person={e.actor?.id} className="text-xs">
-                    {e.auto ? <Zap className="size-3.5" /> : initials(e.actor?.full_name, e.actor?.email)}
+                    {e.visitor ? <Headset className="size-3.5" /> : e.auto ? <Zap className="size-3.5" /> : initials(e.actor?.full_name, e.actor?.email)}
                   </AvatarFallback>
                 </Avatar>
                 <div className="min-w-0 flex-1">
                   <p className="text-[13.5px] leading-snug text-secondary-foreground">
                     <span className="font-semibold text-foreground">
-                      {e.auto ? "" : displayName(e.actor)}
+                      {e.visitor ?? (e.auto ? "" : displayName(e.actor))}
                     </span>{" "}
                     {e.action}{" "}
                     <span className="font-medium text-foreground">{e.title}</span>

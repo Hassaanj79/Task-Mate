@@ -6,6 +6,7 @@ import { missedEmail } from "@/lib/email/chat-templates";
 import { sendAt } from "@/lib/email/hours";
 import { emailConfigured, sendEmails } from "@/lib/email/send";
 import { chatNews, newsOf, type News } from "@/lib/push/news";
+import { supportEmails } from "@/lib/support/deliver";
 import type { MissedMessage, PushItem } from "@/lib/push/types";
 import { publicUrl } from "@/lib/site-url";
 
@@ -23,7 +24,7 @@ export async function deliverNews(): Promise<void> {
   const db = workerClient();
   if (!db) return;
   const site = await publicUrl();
-  for (const result of await Promise.allSettled([push(db, site), emails(db, site)]))
+  for (const result of await Promise.allSettled([push(db, site), emails(db, site), supportEmails(db, site)]))
     if (result.status === "rejected") console.error("deliverNews:", result.reason);
 }
 
@@ -80,6 +81,15 @@ async function push(db: Db, site: string | null) {
     return;
   }
   if (items.length === 0) return;
+  // Which conversation a notification is about came later than the outbox.
+  const about = items.filter((i) => !i.about.chat && Object.keys(i.about).length === 0).map((i) => i.id);
+  if (about.length > 0) {
+    const { data: found } = await db.rpc("support_of_pushes", { p_ids: about });
+    for (const f of found ?? []) {
+      const item = items.find((i) => i.id === f.id);
+      if (item) item.about.support = { id: f.conversation_id, visitor: { name: f.name, email: null } };
+    }
+  }
   const each = Map.groupBy(items, (i) => `${i.user_id} ${i.slug}`);
   const done: number[] = [];
   const gone = new Set<string>();
