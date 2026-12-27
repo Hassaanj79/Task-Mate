@@ -77,6 +77,7 @@ export default async function CrmListPage({
           : [
               OWNER_PRESETS[0],
               { label: "Customers", params: { lifecycle: "customer" } },
+              { label: "Trialing", params: { lifecycle: "trialing" } },
               { label: "Leads", params: { lifecycle: "lead" } },
               ...OWNER_PRESETS.slice(1),
             ]

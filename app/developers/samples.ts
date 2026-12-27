@@ -143,3 +143,23 @@ export const ERROR = `{
     "message": "email: Invalid email address"
   }
 }`;
+
+export const invoiceSample = (base: string) => `curl -X POST "${base}/crm/invoices" \\
+  -H "Authorization: Bearer YOUR_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "account_id": "1042",
+    "invoices": [
+      {
+        "id": "in_1001",
+        "number": "INV-1001",
+        "date": "2027-01-31",
+        "amount": 79.99,
+        "currency": "USD",
+        "status": "paid",
+        "paid_date": "2027-01-31",
+        "description": "Growth plan, February",
+        "url": "https://example.com/invoices/in_1001"
+      }
+    ]
+  }'`;

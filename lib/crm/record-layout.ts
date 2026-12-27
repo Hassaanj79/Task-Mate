@@ -6,7 +6,7 @@ export type RecordKind = "company" | "contact" | "deal";
 export type Layout = [left: string[], right: string[]];
 
 const DEFAULT: Record<RecordKind, Layout> = {
-  company: [["details", "contacts", "deals", "tasks", "chats", "getrepair", "other"], ["activity"]],
+  company: [["details", "contacts", "deals", "tasks", "chats", "getrepair", "billing", "usage", "stores", "iris", "other"], ["activity"]],
   contact: [["details", "company", "deals", "tasks", "chats", "other"], ["activity"]],
   deal: [["details", "company", "contact", "tasks", "chats", "other"], ["activity"]],
 };
@@ -20,7 +20,14 @@ export function readLayout(kind: RecordKind, text: string): Layout {
   const left = new Set(usual.flat());
   const saved = text.split("~");
   const layout = [0, 1].map((i) => (saved[i] ?? "").split(".").filter((card) => left.delete(card))) as Layout;
-  usual.forEach((column, i) => layout[i].push(...column.filter((card) => left.has(card))));
+  // Below the card that's normally above it, wherever that is now.
+  usual.forEach((column, i) => column.forEach((card, at) => {
+    if (!left.has(card)) return;
+    const above = column[at - 1];
+    const where = above && text ? layout.find((c) => c.includes(above)) : undefined;
+    if (where) where.splice(where.indexOf(above) + 1, 0, card);
+    else layout[i].push(card);
+  }));
   return layout;
 }
 

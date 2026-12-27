@@ -7,7 +7,7 @@ import type { Visitor } from "@/lib/support/types";
 
 export const PLAN = ["plan", "plan_name", "subscription_plan", "subscription"];
 export const STATUS = ["status", "subscription_status", "account_status", "plan_status"];
-const bare = (key: string) => key.toLowerCase().replace(/^getrepair_/, "");
+export const bare = (key: string) => key.toLowerCase().replace(/^getrepair_/, "");
 
 export function factOf(sets: (Properties | Record<string, unknown> | null | undefined)[], names: string[]): string | null {
   for (const set of sets)
@@ -21,6 +21,12 @@ export const isPlanFact = (key: string) => PLAN.includes(bare(key)) || STATUS.in
 /** Where to look, in the same order as workflows. Last what the website says, if its server signed for it. */
 export const accountSets = (v: Visitor, contact: SupportContact | null) =>
   [contact?.company?.getrepair, contact?.company?.properties, contact?.properties, v.external_id ? v.data : null];
+
+/** "past_due" → "Past due", "trialing" → "Trialing" */
+export function statusText(status: string): string {
+  const words = status.replaceAll("_", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
 
 /** The colour a status is shown in. */
 export function statusTone(status: string): "good" | "warn" | "info" | "neutral" {

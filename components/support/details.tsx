@@ -2,15 +2,18 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { BadgeCheck, Building2, Contact, Merge, Pencil, Plus, Unlink, X } from "lucide-react";
+import { BadgeCheck, Building2, ChevronRight, Contact, Merge, Pencil, Plus, Unlink, X } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useShell } from "@/components/app/shell-context";
 import { useChat } from "@/components/chat/chat-context";
 import { useNow } from "@/components/messenger/parts";
 import { RecordSearch } from "@/components/crm/link-picker";
+import { accountSections } from "@/components/crm/getrepair-account";
 import { LifecyclePill, Pill } from "@/components/crm/parts";
 import { phoneLink, webLink } from "@/components/crm/quick-edit";
 import { ago, called, FACES, useSites, useTags, VisitorFace } from "@/components/support/parts";
+import { useSupport } from "@/components/support/support-context";
 import { CustomerTasks } from "@/components/support/tasks";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,8 +23,8 @@ import { saveRecord } from "@/lib/actions/crm";
 import { fullTime } from "@/lib/chat/show";
 import { relativeTime } from "@/lib/format";
 import { fieldLabel, money, valueText } from "@/lib/crm/labels";
-import { accountSets, factOf, isPlanFact, PLAN, STATUS, statusTone } from "@/lib/support/account";
-import { callSupport, CHATS, type OpenConversation, type SupportContact } from "@/lib/support/api";
+import { accountSets, isPlanFact } from "@/lib/support/account";
+import { callSupport, CHATS, fetchInvoices, supportKeys, type OpenConversation, type SupportContact } from "@/lib/support/api";
 import type { Site } from "@/lib/support/types";
 import { zoneOf } from "@/lib/support/zone";
 import { cn } from "@/lib/utils";
@@ -162,25 +165,25 @@ function Chats({ chats, current, now, onOpen, onMerge }: { onMerge?: () => void;
 }
 const STATE = { open: "Open", snoozed: "Snoozed", closed: "Closed" };
 
-/** Their plan and how it stands, as the GetRepair app or the CRM has it. */
+/** Their account in the GetRepair app, or what the CRM has of it, a section per subject. */
 function Account({ open: { visitor: v, contact } }: { open: OpenConversation }) {
+  const { orgId } = useSupport();
   const company = contact?.company;
-  const sets = accountSets(v, contact);
-  const plan = factOf(sets, PLAN);
-  const status = factOf(sets, STATUS);
-  const more = facts(company?.getrepair).filter(([key]) => !isPlanFact(key));
-  if (!plan && !status && more.length === 0) return null;
-  return (
-    <section className="p-4">
-      <h3 className="mb-2 text-xs font-semibold text-muted-foreground">Account</h3>
-      <Rows
-        rows={[
-          ["Plan", plan && <span key="p" className="font-medium">{plan}</span>],
-          ["Status", status && <Pill key="s" tone={statusTone(status)}><span className="inline-block first-letter:uppercase">{status.replaceAll("_", " ")}</span></Pill>],
-          ...more.map(([key, value]): [string, string] => [fieldLabel(key), value]),
-        ]}
-      />
-    </section>
+  const invoices = useQuery({ queryKey: supportKeys.invoices(orgId, company?.id ?? ""), queryFn: () => fetchInvoices(orgId, company!.id), enabled: !!company });
+  return accountSections(company?.getrepair, invoices.data, accountSets(v, contact)).map((s) =>
+    s.name === "getrepair" ? (
+      <section key={s.name} className="p-4">
+        <h3 className="mb-2 text-xs font-semibold text-muted-foreground">{s.title}</h3>
+        {s.body}
+      </section>
+    ) : (
+      <details key={s.name} open={s.name === "billing"} className="group p-4">
+        <summary className="flex cursor-pointer list-none items-center gap-2 text-xs font-semibold text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+          {s.title}<ChevronRight aria-hidden className="ml-auto size-4 transition-transform group-open:rotate-90" />
+        </summary>
+        <div className="mt-2">{s.body}</div>
+      </details>
+    ),
   );
 }
 

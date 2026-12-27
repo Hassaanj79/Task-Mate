@@ -17,7 +17,7 @@ const time = { type: "string", format: "date-time" };
 const day = nullable({ type: "string", format: "date" });
 const fields = { type: "object", additionalProperties: true };
 const link = nullable(object({ id: uuid, name: string }));
-const lifecycle = { enum: ["lead", "customer", "former", "other"] };
+const lifecycle = { enum: ["lead", "trialing", "customer", "former", "other"] };
 const kind = { enum: ["open", "won", "lost"] };
 
 const common = { owner: nullable(ref("Person")), hubspot_id: text, created_at: time, updated_at: time };
@@ -49,6 +49,20 @@ export const crmSchemas = {
     properties: fields,
     ...common,
     url: string,
+  }),
+  CrmInvoice: object({
+    id: string,
+    company_id: uuid,
+    number: text,
+    date: { type: "string", format: "date" },
+    due_date: day,
+    paid_date: day,
+    amount: number,
+    currency: string,
+    status: string,
+    description: text,
+    url: text,
+    updated_at: time,
   }),
   CrmStage: object({ id: uuid, name: string, kind, probability: count }),
   CrmPipeline: object({ id: uuid, name: string, stages: list(ref("CrmStage")) }),
@@ -204,6 +218,16 @@ export function crmPaths({ op, jsonBody, queryParams }: Tools) {
         "Say which plan a customer has and how it stands. Finds or makes the contact and company; safe to send again",
         object({ contact: ref("CrmContact"), company: ref("CrmCompany") }),
         { requestBody: jsonBody(schema.customerInput) },
+        "201",
+      ),
+    },
+    "/crm/invoices": {
+      get: op("listCrmInvoices", "Find invoices, newest first", page("CrmInvoice"), { parameters: queryParams(schema.listInvoicesInput) }),
+      post: op(
+        "saveCrmInvoices",
+        "Send a customer's invoices. Adds them, or updates those sent before",
+        object({ company: object({ id: uuid, name: string }), saved: count }),
+        { requestBody: jsonBody(schema.invoicesInput) },
         "201",
       ),
     },

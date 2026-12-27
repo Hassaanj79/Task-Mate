@@ -21,8 +21,8 @@ const properties = z
   .record(z.string().min(1).max(100), scalar)
   .describe("Any other fields, by name. Only the ones sent change; null removes one.");
 const lifecycle = z
-  .enum(["lead", "customer", "former", "other"])
-  .describe("lead, customer, former (a past customer) or other.");
+  .enum(["lead", "trialing", "customer", "former", "other"])
+  .describe("lead, trialing (trying it out), customer, former (a past customer) or other.");
 const hubspot_id = z.string().trim().min(1).max(100).nullable().describe("Record id in HubSpot.");
 const created_at = moment.optional().describe("For history brought over from elsewhere.");
 const description = text(10_000);
@@ -131,10 +131,36 @@ export const customerInput = z.strictObject({
   phone: contactFields.phone.optional().describe("The person's phone number. Fills an empty one, never replaces one."),
   company: companyFields.name.optional().describe("Name of the business. Only used when the company is added."),
   plan: z.string().trim().max(200).nullable().optional().describe("The plan they're on, e.g. Pro. null when they have none."),
-  status: z.string().trim().max(200).nullable().optional().describe("How the account stands, e.g. active, trial, past_due or cancelled. null when unknown."),
+  status: z.string().trim().max(200).nullable().optional().describe("How the account stands, e.g. active, trialing, past_due or cancelled. null when unknown."),
   details: z.record(z.string().min(1).max(100), scalar).optional().describe("Anything else to show, e.g. {\"mrr\": 99, \"trial_end\": \"2026-01-31\"}. Only what's sent changes; null removes."),
 });
 export type CustomerInput = z.infer<typeof customerInput>;
+
+const invoice = z.strictObject({
+  id: z.string().trim().min(1).max(200).describe("Your id of the invoice, as text. Sent again, the same invoice is updated."),
+  date: day.describe("When it was made (YYYY-MM-DD)."),
+  amount: z.number().min(-999_999_999).max(999_999_999).describe("The total, e.g. 79.99, not in cents."),
+  status: z.string().trim().min(1).max(60).describe("e.g. paid, open, failed, void or refunded."),
+  currency: z.string().trim().toUpperCase().length(3).regex(/^[A-Z]{3}$/).meta(noPattern).default("USD").describe("Three letters, e.g. USD."),
+  number: z.string().trim().max(100).nullable().optional().describe("The number people see, e.g. INV-0042."),
+  due_date: day.nullable().optional().describe("When it has to be paid (YYYY-MM-DD). An open one shows as overdue after it."),
+  paid_date: day.nullable().optional().describe("When it was paid (YYYY-MM-DD)."),
+  description: z.string().trim().max(1000).nullable().optional().describe("What it's for, e.g. Growth plan, January."),
+  url: z.string().trim().max(2000).regex(/^https:\/\/\S+$/, "Must start with https://").meta(noPattern).nullable().optional().describe("Where to open it, starting with https://."),
+});
+export const invoicesInput = z.strictObject({
+  account_id: customerInput.shape.account_id.describe("Id of their account in the GetRepair app, as sent with the customer."),
+  invoices: z.array(invoice).min(1).max(100)
+    .refine((all) => new Set(all.map((i) => i.id)).size === all.length, "The same invoice id is in it twice")
+    .describe("Send each invoice whole: what's left out is emptied."),
+});
+export type InvoicesInput = z.infer<typeof invoicesInput>;
+export const listInvoicesInput = z.strictObject({
+  company_id: id.optional().describe("Of one company in the CRM."),
+  account_id: z.string().trim().min(1).max(100).optional().describe("Of one account in the GetRepair app."),
+  ...pageInput.shape,
+});
+export type ListInvoices = z.infer<typeof listInvoicesInput>;
 
 export const linkTaskInput = z
   .strictObject({

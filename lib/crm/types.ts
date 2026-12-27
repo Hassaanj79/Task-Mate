@@ -3,7 +3,7 @@ import type { Conditions, ReportDef, RouteEntity, Step, TargetMetric, Trigger } 
 
 // CRM tables (migration 0029). lib/database.types.ts adds them to Database.
 
-export type Lifecycle = "lead" | "customer" | "former" | "other";
+export type Lifecycle = "lead" | "trialing" | "customer" | "former" | "other";
 export type StageKind = "open" | "won" | "lost";
 export type ActivityType = "note" | "call" | "email" | "meeting" | "task";
 export type Scalar = string | number | boolean | null;
@@ -283,6 +283,26 @@ export type CrmLink = {
   created_at: string;
 };
 
+// ---- Migration 0058 ----
+
+export type CrmInvoice = {
+  id: string;
+  org_id: string;
+  company_id: string;
+  external_id: string;
+  number: string | null;
+  status: string;
+  amount: number;
+  currency: string;
+  issued_on: string;
+  due_on: string | null;
+  paid_on: string | null;
+  description: string | null;
+  url: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
 // The database fills in or checks whatever an insert leaves out.
 type Table<T> = { Row: T; Insert: Partial<T>; Update: Partial<T> };
 
@@ -304,6 +324,7 @@ export type CrmTables = {
   crm_dashboard_items: Table<CrmDashboardItem>;
   crm_homes: Table<CrmHome>;
   crm_links: Table<CrmLink>;
+  crm_invoices: Table<CrmInvoice>;
   crm_targets: Table<CrmTarget>;
   crm_availability: Table<CrmAvailability>;
 };

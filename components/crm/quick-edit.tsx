@@ -20,7 +20,7 @@ import { shortDay } from "@/components/reports/format";
 import { Button } from "@/components/ui/button";
 import { saveRecord } from "@/lib/actions/crm";
 import { shownFields, type Field } from "@/lib/crm/fields";
-import { LIFECYCLE, money } from "@/lib/crm/labels";
+import { LIFECYCLE, money, phoneLink } from "@/lib/crm/labels";
 import type { Contact, Deal, Stage } from "@/lib/crm/service";
 import type { Lifecycle } from "@/lib/crm/types";
 import { cn } from "@/lib/utils";
@@ -310,6 +310,6 @@ function linkFor(field: Field, value: Value, orgSlug: string): string | null {
   return null;
 }
 
-export const phoneLink = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
+export { phoneLink };
 /** Only a plain domain becomes a link. */
 export const webLink = (domain: string) => (/^[a-z0-9.-]+$/i.test(domain) ? `https://${domain}` : null);

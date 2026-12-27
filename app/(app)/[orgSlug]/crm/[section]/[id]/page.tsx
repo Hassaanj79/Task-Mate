@@ -1,10 +1,11 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ListTree, Tags, Wrench } from "lucide-react";
+import { ListTree, Tags } from "lucide-react";
 import { ToneIcon } from "@/components/app/tone-icon";
 import { ActivityComposer, ActivityItem } from "@/components/crm/activities";
 import { ChangeItem } from "@/components/crm/changes";
+import { accountSections } from "@/components/crm/getrepair-account";
 import { Badge, TextLink } from "@/components/crm/parts";
 import { ReachOut } from "@/components/crm/peek";
 import { EditableDetails, LifecycleSelect } from "@/components/crm/quick-edit";
@@ -35,6 +36,7 @@ import {
   type Contact,
   type Deal,
 } from "@/lib/crm/service";
+import { companyInvoices } from "@/lib/crm/invoices";
 import { tasksOf } from "@/lib/crm/record-tasks";
 import { crmSession } from "@/lib/crm/session";
 import type { Properties } from "@/lib/crm/types";
@@ -176,10 +178,11 @@ export default async function RecordPage({
   const timeline = search.tab === "timeline";
   const link = `${kind}_id` as "company_id";
 
-  const [fields, related, tasks, activities, changes] = await Promise.all([
+  const [fields, related, tasks, invoices, activities, changes] = await Promise.all([
     fieldRows(ctx),
     relatedTo(ctx, loaded, base),
     tasksOf(ctx, { [link]: record.id }),
+    kind === "company" ? companyInvoices(ctx, record.id) : null,
     timeline ? null : listActivities(ctx, { [link]: record.id, limit: 50 }),
     timeline
       ? listChanges(ctx, { record_id: record.id, limit: LOG_PAGE, offset: (pageNumber(search) - 1) * LOG_PAGE })
@@ -193,7 +196,7 @@ export default async function RecordPage({
   const other = fieldSet(
     Object.fromEntries(Object.entries(record.properties).filter(([name]) => !own.includes(name))),
   );
-  const getrepair = loaded.kind === "company" ? fieldSet(loaded.record.getrepair) : [];
+  const account = loaded.kind === "company" ? accountSections(loaded.record.getrepair, invoices) : [];
 
   const saved = (await cookies()).get(layoutCookie(kind))?.value ?? "";
   // By the names in lib/crm/record-layout.ts.
@@ -219,20 +222,12 @@ export default async function RecordPage({
       },
     }),
     ...(who && { chats: { title: "Support chats", body: <RecordChats who={who} /> } }),
-    ...(getrepair.length > 0 && {
-      getrepair: {
-        title: "GetRepair account",
-        body: (
-          <Card
-            title="GetRepair account"
-            subtitle="Kept up to date by the GetRepair app"
-            icon={<ToneIcon icon={Wrench} tone="orange" />}
-          >
-            <Facts rows={getrepair} />
-          </Card>
-        ),
-      },
-    }),
+    ...Object.fromEntries(
+      account.map(({ name, title, subtitle, icon, tone, body }) => [
+        name,
+        { title, body: <Card title={title} subtitle={subtitle} icon={<ToneIcon icon={icon} tone={tone} />}>{body}</Card> },
+      ]),
+    ),
     ...(other.length > 0 && {
       other: {
         title: "Other fields",

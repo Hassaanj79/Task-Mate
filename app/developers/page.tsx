@@ -7,7 +7,7 @@ import { APP_NAME } from "@/lib/brand";
 import { apiReference, type Endpoint, type Field } from "@/lib/api/reference";
 import { siteUrl } from "@/lib/site-url";
 import { Code, OpenLinked } from "./code";
-import { ANSWER, BACKFILL, CANCELLED, customerSamples, ERROR } from "./samples";
+import { ANSWER, BACKFILL, CANCELLED, customerSamples, ERROR, invoiceSample } from "./samples";
 
 export const metadata: Metadata = {
   title: `API documentation · ${APP_NAME}`,
@@ -20,6 +20,7 @@ const GUIDE = [
   ["steps", "Set it up in 4 steps"],
   ["fields", "What to send"],
   ["when", "When to send it"],
+  ["invoices", "Send invoices"],
   ["existing", "Customers you already have"],
   ["where", "Where it shows"],
 ];
@@ -45,6 +46,8 @@ export default async function DevelopersPage() {
   const base = `${origin}/api/v1`;
   const groups = apiReference(origin);
   const customers = groups.flatMap((g) => g.endpoints).find((e) => e.path === "/crm/customers")!;
+
+  const invoices = groups.flatMap((g) => g.endpoints).find((e) => e.path === "/crm/invoices" && e.method === "POST")!;
 
   return (
     <div className="min-h-dvh">
@@ -122,7 +125,7 @@ export default async function DevelopersPage() {
               <h4 className="pt-2 font-semibold">Status names</h4>
               <P>Use your own names; they show as you send them. The colour follows the word:</P>
               <ul className="flex flex-wrap gap-2 text-sm">
-                {([["green", "active, paid"], ["blue", "trial"], ["amber", "cancelled, past_due, expired, suspended"], ["slate", "anything else"]] as const).map(([tone, names]) => (
+                {([["green", "active, paid"], ["blue", "trial, trialing"], ["amber", "cancelled, past_due, expired, suspended"], ["slate", "anything else"]] as const).map(([tone, names]) => (
                   <li key={tone} data-tone={tone} className="tone-soft rounded-full px-3 py-0.5 font-medium">{names}</li>
                 ))}
               </ul>
@@ -139,6 +142,17 @@ export default async function DevelopersPage() {
               <Code label="Someone cancels" samples={[{ name: "Request body", code: CANCELLED }]} />
             </Part>
 
+            <Part id="invoices" title="Send invoices">
+              <P>Invoices have their own address. Send the customer first, then their invoices with the same <C>account_id</C>, up to 100 at a time:</P>
+              <Code label="Send invoices" samples={[{ name: "cURL", code: invoiceSample(base) }]} />
+              <Fields rows={invoices.body} />
+              <ul className="max-w-[65ch] list-disc space-y-1.5 pl-5">
+                <li><strong>Send an invoice again when it changes,</strong> for example when it&apos;s paid. The same <C>id</C> updates it and doesn&apos;t add a second one.</li>
+                <li><strong>Always send the whole invoice.</strong> What you leave out is emptied.</li>
+                <li><strong>Amounts are in dollars, not cents:</strong> <C>79.99</C>. Stripe gives cents, so divide by 100.</li>
+              </ul>
+            </Part>
+
             <Part id="existing" title="Customers you already have">
               <P>Send them all once. Go one at a time: two requests for the same new customer at the same moment could add them twice.</P>
               <Code label="Send all customers once" samples={[{ name: "Node.js", code: BACKFILL }]} />
@@ -147,16 +161,17 @@ export default async function DevelopersPage() {
 
             <Part id="where" title="Where it shows">
               <ul className="max-w-[65ch] list-disc space-y-1.5 pl-5">
-                <li><strong>CRM:</strong> on the company&apos;s page, under <strong>GetRepair account</strong>.</li>
-                <li><strong>Support:</strong> beside a chat, under <strong>Account</strong>, when the visitor is linked to that contact. That happens by itself when the email address is the same.</li>
+                <li><strong>CRM:</strong> on the company&apos;s page, in the sections <strong>Account details</strong>, <strong>Billing</strong>, <strong>Usage</strong>, <strong>Users and stores</strong> and <strong>Iris AI</strong>. Invoices are under Billing.</li>
+                <li><strong>Support:</strong> beside a chat, in the same sections, when the visitor is linked to that contact. That happens by itself when the email address is the same.</li>
               </ul>
               <P>The status also decides what the contact and the company are in the CRM:</P>
               <dl className="grid max-w-[65ch] grid-cols-[7rem_minmax(0,1fr)] gap-x-4 gap-y-1.5">
                 <dt className="font-semibold">Customer</dt><dd>active, paid, past_due, suspended, paused</dd>
                 <dt className="font-semibold">Former</dt><dd>cancelled, expired, inactive, closed</dd>
-                <dt className="font-semibold">Lead</dt><dd>trial, and new ones with any other status or none</dd>
+                <dt className="font-semibold">Trialing</dt><dd>trial, trialing</dd>
+                <dt className="font-semibold">Lead</dt><dd>new ones with any other status or none</dd>
               </dl>
-              <P>It follows the status when that changes. If someone on your team chose something else in the CRM, their choice stays.</P>
+              <P>It follows the status when that changes. If someone on your team chose something else in the CRM, their choice stays, except that a lead becomes trialing when a trial starts.</P>
             </Part>
           </div>
 

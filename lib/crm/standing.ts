@@ -7,7 +7,7 @@ export function kindFrom(account: Properties | null | undefined): Lifecycle | nu
   if (!status) return null;
   // Before "active" and "paid", which are also in inactive and unpaid.
   if (/cancel|churn|expired|inactive|closed|deactivated|terminated/.test(status)) return "former";
-  if (/trial/.test(status)) return "lead";
+  if (/trial/.test(status)) return "trialing";
   // Behind with paying is still a customer.
   if (/active|paid|paying|past.?due|suspend|paused/.test(status)) return "customer";
   return null;
@@ -16,9 +16,10 @@ export function kindFrom(account: Properties | null | undefined): Lifecycle | nu
 /**
  * The kind to give a record now that the account changed, or undefined to leave
  * it. One that isn't what the account made it, was chosen by someone: that stays.
+ * Only a lead always becomes trialing with a trial: that's how it was before 0059.
  */
 export function nextKind(now: Lifecycle | null, before: Properties | null | undefined, after: Properties | null | undefined): Lifecycle | undefined {
   const next = kindFrom(after) ?? undefined;
   // New records, and those the account says nothing about, start as a lead.
-  return next !== now && (now === null || now === (kindFrom(before) ?? "lead")) ? next : undefined;
+  return next !== now && (now === null || now === (kindFrom(before) ?? "lead") || (now === "lead" && next === "trialing")) ? next : undefined;
 }

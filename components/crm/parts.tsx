@@ -21,6 +21,7 @@ export function Pill({ tone = "neutral", children }: { tone?: keyof typeof TONE;
 }
 
 export function LifecyclePill({ value }: { value: Lifecycle }) {
+  if (value === "trialing") return <span data-tone="violet" className="tone-soft inline-block rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap">{LIFECYCLE[value]}</span>;
   const tone = { lead: "info", customer: "good", former: "warn", other: "neutral" } as const;
   return <Pill tone={tone[value]}>{LIFECYCLE[value]}</Pill>;
 }

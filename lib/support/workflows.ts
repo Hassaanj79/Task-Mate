@@ -23,7 +23,7 @@ export const FIELDS: Record<string, Field> = {
   message: { label: "Their message", ops: TEXT, hint: "refund, invoice, payment", not: "opened" },
   plan: { label: "Plan", ops: FACT, hint: "Pro, Enterprise" },
   status: { label: "Account status", ops: FACT, hint: "cancelled, past_due" },
-  kind: { label: "Kind in the CRM", ops: ["is", "is_not", "known", "unknown"], options: [["lead", "Lead"], ["customer", "Customer"], ["former", "Former customer"], ["other", "Other"]] },
+  kind: { label: "Kind in the CRM", ops: ["is", "is_not", "known", "unknown"], options: [["lead", "Lead"], ["trialing", "Trialing"], ["customer", "Customer"], ["former", "Former customer"], ["other", "Other"]] },
   hours: { label: "Opening hours", ops: ["is"], options: [["open", "Open now"], ["closed", "Closed now"]] },
   online: { label: "Someone in the team is online", ops: ["is"], options: YES },
   assigned: { label: "Someone takes care of it", ops: ["is"], options: YES },

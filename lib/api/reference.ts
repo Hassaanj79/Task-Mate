@@ -39,6 +39,7 @@ const GROUPS: [title: string, test: RegExp][] = [
   ["Tasks", /^\/(tasks|templates)/],
   ["Goals, sprints and time", /^\/(goals|goal-targets|sprints|report$)/],
   ["CRM: customers", /^\/crm\/customers/],
+  ["CRM: invoices", /^\/crm\/invoices/],
   ["CRM: companies", /^\/crm\/companies/],
   ["CRM: contacts", /^\/crm\/contacts/],
   ["CRM: deals and pipelines", /^\/crm\/(deals|pipelines)/],
@@ -85,8 +86,10 @@ function field(name: string, schema: Schema, required: boolean, description?: st
 export function fieldsOf(schema: Schema): Field[] {
   const needed = new Set(schema.required);
   return Object.entries(schema.properties ?? {})
-    .map(([name, s]) => field(name, s, needed.has(name)))
-    .sort((a, b) => Number(b.required) - Number(a.required));
+    .map(([name, s]) => ({ ...field(name, s, needed.has(name)), schema: s }))
+    .sort((a, b) => Number(b.required) - Number(a.required))
+    // What's in a list comes right below it.
+    .flatMap(({ schema: s, ...f }) => [f, ...(s.items?.properties ? fieldsOf(s.items).map((x) => ({ ...x, name: `${f.name}[].${x.name}` })) : [])]);
 }
 
 const SAMPLE_ID = "3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b";

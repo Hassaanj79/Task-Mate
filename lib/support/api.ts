@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/client";
 import { words } from "@/lib/chat/api";
 import { sizeOf } from "@/lib/support/visitor";
+import { INVOICE, INVOICES, type InvoiceList } from "@/lib/crm/invoice-list";
 import type { Lifecycle, Properties, StageKind } from "@/lib/crm/types";
 import type { Conversation, Counts, InboxRow, Priority, Macro, Site, SupportFile, SupportFunctions, SupportMessage, SupportTask, TaskView, View, Visitor } from "@/lib/support/types";
 
@@ -14,6 +15,7 @@ export const supportKeys = {
   conversation: (orgId: string, id: string) => ["support", orgId, "conversation", id] as const,
   /** For the CRM: of a contact or a company. */
   about: (orgId: string, who: string) => ["support", orgId, "about", who] as const,
+  invoices: (orgId: string, company: string) => ["support-invoices", orgId, company] as const,
   tasks: (orgId: string, what: string) => ["support", orgId, "tasks", what] as const,
   /** Set up once, and seldom changed: not read again with every message. */
   sites: (orgId: string) => ["support-setup", orgId, "sites"] as const,
@@ -158,6 +160,15 @@ export async function fetchRecordChats(orgId: string, who: { contact: string } |
   if (error?.code === "PGRST205" || error?.code === "42P01") return null;
   if (error) throw error;
   return { chats: data as unknown as RecordChat[], total: count ?? data.length };
+}
+
+/** A company's newest invoices; null before migration 0058. */
+export async function fetchInvoices(orgId: string, company: string): Promise<InvoiceList | null> {
+  const { data, error, count } = await createClient().from("crm_invoices").select(INVOICE, { count: "exact" })
+    .eq("org_id", orgId).eq("company_id", company).order("issued_on", { ascending: false }).order("id").limit(INVOICES);
+  if (error?.code === "PGRST205") return null;
+  if (error) throw error;
+  return { list: data, total: count ?? data.length };
 }
 
 /** About one customer, or all that came from conversations; null before migration 0056. */

@@ -4,6 +4,7 @@ import type { ActivityType, CrmChange, Lifecycle, StageKind } from "@/lib/crm/ty
 
 export const LIFECYCLE: Record<Lifecycle, string> = {
   lead: "Lead",
+  trialing: "Trialing",
   customer: "Customer",
   former: "Former customer",
   other: "Other",
@@ -26,6 +27,8 @@ const whole = new Intl.NumberFormat("en-US", {
 });
 const cents = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 export const money = (n: number) => (Number.isInteger(n) ? whole : cents).format(n);
+
+export const phoneLink = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
 
 /** "getrepair_trial_end" → "Trial end", "job_title" → "Job title" */
 export function fieldLabel(name: string): string {

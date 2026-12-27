@@ -31,7 +31,8 @@ function Fields({ change, names }: { change: Change; names: Names }) {
       const a = (before ?? {}) as Record<string, unknown>;
       const b = (after ?? {}) as Record<string, unknown>;
       return [...new Set([...Object.keys(a), ...Object.keys(b)])]
-        .filter((k) => a[k] !== b[k])
+        // Sent without a value is the same as not sent.
+        .filter((k) => (a[k] ?? null) !== (b[k] ?? null))
         .map((k) => [k, a[k], b[k]] as const);
     }
     return [[field, before, after] as const];

@@ -4,6 +4,7 @@ import * as schema from "@/lib/crm/schemas";
 import { listWorkflows } from "@/lib/crm/automation";
 import { performanceInput, reportDef } from "@/lib/crm/build-schemas";
 import { getPerformance, getReport, listReports, runReport } from "@/lib/crm/reports";
+import { listInvoices, saveInvoices } from "@/lib/crm/invoices";
 import { linkTask, unlink } from "@/lib/crm/links";
 import * as crm from "@/lib/crm/service";
 
@@ -50,6 +51,10 @@ export const CRM_ROUTES: Routes = {
     DELETE: (ctx, _, id) => crm.deleteContact(ctx, id),
   },
   "crm/customers": { POST: async (ctx, req) => crm.saveCustomer(ctx, await body(req, schema.customerInput)) },
+  "crm/invoices": {
+    GET: async (ctx, req) => listInvoices(ctx, query(req, schema.listInvoicesInput)),
+    POST: async (ctx, req) => saveInvoices(ctx, await body(req, schema.invoicesInput)),
+  },
   "crm/deals": {
     GET: async (ctx, req) => crm.listDeals(ctx, query(req, schema.listDealsInput)),
     POST: async (ctx, req) => crm.createDeal(ctx, await body(req, schema.dealInput)),
