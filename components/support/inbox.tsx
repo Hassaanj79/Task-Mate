@@ -163,7 +163,7 @@ export function Inbox({ view }: { view: Exclude<View, "all"> }) {
         </div>
       </div>
       {open ? (
-        <ConversationPane key={open} id={open} onBack={() => go({ c: null })} onDone={() => done(open)} onTag={(t) => go({ tag: t })} onOpen={(id) => go({ c: id })} />
+        <ConversationPane key={open} id={open} onBack={() => go({ c: null })} onDone={() => done(open)} onTag={(t) => go({ tag: t })} onOpen={(id, instead) => go({ c: id }, instead)} />
       ) : (
         <div className="hidden min-w-0 flex-1 items-center justify-center p-8 md:flex">
           <p className="text-sm text-muted-foreground">{rows.length > 0 ? "Choose a conversation on the left." : ""}</p>

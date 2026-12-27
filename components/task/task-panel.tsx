@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { TaskRecords } from "@/components/crm/task-records";
+import { TaskChats } from "@/components/support/task-chats";
 import { RichTextEditor } from "@/components/task/rich-text-editor";
 import { LabelPicker } from "@/components/task/label-picker";
 import { PropertyRow, Section, plainControl } from "@/components/task/property-row";
@@ -462,6 +463,7 @@ export function TaskPanel() {
                       />
                     )}
                     {writable && <TaskRecords taskId={task.id} />}
+                    {writable && <TaskChats taskId={task.id} />}
                   </div>
                 </div>
 

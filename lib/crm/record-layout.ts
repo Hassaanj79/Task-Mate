@@ -6,9 +6,9 @@ export type RecordKind = "company" | "contact" | "deal";
 export type Layout = [left: string[], right: string[]];
 
 const DEFAULT: Record<RecordKind, Layout> = {
-  company: [["details", "contacts", "deals", "tasks", "getrepair", "other"], ["activity"]],
-  contact: [["details", "company", "deals", "tasks", "other"], ["activity"]],
-  deal: [["details", "company", "contact", "tasks", "other"], ["activity"]],
+  company: [["details", "contacts", "deals", "tasks", "chats", "getrepair", "other"], ["activity"]],
+  contact: [["details", "company", "deals", "tasks", "chats", "other"], ["activity"]],
+  deal: [["details", "company", "contact", "tasks", "chats", "other"], ["activity"]],
 };
 
 export const layoutCookie = (kind: RecordKind) => `crm_cards_${kind}`;

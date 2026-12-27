@@ -46,6 +46,7 @@ export async function createTask(input: {
   parentId?: string | null;
   /** Set when adding inside a group or on a calendar day. */
   preset?: {
+    type?: TaskType;
     priority?: TaskPriority;
     assignee_id?: string;
     label_id?: string;
@@ -66,7 +67,7 @@ export async function createTask(input: {
   const title = input.title.trim();
   if (!title) return { error: "Title is required." };
 
-  const { priority, start_date, due_date, sprint_id, field, description } = input.preset ?? {};
+  const { type, priority, start_date, due_date, sprint_id, field, description } = input.preset ?? {};
   const assignees = [...new Set(input.preset?.assignee_ids ?? [])];
   const assignee_id = input.preset?.assignee_id ?? assignees[0];
   const labels = [...new Set(input.preset?.label_ids ?? [])];
@@ -95,6 +96,7 @@ export async function createTask(input: {
   const { data, error } = await supabase
     .from("tasks")
     .insert({
+      ...(type && { type }),
       ...(priority && { priority }),
       ...(assignee_id && { assignee_id }),
       ...(start_date && { start_date: dayKey(start_date) }),

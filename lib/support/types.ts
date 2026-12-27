@@ -1,3 +1,4 @@
+import type { StatusCategory, TaskPriority, TaskType } from "@/lib/database.types";
 import type { EmailChoices } from "@/lib/email/hours";
 
 // Support: the chat on a website and the inbox behind it (migration 0046).
@@ -230,10 +231,34 @@ export type MyMessage = Pick<SupportMessage, "id" | "seq" | "body" | "files" | "
   kind: "visitor" | "team" | "auto";
   author: Face | null;
 };
-export type MyMessages = { status: "open" | "closed"; rating: number | null; seen: number; messages: MyMessage[] };
+export type MyMessages = { /** Another one than asked for when it was merged; not there before migration 0057. */ id?: string; status: "open" | "closed"; rating: number | null; seen: number; messages: MyMessage[] };
 
 /** What a workflow says before they write anything. */
 export type First = { id: string; messages: { body: string; choices: string[] | null }[] };
+
+/** A task that is about a customer. */
+export type SupportTask = {
+  id: string;
+  title: string;
+  type: TaskType;
+  priority: TaskPriority;
+  due_date: string | null;
+  created_at: string;
+  completed_at: string | null;
+  project_id: string;
+  project: string;
+  status_id: string | null;
+  status: string | null;
+  category: StatusCategory;
+  can_write: boolean;
+  /** Not about them, but about the company they're with. */
+  of_company: boolean;
+  assignees: string[];
+  /** The last conversation it came up in, and with whom. */
+  conversation: string | null;
+  customer: string | null;
+};
+export type TaskView = "open" | "mine" | "done" | "all";
 
 // -- What the app's server gets -----------------------------------------------------
 
@@ -281,6 +306,8 @@ export type SupportTables = {
   support_workflow_runs: Table<WorkflowRun>;
   support_visitors: Table<Visitor>;
   support_conversations: Table<Conversation>;
+  support_merged: Table<{ id: string; into_id: string; org_id: string; merged_by: string | null; merged_at: string }>;
+  support_tasks: Table<{ conversation_id: string; task_id: string; org_id: string; created_by: string | null; created_at: string }>;
   support_messages: Table<SupportMessage & { org_id: string; mentions: string[] }>;
 };
 
@@ -354,5 +381,10 @@ export type SupportFunctions = {
   support_report: { Args: { p_org: string; p_from: string; p_to: string; p_zone?: string; p_site?: string | null }; Returns: SupportReport };
   take_support_emails: { Args: Record<string, never>; Returns: SupportMail[] };
   done_support_emails: { Args: { p_sent: { id: string; upto: number }[]; p_failed?: string[] }; Returns: undefined };
+  /** Puts other chats of the same visitor into this one. */
+  merge_support: { Args: { p_conversation: string; p_others: string[] }; Returns: string };
+  link_support_task: { Args: { p_conversation: string; p_task: string }; Returns: undefined };
+  unlink_support_task: { Args: { p_conversation: string; p_task: string }; Returns: undefined };
+  support_task_list: { Args: { p_org: string; p_conversation?: string | null; p_view?: TaskView }; Returns: SupportTask[] };
   support_of_pushes: { Args: { p_ids: number[] }; Returns: { id: number; conversation_id: string; name: string }[] };
 };

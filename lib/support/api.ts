@@ -2,7 +2,7 @@ import { createClient } from "@/lib/supabase/client";
 import { words } from "@/lib/chat/api";
 import { sizeOf } from "@/lib/support/visitor";
 import type { Lifecycle, Properties, StageKind } from "@/lib/crm/types";
-import type { Conversation, Counts, InboxRow, Priority, Macro, Site, SupportFile, SupportFunctions, SupportMessage, View, Visitor } from "@/lib/support/types";
+import type { Conversation, Counts, InboxRow, Priority, Macro, Site, SupportFile, SupportFunctions, SupportMessage, SupportTask, TaskView, View, Visitor } from "@/lib/support/types";
 
 // Support, for the team: read and changed straight from the browser. The
 // database's rules and functions (migration 0046) decide who may.
@@ -12,11 +12,15 @@ export const supportKeys = {
   counts: (orgId: string) => ["support", orgId, "counts"] as const,
   inbox: (orgId: string, view: View, query: string, site: string | null, tag: string | null, priority: Priority | null) => ["support", orgId, "inbox", view, query, site, tag, priority] as const,
   conversation: (orgId: string, id: string) => ["support", orgId, "conversation", id] as const,
+  /** For the CRM: of a contact or a company. */
+  about: (orgId: string, who: string) => ["support", orgId, "about", who] as const,
+  tasks: (orgId: string, what: string) => ["support", orgId, "tasks", what] as const,
   /** Set up once, and seldom changed: not read again with every message. */
   sites: (orgId: string) => ["support-setup", orgId, "sites"] as const,
   macros: (orgId: string) => ["support-setup", orgId, "macros"] as const,
   articles: (orgId: string) => ["support-setup", orgId, "articles"] as const,
   tags: (orgId: string) => ["support-setup", orgId, "tags"] as const,
+  merge: (orgId: string) => ["support-setup", orgId, "merge"] as const,
   workflows: (orgId: string) => ["support-setup", orgId, "workflows"] as const,
   away: (orgId: string) => ["support-setup", orgId, "away"] as const,
   reassign: (orgId: string) => ["support-setup", orgId, "reassign"] as const,
@@ -78,7 +82,7 @@ const CONTACT = `id, name, email, phone, job_title, lifecycle, owner_id, propert
   company:crm_companies(id, name, domain, phone, address, city, state, zip, country, industry, description, lifecycle, owner_id, properties, getrepair,
     deals:crm_deals(id, name, amount, stage:crm_stages(name, kind)))`;
 
-type Chat = Pick<Conversation, "id" | "site_id" | "status" | "assignee_id" | "rating" | "last_text" | "last_from" | "last_message_at">;
+type Chat = Pick<Conversation, "id" | "visitor_id" | "site_id" | "status" | "assignee_id" | "rating" | "last_text" | "last_from" | "last_message_at">;
 export const CHATS = 50;
 /**
  * Every conversation with someone, also from their other browsers and devices:
@@ -94,7 +98,7 @@ async function fetchChats(v: Visitor): Promise<Chat[]> {
     // In a pattern * stands for anything as well.
     for (const o of data) if (v.contact_id || o.email?.toLowerCase() === v.email!.toLowerCase()) ids.add(o.id);
   }
-  const { data, error } = await db.from("support_conversations").select("id, site_id, status, assignee_id, rating, last_text, last_from, last_message_at")
+  const { data, error } = await db.from("support_conversations").select("id, visitor_id, site_id, status, assignee_id, rating, last_text, last_from, last_message_at")
     .eq("org_id", v.org_id).in("visitor_id", [...ids]).order("last_message_at", { ascending: false }).limit(CHATS);
   if (error) throw error;
   return data as Chat[];
@@ -117,7 +121,11 @@ export async function fetchConversation(id: string): Promise<OpenConversation | 
     db.from("support_messages").select("*").eq("conversation_id", id).order("seq", { ascending: false }).limit(500),
   ]);
   if (c.error || m.error) throw c.error ?? m.error;
-  if (!c.data) return null;
+  if (!c.data) {
+    // Merged into another one; before migration 0057 that's an error, and it's just gone.
+    const { data: to } = await db.from("support_merged").select("into_id").eq("id", id).maybeSingle();
+    return to ? fetchConversation(to.into_id) : null;
+  }
   const v = await db.from("support_visitors").select(VISITOR).eq("id", c.data.visitor_id).single();
   if (v.error) throw v.error;
   const visitor = v.data as unknown as Visitor;
@@ -134,6 +142,38 @@ export async function fetchConversation(id: string): Promise<OpenConversation | 
     if (found.data) contact = { ...(found.data as unknown as SupportContact), deals: (deals.data ?? []) as unknown as SupportContact["deals"] };
   }
   return { conversation: c.data, visitor, contact, messages: (m.data as SupportMessage[]).reverse(), chats: await chats };
+}
+
+export type RecordChat = Pick<Conversation, "id" | "status" | "assignee_id" | "rating" | "last_text" | "last_from" | "last_message_at" | "created_at"> & {
+  visitor: Pick<Visitor, "id" | "name" | "email">;
+};
+/** The conversations with a contact, or with everyone of a company; null when support isn't set up. */
+export async function fetchRecordChats(orgId: string, who: { contact: string } | { company: string }): Promise<{ chats: RecordChat[]; total: number } | null> {
+  const contact = "contact" in who;
+  const { data, error, count } = await createClient().from("support_conversations")
+    .select(`id, status, assignee_id, rating, last_text, last_from, last_message_at, created_at,
+      visitor:support_visitors!inner(id, name, email, contact_id${contact ? "" : ", contact:crm_contacts!inner(company_id)"})`, { count: "exact" })
+    .eq("org_id", orgId).eq(contact ? "visitor.contact_id" : "visitor.contact.company_id", contact ? who.contact : who.company)
+    .order("last_message_at", { ascending: false }).limit(CHATS);
+  if (error?.code === "PGRST205" || error?.code === "42P01") return null;
+  if (error) throw error;
+  return { chats: data as unknown as RecordChat[], total: count ?? data.length };
+}
+
+/** About one customer, or all that came from conversations; null before migration 0056. */
+export async function fetchTasks(orgId: string, view: TaskView, conversation: string | null): Promise<SupportTask[] | null> {
+  const { data, error } = await createClient().rpc("support_task_list", { p_org: orgId, p_conversation: conversation, p_view: view });
+  if (error?.code === "PGRST202" || error?.code === "42883") return null;
+  if (error) throw error;
+  return data;
+}
+/** The conversations a task came up in, the newest first. Nothing before migration 0056. */
+export async function fetchTaskChats(taskId: string): Promise<{ id: string; name: string }[]> {
+  const { data, error } = await createClient().from("support_tasks")
+    .select("conversation:support_conversations(id, visitor:support_visitors(name, email))").eq("task_id", taskId).order("created_at", { ascending: false }).limit(5);
+  if (error) return [];
+  const rows = data as unknown as { conversation: { id: string; visitor: Pick<Visitor, "name" | "email"> } | null }[];
+  return rows.flatMap(({ conversation: c }) => (c ? [{ id: c.id, name: c.visitor.name?.trim() || c.visitor.email || "A visitor" }] : []));
 }
 
 export async function fetchSites(orgId: string): Promise<Site[]> {
@@ -157,6 +197,10 @@ export async function fetchArticles(orgId: string): Promise<ArticleRow[]> {
 export async function fetchTags(orgId: string): Promise<string[]> {
   const { data } = await createClient().rpc("support_tags", { p_org: orgId });
   return data ?? [];
+}
+export async function canMerge(): Promise<boolean> {
+  const { error } = await createClient().from("support_merged").select("id").limit(1);
+  return !error;
 }
 export async function fetchAway(orgId: string): Promise<string[]> {
   const { data, error } = await createClient().from("support_away").select("user_id").eq("org_id", orgId);

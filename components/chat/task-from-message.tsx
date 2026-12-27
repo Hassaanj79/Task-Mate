@@ -13,6 +13,8 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { createTask } from "@/lib/actions/tasks";
 import { sendMessage } from "@/lib/chat/outbox";
+import { PRIORITIES, TASK_TYPES } from "@/lib/constants";
+import type { TaskPriority, TaskType } from "@/lib/database.types";
 import { decode } from "@/lib/chat/text";
 import type { Message } from "@/lib/chat/types";
 import { taskHref } from "@/lib/links";
@@ -55,7 +57,7 @@ export function TaskFromMessage({ message: m, canReply, onClose }: { message: Me
 }
 
 /** A task that comes from something someone wrote. */
-export function NewTask({ text, source, about, projectId: wanted, tell: teller, onClose }: {
+export function NewTask({ text, source, about, projectId: wanted, tell: teller, detailed = false, onCreated, onClose }: {
   text: string;
   /** The last line of its description: where it came from. */
   source: string;
@@ -63,6 +65,9 @@ export function NewTask({ text, source, about, projectId: wanted, tell: teller, 
   projectId?: string | null;
   /** Says there that the task was made. */
   tell: { label: string; send: (link: string) => void } | null;
+  /** Also asks for the type and the priority. */
+  detailed?: boolean;
+  onCreated?: (id: string) => void;
   onClose: () => void;
 }) {
   const { projects, activeSlug } = useShell();
@@ -75,6 +80,8 @@ export function NewTask({ text, source, about, projectId: wanted, tell: teller, 
   });
   const [assignee, setAssignee] = useState(NOBODY);
   const [due, setDue] = useState("");
+  const [type, setType] = useState<TaskType>("task");
+  const [priority, setPriority] = useState<TaskPriority>("none");
   const [tell, setTell] = useState(!!teller);
   const [saving, setSaving] = useState(false);
 
@@ -93,6 +100,7 @@ export function NewTask({ text, source, about, projectId: wanted, tell: teller, 
         statusId: openStatusId(statuses) ?? statuses[0]?.id ?? null,
         title,
         preset: {
+          ...(detailed && { type, priority }),
           ...(assignee !== NOBODY && { assignee_ids: [assignee] }),
           ...(due && { due_date: due }),
           description: {
@@ -105,6 +113,7 @@ export function NewTask({ text, source, about, projectId: wanted, tell: teller, 
       localStorage.setItem(LAST_PROJECT, projectId);
       void qc.invalidateQueries({ queryKey: qk.tasks(projectId) });
       const href = taskHref(activeSlug, projectId, res.id);
+      onCreated?.(res.id);
       if (tell) teller?.send(`${window.location.origin}${href}`);
       toast.success("Task created", { action: { label: "Open", onClick: () => window.location.assign(href) } });
       onClose();
@@ -155,6 +164,24 @@ export function NewTask({ text, source, about, projectId: wanted, tell: teller, 
                 <Input id="chat-task-due" type="date" value={due} onChange={(e) => setDue(e.target.value)} />
               </div>
             </div>
+            {detailed && (
+              <div className="grid grid-cols-2 gap-3">
+                <div className="min-w-0 space-y-1.5">
+                  <Label htmlFor="chat-task-type">Type</Label>
+                  <Select value={type} onValueChange={(v) => setType(v as TaskType)}>
+                    <SelectTrigger id="chat-task-type" className="w-full"><SelectValue /></SelectTrigger>
+                    <SelectContent>{TASK_TYPES.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+                <div className="min-w-0 space-y-1.5">
+                  <Label htmlFor="chat-task-priority">Priority</Label>
+                  <Select value={priority} onValueChange={(v) => setPriority(v as TaskPriority)}>
+                    <SelectTrigger id="chat-task-priority" className="w-full"><SelectValue /></SelectTrigger>
+                    <SelectContent>{PRIORITIES.map((p) => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+              </div>
+            )}
             {teller && (
               <Label className="flex items-center gap-2 text-[13px] font-normal">
                 <Checkbox checked={tell} onCheckedChange={(v) => setTell(v === true)} />

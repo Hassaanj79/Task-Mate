@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { BadgeCheck, Building2, Contact, Pencil, Plus, Unlink, X } from "lucide-react";
+import { BadgeCheck, Building2, Contact, Merge, Pencil, Plus, Unlink, X } from "lucide-react";
 import { toast } from "sonner";
 import { useShell } from "@/components/app/shell-context";
 import { useChat } from "@/components/chat/chat-context";
@@ -11,6 +11,7 @@ import { RecordSearch } from "@/components/crm/link-picker";
 import { LifecyclePill, Pill } from "@/components/crm/parts";
 import { phoneLink, webLink } from "@/components/crm/quick-edit";
 import { ago, called, FACES, useSites, useTags, VisitorFace } from "@/components/support/parts";
+import { CustomerTasks } from "@/components/support/tasks";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,7 +29,7 @@ import { cn } from "@/lib/utils";
 type Act = (work: Promise<{ error: string | null }>, said?: string) => Promise<boolean>;
 
 /** Who the visitor is, as far as is known. */
-export function Details({ open, site, act, onTag, onOpen }: { open: OpenConversation; site: Site | undefined; act: Act; onTag: (tag: string) => void; onOpen: (id: string) => void }) {
+export function Details({ open, site, act, onTag, onOpen, onNewTask, onMerge }: { onNewTask: () => void; /** Not there when there's nothing to merge. */ onMerge?: () => void; open: OpenConversation; site: Site | undefined; act: Act; onTag: (tag: string) => void; onOpen: (id: string) => void }) {
   const { conversation: c, visitor: v, contact, chats } = open;
   const { activeSlug } = useShell();
   const now = useNow(60_000);
@@ -83,7 +84,9 @@ export function Details({ open, site, act, onTag, onOpen }: { open: OpenConversa
         <Tags tags={c.tags} onTag={onTag} onChange={(tags) => void act(callSupport("tag_support", { p_conversation: c.id, p_tags: tags }))} />
       </section>
 
-      <Chats chats={chats} current={c.id} now={now} onOpen={onOpen} />
+      <CustomerTasks conversation={c.id} act={act} onNew={onNewTask} onOpen={onOpen} />
+
+      <Chats chats={chats} current={c.id} now={now} onOpen={onOpen} onMerge={onMerge} />
 
       <section className="p-4">
         <h3 className="mb-2 text-xs font-semibold text-muted-foreground">Contact in the CRM</h3>
@@ -121,7 +124,7 @@ export function Details({ open, site, act, onTag, onOpen }: { open: OpenConversa
 
 const FEW = 5;
 /** Every conversation with them, the newest first, with the open one marked. */
-function Chats({ chats, current, now, onOpen }: { chats: OpenConversation["chats"]; current: string; now: number; onOpen: (id: string) => void }) {
+function Chats({ chats, current, now, onOpen, onMerge }: { onMerge?: () => void; chats: OpenConversation["chats"]; current: string; now: number; onOpen: (id: string) => void }) {
   const { nameOf } = useChat();
   const sites = useSites();
   const [all, setAll] = useState(false);
@@ -129,7 +132,10 @@ function Chats({ chats, current, now, onOpen }: { chats: OpenConversation["chats
   const many = (sites.data?.length ?? 0) > 1;
   return (
     <section className="p-4">
-      <h3 className="mb-2 text-xs font-semibold text-muted-foreground">All chats ({chats.length === CHATS ? `last ${CHATS}` : chats.length})</h3>
+      <div className="mb-2 flex items-center gap-1">
+        <h3 className="mr-auto text-xs font-semibold text-muted-foreground">All chats ({chats.length === CHATS ? `last ${CHATS}` : chats.length})</h3>
+        {onMerge && <Button variant="ghost" size="xs" className="text-muted-foreground" onClick={onMerge}><Merge /> Merge</Button>}
+      </div>
       <ul className="-mx-2 space-y-0.5">
         {shown.map((o) => (
           <li key={o.id}>

@@ -25,6 +25,7 @@ export function Chat({ m, place }: { m: Messenger; place: Extract<Place, { view:
   const [out, setOut] = useState<Outgoing[]>([]);
   const [given, setGiven] = useState<{ email: string; name: string } | null>(null);
   const end = useRef<HTMLDivElement>(null);
+  const sending = useRef(false);
   const first = config.prompts.find((p) => p.id === prompt);
   const visitor = m.mine.visitor;
   const email = visitor?.email ?? given?.email ?? m.who()?.email;
@@ -47,6 +48,8 @@ export function Chat({ m, place }: { m: Messenger; place: Extract<Place, { view:
     if (!key) return setMissing(true);
     try {
       const next = await call("support_read_mine", { p_key: key, p_conversation: id });
+      // The team put it together with another one: go on there, once nothing is on its way.
+      if (next?.id && next.id !== id && !sending.current) return m.go({ view: "conversation", id: next.id });
       setData(next);
       setMissing(!next);
       if (next) setOut((o) => o.filter((x) => !next.messages.some((y) => y.id === x.id)));
@@ -58,6 +61,10 @@ export function Chat({ m, place }: { m: Messenger; place: Extract<Place, { view:
   useEffect(() => {
     if (!fresh) void load();
   }, [fresh, load, turn]);
+
+  useEffect(() => {
+    sending.current = out.length > 0;
+  }, [out.length]);
 
   const last = data?.messages.at(-1)?.seq ?? 0;
   const lastTeam = data?.messages.findLast((x) => x.kind !== "visitor")?.seq ?? 0;

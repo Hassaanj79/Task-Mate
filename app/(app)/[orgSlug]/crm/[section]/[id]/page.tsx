@@ -10,6 +10,8 @@ import { ReachOut } from "@/components/crm/peek";
 import { EditableDetails, LifecycleSelect } from "@/components/crm/quick-edit";
 import { RecordCards, type RecordCard } from "@/components/crm/record-cards";
 import { RecordActions, StageBar } from "@/components/crm/record-header";
+import { RecordChats } from "@/components/crm/record-chats";
+import { chatsWith } from "@/lib/crm/chats-with";
 import { RecordTasksCard } from "@/components/crm/record-tasks";
 import { RecordTabs } from "@/components/crm/record-tabs";
 import { Related, type RelatedList } from "@/components/crm/related";
@@ -183,6 +185,7 @@ export default async function RecordPage({
       ? listChanges(ctx, { record_id: record.id, limit: LOG_PAGE, offset: (pageNumber(search) - 1) * LOG_PAGE })
       : null,
   ]);
+  const who = chatsWith(kind, record);
   const names = changes && (await namesIn(ctx, changes.data));
 
   // Hidden fields stay hidden here as well.
@@ -215,6 +218,7 @@ export default async function RecordPage({
         body: <RecordTasksCard kind={kind} record={{ id: record.id, name: record.name }} tasks={tasks} />,
       },
     }),
+    ...(who && { chats: { title: "Support chats", body: <RecordChats who={who} /> } }),
     ...(getrepair.length > 0 && {
       getrepair: {
         title: "GetRepair account",

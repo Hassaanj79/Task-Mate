@@ -9,11 +9,13 @@ import { useCrm } from "@/components/crm/crm-context";
 import type { FormKind, FormRecord } from "@/components/crm/fields";
 import { Badge } from "@/components/crm/parts";
 import { EditableDetails, LifecycleSelect, phoneLink, StageSelect, webLink } from "@/components/crm/quick-edit";
+import { RecordChats } from "@/components/crm/record-chats";
 import { RecordTasksCard } from "@/components/crm/record-tasks";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { peek } from "@/lib/actions/crm";
+import { chatsWith } from "@/lib/crm/chats-with";
 import { aboutRecord } from "@/lib/crm/labels";
 import type { RecordTasks } from "@/lib/crm/record-tasks";
 import type { Activity, Company, Contact, Deal } from "@/lib/crm/service";
@@ -95,6 +97,7 @@ function Peek({ kind, id, onClose }: Target & { onClose: () => void }) {
     );
 
   const { record, activities, tasks } = data;
+  const who = chatsWith(kind, record);
   return (
     <>
       <div data-tone={{ company: "orange", contact: "violet", deal: "green" }[kind]} className="tone-wash border-b px-5 pt-5 pb-4">
@@ -129,6 +132,7 @@ function Peek({ kind, id, onClose }: Target & { onClose: () => void }) {
       <div className="space-y-5 p-5">
         <EditableDetails kind={kind} record={record} onSaved={reload} />
         {tasks && <RecordTasksCard plain kind={kind} record={record} tasks={tasks} onChanged={reload} />}
+        {who && <RecordChats plain who={who} />}
         <ActivityComposer about={about} onDone={reload} />
         <div className="divide-y">
           {activities.map((a) => (

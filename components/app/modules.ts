@@ -134,6 +134,7 @@ export function useModuleMenu(module: Module): MenuSection[] {
           item("Team inbox", "/support/unassigned", UserRoundX, { count: support?.unassigned }),
           item("Snoozed", "/support/snoozed", AlarmClock, { count: support?.snoozed }),
           item("Closed", "/support/closed", CircleCheck),
+          item("Tasks", "/support/tasks", CheckSquare),
         ],
       },
       {

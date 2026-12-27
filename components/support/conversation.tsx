@@ -2,22 +2,23 @@
 
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlarmClock, Ban, Check, CheckCheck, ChevronLeft, CircleCheck, Hand, Info, Lock, MailCheck, MessageSquarePlus, MoreHorizontal, RotateCcw, SquareCheckBig, Trash2, Zap } from "lucide-react";
+import { AlarmClock, Ban, ChevronLeft, CircleCheck, Hand, Info, MailCheck, Merge, MoreHorizontal, RotateCcw, SquareCheckBig, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useShell } from "@/components/app/shell-context";
 import { useChat } from "@/components/chat/chat-context";
-import { MessageText } from "@/components/chat/message-text";
-import { Centered, Face, ICON_BUTTON } from "@/components/chat/parts";
+import { Centered, ICON_BUTTON } from "@/components/chat/parts";
 import { NewTask } from "@/components/chat/task-from-message";
 import { ConfirmDelete } from "@/components/crm/confirm";
 import { Assignee } from "@/components/support/assignee";
-import { ArticleCard } from "@/components/support/article-card";
 import { Composer, draftKey, type Draft } from "@/components/support/composer";
 import { Details } from "@/components/support/details";
-import { SupportFiles } from "@/components/support/files";
 import { MacroForm } from "@/components/support/macros";
-import { called, FACES, RATINGS, useArticles, useSites, VisitorFace } from "@/components/support/parts";
+import { MergeChats, useCanMerge } from "@/components/support/merge";
+import { useNow } from "@/components/messenger/parts";
+import { Event, Message } from "@/components/support/message";
+import { called, FACES, RATINGS, useSites } from "@/components/support/parts";
 import { PriorityPicker } from "@/components/support/priority";
+import { useCustomerTasks } from "@/components/support/tasks";
 import { useSupport } from "@/components/support/support-context";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -27,14 +28,13 @@ import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { listen, type Live } from "@/lib/chat/live";
-import { dayOf, fullTime, timeOf, whenOf } from "@/lib/chat/show";
+import { dayOf, whenOf } from "@/lib/chat/show";
 import { decode } from "@/lib/chat/text";
 import { canConfigureOrg } from "@/lib/rbac";
-import { articleAt, splitArticles } from "@/lib/support/article-links";
 import { callSupport, fetchConversation, removeSupportFiles, supportKeys, type OpenConversation } from "@/lib/support/api";
 import { ends, forAnyone } from "@/lib/support/macros";
 import { workOn } from "@/lib/support/here";
-import type { Status, SupportMessage } from "@/lib/support/types";
+import type { Status } from "@/lib/support/types";
 import { cn } from "@/lib/utils";
 
 type Sending = Draft & { id: string; created_at: string; failed: string | null };
@@ -44,7 +44,8 @@ export function ConversationPane({ id, onBack, onDone, onTag, onOpen }: {
   onBack: () => void;
   onDone: () => void;
   onTag: (tag: string) => void;
-  onOpen: (id: string) => void;
+  /** instead: without this one in the browser's history. */
+  onOpen: (id: string, instead?: boolean) => void;
 }) {
   const { orgId } = useSupport();
   const { data, isPending, isError, refetch } = useQuery({
@@ -54,6 +55,12 @@ export function ConversationPane({ id, onBack, onDone, onTag, onOpen }: {
     refetchInterval: 20_000,
     refetchOnWindowFocus: true,
   });
+  // Merged into another one: go on there.
+  const now = data?.conversation.id;
+  useEffect(() => {
+    if (now && now !== id) onOpen(now, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [now, id]);
   if (isPending)
     return (
       <div className="flex min-w-0 flex-1 flex-col gap-4 p-5">
@@ -88,10 +95,13 @@ function Loaded({ open, onBack, onDone, onTag, onOpen }: { open: OpenConversatio
   const sites = useSites();
   const site = sites.data?.find((s) => s.id === c.site_id);
   const name = called(visitor);
+  const tasks = useCustomerTasks(c.id);
+  const mergeable = useCanMerge() && open.chats.length > 1;
+  const now = useNow(60_000);
   const [sending, setSending] = useState<Sending[]>([]);
   const [here, setHere] = useState<string[]>([]);
   const [writes, setWrites] = useState(false);
-  const [dialog, setDialog] = useState<"snooze" | "task" | "delete" | "delete-all" | "block" | null>(null);
+  const [dialog, setDialog] = useState<"snooze" | "task" | "merge" | "delete" | "delete-all" | "block" | null>(null);
   /** What a new macro begins with. */
   const [macro, setMacro] = useState<string | null>(null);
   const [info, setInfo] = useState(false);
@@ -216,7 +226,7 @@ function Loaded({ open, onBack, onDone, onTag, onOpen }: { open: OpenConversatio
   const waiting = sending.filter((s) => !shown.has(s.id));
   const others = here.filter((p) => p !== me);
   const lastSeen = messages.findLast((m) => m.kind === "team" && m.seq <= c.visitor_read)?.id;
-  const details = <Details open={open} site={site} act={act} onTag={onTag} onOpen={onOpen} />;
+  const details = <Details open={open} site={site} act={act} onTag={onTag} onOpen={onOpen} onNewTask={() => { setInfo(false); setDialog("task"); }} onMerge={mergeable ? () => { setInfo(false); setDialog("merge"); } : undefined} />;
 
   return (
     <>
@@ -245,6 +255,7 @@ function Loaded({ open, onBack, onDone, onTag, onOpen }: { open: OpenConversatio
             <DropdownMenuTrigger aria-label="More" className={ICON_BUTTON}><MoreHorizontal className="size-4" /></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
               <DropdownMenuItem onSelect={() => setDialog("task")}><SquareCheckBig /> Create a task</DropdownMenuItem>
+              {mergeable && <DropdownMenuItem onSelect={() => setDialog("merge")}><Merge /> Merge with other chats</DropdownMenuItem>}
               <DropdownMenuItem onSelect={() => void unread()}><MailCheck /> Mark as unread</DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => (visitor.blocked_at ? void act(callSupport("block_support_visitor", { p_visitor: visitor.id, p_block: false }), "They can write again") : setDialog("block"))}>
@@ -312,12 +323,21 @@ function Loaded({ open, onBack, onDone, onTag, onOpen }: { open: OpenConversatio
 
       {macro !== null && <MacroForm macro={null} start={{ body: macro, actions: [] }} onClose={() => setMacro(null)} />}
       {dialog === "snooze" && <Snooze onClose={() => setDialog(null)} onPick={(at) => { setDialog(null); void status("snoozed", at); }} />}
+      {dialog === "merge" && (
+        <MergeChats
+          open={open} name={name} now={now} onClose={() => setDialog(null)}
+          onMerge={(ids) => act(callSupport("merge_support", { p_conversation: c.id, p_others: ids }), "Merged into this chat")}
+        />
+      )}
       {dialog === "task" && (
         <NewTask
           text={decode(messages.findLast((m) => m.kind === "visitor")?.body ?? c.last_text, nameOf)}
           source={`From ${name} on ${site?.name ?? "the website"}: ${window.location.origin}${base}?c=${c.id}`}
           about="Their last message and a link to the conversation go in the description."
-          tell={{ label: "Add a note with a link to the task", send: (link) => void send({ typed: "", body: `Made a task of this: ${link}`, note: true, mentions: [], files: [], close: false, actions: [] }) }}
+          detailed
+          // Before migration 0056 a note is all there is to find it again.
+          tell={tasks.data ? null : { label: "Add a note with a link to the task", send: (link) => void send({ typed: "", body: `Made a task of this: ${link}`, note: true, mentions: [], files: [], close: false, actions: [] }) }}
+          onCreated={(id) => { if (tasks.data) void act(callSupport("link_support_task", { p_conversation: c.id, p_task: id })); }}
           onClose={() => setDialog(null)}
         />
       )}
@@ -377,83 +397,6 @@ function Thread({ count, writes, children }: { count: number; writes: boolean; c
     >
       <div ref={inside} className="mx-auto max-w-3xl space-y-3 px-3 py-4 md:px-5">{children}</div>
     </div>
-  );
-}
-
-const EVENTS: Record<string, string> = { closed: "closed the conversation", snoozed: "snoozed it", reopened: "reopened it", unassigned: "put it back in the team inbox", took: "took it" };
-function Event({ m }: { m: SupportMessage }) {
-  const { nameOf } = useChat();
-  const flow = /^flow (.*)\n([^]*)$/.exec(m.body);
-  if (flow)
-    return (
-      <p className="text-center text-xs text-pretty text-muted-foreground" title={fullTime(m.created_at)}>
-        <Zap className="mr-1 inline size-3 align-[-1px]" />Workflow “{flow[1]}” {flow[2].replace(/<@([0-9a-f-]{36})>/g, (_, id) => nameOf(id))} · {timeOf(m.created_at)}
-      </p>
-    );
-  const priority = /^priority (\w+)$/.exec(m.body)?.[1];
-  const off = /^offline <@([0-9a-f-]{36})>$/.exec(m.body)?.[1];
-  const to = /^assigned <@([0-9a-f-]{36})>$/.exec(m.body)?.[1];
-  const what = priority ? `set the priority to ${priority}` : to ? `gave it to ${nameOf(to)}` : (EVENTS[m.body] ?? m.body);
-  return (
-    <p className="text-center text-xs text-muted-foreground" title={fullTime(m.created_at)}>
-      {m.body === "woke" ? "Back from snooze" : off ? `${nameOf(off)} is offline, so it went to the team inbox` : m.author_id ? `${nameOf(m.author_id)} ${what}` : m.body === "reopened" ? "They wrote again, so it's open again" : to ? `Given to ${nameOf(to)}` : what}
-      {" · "}{timeOf(m.created_at)}
-    </p>
-  );
-}
-
-function Message({ m, visitor, first, seen, state, onSave }: {
-  m: SupportMessage;
-  visitor: { id: string; name: string };
-  first: boolean;
-  seen: boolean;
-  state?: "sending" | "failed";
-  /** Makes a macro of it. */
-  onSave?: () => void;
-}) {
-  const { nameOf } = useChat();
-  const theirs = m.kind === "visitor";
-  const all = useArticles(/https?:/.test(m.body));
-  const articles = (all.data ?? []).filter((a) => a.published);
-  const { text, cards } = splitArticles(m.body, articles, window.location.origin);
-  const note = m.kind === "note";
-  const who = theirs ? visitor.name : m.author_id ? nameOf(m.author_id) : m.kind === "auto" ? "Automatic message" : note ? "Workflow" : "Former member";
-  return (
-    <article className={cn("group/message flex gap-2.5", !theirs && "flex-row-reverse", !first && "-mt-1.5")}>
-      <span className="w-7 shrink-0">{first && (theirs ? <VisitorFace id={visitor.id} name={visitor.name} className="size-7" /> : <Face id={m.author_id} className="size-7 text-[11px]" dot={false} />)}</span>
-      <div className={cn("relative flex max-w-[min(34rem,82%)] min-w-0 flex-col", !theirs && "items-end")}>
-        {first && (
-          <p className="mb-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-            <span className="font-medium text-foreground">{who}</span>
-            {note && <span className="flex items-center gap-1"><Lock className="size-3" /> Note, only for the team</span>}
-            <time dateTime={m.created_at} title={fullTime(m.created_at)}>{timeOf(m.created_at)}</time>
-          </p>
-        )}
-        <div
-          data-tone={note ? "amber" : undefined}
-          title={fullTime(m.created_at)}
-          className={cn("max-w-full min-w-0 rounded-2xl border px-3.5 py-2", theirs ? "bg-card" : "tone-soft tone-border text-foreground", state && "opacity-60")}
-        >
-          {text && <div className="text-foreground"><MessageText body={text} titleOf={(href) => articleAt(href, articles, window.location.origin)?.title} /></div>}
-          {cards.length > 0 && <div className={cn("space-y-2 py-1", text && "mt-1")}>{cards.map((x) => <ArticleCard key={x.article.id} {...x} />)}</div>}
-          {m.files.length > 0 && <SupportFiles files={m.files} />}
-          {!!m.choices?.length && <ul aria-label="Buttons" className="mt-1.5 mb-1 flex flex-wrap gap-1.5">{m.choices.map((c) => <li key={c} className="rounded-full border bg-card px-2.5 py-0.5 text-xs">{c}</li>)}</ul>}
-        </div>
-        {onSave && (
-          <button
-            type="button" onClick={onSave}
-            className="absolute top-1 right-full mr-1.5 flex items-center gap-1 rounded-full border bg-card px-2 text-xs leading-6 whitespace-nowrap text-muted-foreground opacity-0 outline-none group-hover/message:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:hidden"
-          >
-            <MessageSquarePlus className="size-3.5" /> Save as macro
-          </button>
-        )}
-        {(state === "sending" || seen) && (
-          <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-            {seen ? <><CheckCheck className="size-3.5" /> Seen</> : <><Check className="size-3.5" /> Sending</>}
-          </p>
-        )}
-      </div>
-    </article>
   );
 }
 
