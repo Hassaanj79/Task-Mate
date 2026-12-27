@@ -17,7 +17,12 @@ export type FormRecord = Company | Contact | Deal;
 export type Value = string | Linked;
 type Values = Record<string, Value>;
 /** What a new record starts with, e.g. the company it's added from. */
-export type Preset = Partial<Record<"company_id" | "contact_id", Linked>> & { lifecycle?: string; stage?: string };
+export type Preset = Partial<Record<"company_id" | "contact_id", Linked>> & {
+  /** A company's name. */
+  name?: string;
+  lifecycle?: string;
+  stage?: string;
+};
 
 export function startValues(kind: FormKind, record: FormRecord | null, preset: Preset, crm: CrmData): Values {
   const values: Values = {};
@@ -34,6 +39,7 @@ export function startValues(kind: FormKind, record: FormRecord | null, preset: P
         ? (record as Deal).stage.id
         : (preset.stage ?? crm.pipelines[0]?.stages[0]?.id ?? "");
     else if (type === "lifecycle") values[key] = String(source[key] ?? preset.lifecycle ?? "lead");
+    else if (key === "name" && !record) values[key] = preset.name ?? "";
     else values[key] = source[key] == null ? "" : String(source[key]);
   }
   return values;
@@ -62,18 +68,30 @@ export function FieldInput({
   value,
   onChange,
   autoFocus,
+  onNew,
 }: {
   field: Field;
   value: Value;
   onChange: (value: Value) => void;
   autoFocus?: boolean;
+  /** Lets a company or contact be added from the search. */
+  onNew?: (name: string) => void;
 }) {
   const { people, pipelines } = useCrm();
   const id = `crm-${field.key}`;
   switch (field.type) {
     case "company":
     case "contact":
-      return <LinkPicker kind={field.type} label={field.label} value={value as Linked} onChange={onChange} />;
+      return (
+        <LinkPicker
+          kind={field.type}
+          label={field.label}
+          value={value as Linked}
+          onChange={onChange}
+          startOpen={autoFocus}
+          onNew={onNew}
+        />
+      );
     case "area":
       return (
         <Textarea

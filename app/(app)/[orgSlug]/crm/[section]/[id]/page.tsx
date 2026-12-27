@@ -93,6 +93,8 @@ async function relatedTo(ctx: ApiContext, { kind, record }: Loaded, base: string
     title: "Company",
     rows: record.company ? [{ ...record.company, note: "" }] : [],
     total: 0,
+    preset: kind === "contact" ? { lifecycle: record.lifecycle } : {},
+    on: { kind, id: record.id },
   };
   if (kind === "contact") {
     const deals = await listDeals(ctx, { contact_id: record.id, limit: RELATED });
@@ -119,6 +121,8 @@ async function relatedTo(ctx: ApiContext, { kind, record }: Loaded, base: string
       title: "Contact",
       rows: record.contact ? [{ ...record.contact, note: "" }] : [],
       total: 0,
+      preset: { company_id: record.company },
+      on: { kind, id: record.id },
     },
   ];
 }

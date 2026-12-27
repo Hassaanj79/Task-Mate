@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronsUpDown, X } from "lucide-react";
+import { ChevronsUpDown, Plus, X } from "lucide-react";
 import { useParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Command, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -17,13 +17,18 @@ export function LinkPicker({
   value,
   onChange,
   label,
+  startOpen = false,
+  onNew,
 }: {
   kind: "company" | "contact" | "deal";
   value: Linked;
   onChange: (value: Linked) => void;
   label: string;
+  /** Goes straight to the search. */
+  startOpen?: boolean;
+  onNew?: (name: string) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
 
   return (
     <div className="flex min-w-0 gap-1">
@@ -44,6 +49,7 @@ export function LinkPicker({
         <PopoverContent className="w-72 p-0" align="start">
           <RecordSearch
             kind={kind}
+            onNew={onNew}
             onPick={(r) => {
               onChange(r);
               setOpen(false);
@@ -72,9 +78,12 @@ type Found = { id: string; name: string; note: string };
 export function RecordSearch({
   kind,
   onPick,
+  onNew,
 }: {
   kind: "company" | "contact" | "deal" | "task";
   onPick: (record: { id: string; name: string }) => void;
+  /** Offers to add one that isn't there yet, given what was typed. */
+  onNew?: (name: string) => void;
 }) {
   // Also used in the task window, outside the CRM.
   const { orgSlug } = useParams<{ orgSlug: string }>();
@@ -111,6 +120,13 @@ export function RecordSearch({
           <p className="py-6 text-center text-sm text-muted-foreground">
             {error ?? (found ? "Nothing found." : "Searching…")}
           </p>
+        )}
+        {/* After the answer, so Enter doesn't add one while it's still searching. */}
+        {onNew && found && (
+          <CommandItem value="new-record" onSelect={() => onNew(q.trim())} className="border-t">
+            <Plus />
+            <span className="truncate">{q.trim() ? `New ${kind} “${q.trim()}”` : `New ${kind}`}</span>
+          </CommandItem>
         )}
       </CommandList>
     </Command>

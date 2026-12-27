@@ -11,9 +11,11 @@ import {
   toInput,
   type FormKind,
   type FormRecord,
+  type Preset,
   type Value,
 } from "@/components/crm/fields";
 import { Badge, InlineSelect, LifecyclePill, StagePill } from "@/components/crm/parts";
+import { RecordDialog } from "@/components/crm/record-dialog";
 import { shortDay } from "@/components/reports/format";
 import { Button } from "@/components/ui/button";
 import { saveRecord } from "@/lib/actions/crm";
@@ -158,6 +160,8 @@ function Row({
   const crm = useCrm();
   const start = startValues(kind, record, {}, crm);
   const [editing, setEditing] = useState<Value | undefined>(undefined);
+  /** The name typed for a new company or contact, while its form is open. */
+  const [adding, setAdding] = useState<string | null>(null);
   const [busy, save] = useSave(kind, record.id, () => {
     setEditing(undefined);
     onSaved?.();
@@ -206,6 +210,10 @@ function Row({
             onChange={(v) => {
               setEditing(v);
               if (picker) commit(v);
+            }}
+            onNew={(name) => {
+              setEditing(undefined);
+              setAdding(name);
             }}
           />
         </div>
@@ -262,8 +270,23 @@ function Row({
     <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-2 border-b py-1 last:border-0">
       <dt className="pt-1.5 text-xs text-muted-foreground">{field.label}</dt>
       <dd className="flex min-h-7 min-w-0 flex-col justify-center">{content}</dd>
+      {/* Outside the form above: its own submit would reach that one too. */}
+      {adding !== null && (field.type === "company" || field.type === "contact") && (
+        <RecordDialog
+          kind={field.type}
+          preset={newOne(kind, record, adding)}
+          onClose={() => setAdding(null)}
+          onSaved={(id) => save({ [field.key]: id })}
+        />
+      )}
     </div>
   );
+}
+
+/** What a company or contact added from another record starts with. */
+function newOne(kind: FormKind, record: FormRecord, name: string): Preset {
+  if (kind === "contact") return { name, lifecycle: (record as Contact).lifecycle };
+  return { name, company_id: (record as Deal).company };
 }
 
 export function shown(field: Field, value: Value): string {

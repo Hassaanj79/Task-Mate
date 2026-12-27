@@ -23,6 +23,8 @@ export type RelatedList = {
   preset?: Preset;
   /** What makes an existing one part of this list; none hides the button. */
   link?: { company_id: string } | { contact_id: string };
+  /** The record that has only one of these, and is what changes when it's linked. */
+  on?: { kind: FormKind; id: string };
   /** The full list, when there are more. */
   more?: string;
 };
@@ -36,12 +38,22 @@ const PATH = { company: "companies", contact: "contacts", deal: "deals" };
 
 export function Related({ list }: { list: RelatedList }) {
   const { orgSlug } = useCrm();
-  const [adding, setAdding] = useState(false);
+  /** What was typed in the search, while the form for a new one is open. */
+  const [adding, setAdding] = useState<string | null>(null);
   const [linking, setLinking] = useState(false);
   const [busy, start] = useTransition();
-  const save = (id: string, input: object, done: string) =>
+  const { on, link } = list;
+  const taken = Boolean(on) && list.rows.length > 0;
+  const save = (id: string, linked: boolean, done: string) =>
     start(async () => {
-      const { error } = await saveRecord(orgSlug, list.kind, id, input);
+      const { error } = on
+        ? await saveRecord(orgSlug, on.kind, on.id, { [`${list.kind}_id`]: linked ? id : null })
+        : await saveRecord(
+            orgSlug,
+            list.kind,
+            id,
+            linked ? link! : Object.fromEntries(Object.keys(link!).map((k) => [k, null])),
+          );
       if (error) toast.error(error);
       else toast.success(done);
     });
@@ -60,17 +72,17 @@ export function Related({ list }: { list: RelatedList }) {
           </span>
         </h2>
         <span className="flex gap-0.5">
-          {list.link && (
+          {(link || on) && (
             <Popover open={linking} onOpenChange={setLinking}>
               <PopoverTrigger asChild>
                 <Button
                   variant="ghost"
                   size="xs"
                   className="text-muted-foreground"
-                  aria-label={`Link an existing ${list.kind}`}
+                  aria-label={taken ? `Change the ${list.kind}` : `Link an existing ${list.kind}`}
                   disabled={busy}
                 >
-                  <Link2 /> Link existing
+                  <Link2 /> {taken ? "Change" : "Link existing"}
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-80 gap-0 p-0" align="end">
@@ -79,10 +91,17 @@ export function Related({ list }: { list: RelatedList }) {
                   onPick={(r) => {
                     setLinking(false);
                     if (list.rows.some((row) => row.id === r.id)) toast(`${r.name} is already here`);
-                    else save(r.id, list.link!, `${r.name} linked`);
+                    else save(r.id, true, `${r.name} linked`);
                   }}
+                  onNew={
+                    on &&
+                    ((name) => {
+                      setLinking(false);
+                      setAdding(name);
+                    })
+                  }
                 />
-                {list.kind === "contact" && (
+                {link && list.kind === "contact" && (
                   <p className="border-t px-3 py-2 text-xs text-muted-foreground">
                     A contact has one company. Someone from another company moves to this one.
                   </p>
@@ -90,13 +109,13 @@ export function Related({ list }: { list: RelatedList }) {
               </PopoverContent>
             </Popover>
           )}
-          {list.preset && (
+          {list.preset && !taken && (
             <Button
               variant="ghost"
               size="xs"
               className="text-muted-foreground"
               aria-label={`New ${list.kind}`}
-              onClick={() => setAdding(true)}
+              onClick={() => setAdding("")}
             >
               <Plus /> New
             </Button>
@@ -114,7 +133,7 @@ export function Related({ list }: { list: RelatedList }) {
               </p>
               {r.note && <p className="truncate text-xs text-muted-foreground">{r.note}</p>}
             </div>
-            {list.link && (
+            {(link || on) && (
               <Button
                 variant="ghost"
                 size="icon-xs"
@@ -122,9 +141,7 @@ export function Related({ list }: { list: RelatedList }) {
                 aria-label={`Unlink ${r.name}`}
                 title="Unlink; the record itself is kept"
                 disabled={busy}
-                onClick={() =>
-                  save(r.id, Object.fromEntries(Object.keys(list.link!).map((k) => [k, null])), `${r.name} unlinked`)
-                }
+                onClick={() => save(r.id, false, `${r.name} unlinked`)}
               >
                 <X />
               </Button>
@@ -137,7 +154,14 @@ export function Related({ list }: { list: RelatedList }) {
           Show all
         </Link>
       )}
-      {adding && <RecordDialog kind={list.kind} preset={list.preset} onClose={() => setAdding(false)} />}
+      {adding !== null && (
+        <RecordDialog
+          kind={list.kind}
+          preset={{ ...list.preset, name: adding }}
+          onClose={() => setAdding(null)}
+          onSaved={on && ((id) => save(id, true, `New ${list.kind} linked`))}
+        />
+      )}
     </section>
   );
 }
