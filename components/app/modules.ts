@@ -24,6 +24,7 @@ import {
   SlidersHorizontal,
   Split,
   Tag,
+  Target,
   TextCursorInput,
   Trophy,
   Upload,
@@ -147,6 +148,7 @@ export function useModuleMenu(module: Module): MenuSection[] {
         item("Inbox", "/inbox", Inbox, { count: counts.inbox }),
         ...(canWrite(role)
           ? [
+              item("Goals", "/goals", Target),
               item("Sprints", "/sprints", IterationCw),
               item("Workload", "/workload", Gauge),
               item("Reports", "/reports", BarChart3),
