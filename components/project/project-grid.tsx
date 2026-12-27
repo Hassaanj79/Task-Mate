@@ -24,20 +24,11 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { ProjectDialog } from "@/components/project/project-dialog";
 import { ProjectIcon } from "@/components/project/project-icon";
 import { AvatarStack } from "@/components/task/task-bits";
-import { setProjectArchived, deleteProject } from "@/lib/actions/projects";
+import { RemoveProject } from "@/components/project/project-menu";
+import { setProjectArchived } from "@/lib/actions/projects";
 import { cn } from "@/lib/utils";
 import { canWrite } from "@/lib/rbac";
 import { toast } from "sonner";
@@ -76,7 +67,7 @@ export function ProjectGrid({
   const [, start] = useTransition();
   const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<ProjectWithStats | null>(null);
-  const [deleting, setDeleting] = useState<ProjectWithStats | null>(null);
+  const [removing, setRemoving] = useState<{ action: "archive" | "delete"; project: ProjectWithStats } | null>(null);
   const writable = canWrite(role);
 
   const active = projects.filter((p) => !p.archived);
@@ -92,25 +83,12 @@ export function ProjectGrid({
   });
 
   function archiveToggle(p: ProjectWithStats) {
+    if (!p.archived) return setRemoving({ action: "archive", project: p });
     start(async () => {
-      const res = await setProjectArchived(p.id, orgSlug, !p.archived);
+      const res = await setProjectArchived(p.id, orgSlug, false);
       if (res?.error) toast.error(res.error);
       else {
-        toast.success(p.archived ? "Project restored" : "Project archived");
-        router.refresh();
-      }
-    });
-  }
-
-  function confirmDelete() {
-    if (!deleting) return;
-    const p = deleting;
-    setDeleting(null);
-    start(async () => {
-      const res = await deleteProject(p.id, orgSlug);
-      if (res?.error) toast.error(res.error);
-      else {
-        toast.success("Project deleted");
+        toast.success("Project restored");
         router.refresh();
       }
     });
@@ -196,7 +174,7 @@ export function ProjectGrid({
                 writable={writable}
                 onEdit={() => setEditing(p)}
                 onArchive={() => archiveToggle(p)}
-                onDelete={() => setDeleting(p)}
+                onDelete={() => setRemoving({ action: "delete", project: p })}
               />
             ))}
             {writable && (
@@ -226,7 +204,7 @@ export function ProjectGrid({
                 writable={writable}
                 onEdit={() => setEditing(p)}
                 onArchive={() => archiveToggle(p)}
-                onDelete={() => setDeleting(p)}
+                onDelete={() => setRemoving({ action: "delete", project: p })}
               />
             ))}
           </div>
@@ -249,26 +227,7 @@ export function ProjectGrid({
         />
       )}
 
-      <AlertDialog open={!!deleting} onOpenChange={(v) => !v && setDeleting(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete “{deleting?.name}”?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This permanently deletes the project and all of its tasks, comments,
-              and attachments. This cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={confirmDelete}
-              className="bg-destructive text-white hover:bg-destructive/90"
-            >
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {removing && <RemoveProject {...removing} onClose={() => setRemoving(null)} />}
     </div>
   );
 }
@@ -358,12 +317,14 @@ function ProjectCard({
             </span>
           </Link>
           {writable && (
-            <DropdownMenu>
+            // Not modal: the page would stay locked after a dialog opened from here.
+            <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="size-7 opacity-0 transition group-hover:opacity-100"
+                  aria-label={`More for ${project.name}`}
+                  className="size-7 opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-100"
                 >
                   <MoreHorizontal className="size-4" />
                 </Button>

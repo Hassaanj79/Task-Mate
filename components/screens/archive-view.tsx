@@ -1,12 +1,23 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Archive, RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ProjectIcon } from "@/components/project/project-icon";
+import { RemoveProject } from "@/components/project/project-menu";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { restoreTask, deleteTask } from "@/lib/actions/tasks";
-import { setProjectArchived, deleteProject } from "@/lib/actions/projects";
+import { setProjectArchived } from "@/lib/actions/projects";
 import { toast } from "sonner";
 
 export type ArchivedItem = {
@@ -37,6 +48,7 @@ export function ArchiveView({
 }) {
   const router = useRouter();
   const [, start] = useTransition();
+  const [asking, setAsking] = useState<ArchivedItem | null>(null);
 
   function restore(item: ArchivedItem) {
     start(async () => {
@@ -54,10 +66,7 @@ export function ArchiveView({
 
   function purge(item: ArchivedItem) {
     start(async () => {
-      const res =
-        item.kind === "task"
-          ? await deleteTask(item.id)
-          : await deleteProject(item.id, orgSlug);
+      const res = await deleteTask(item.id);
       if (res?.error) toast.error(res.error);
       else {
         toast.success("Deleted permanently");
@@ -91,7 +100,7 @@ export function ArchiveView({
                   key={p.id}
                   item={p}
                   onRestore={() => restore(p)}
-                  onPurge={() => purge(p)}
+                  onPurge={() => setAsking(p)}
                 />
               ))}
             </Section>
@@ -104,13 +113,42 @@ export function ArchiveView({
                   key={t.id}
                   item={t}
                   onRestore={() => restore(t)}
-                  onPurge={() => purge(t)}
+                  onPurge={() => setAsking(t)}
                 />
               ))}
             </Section>
           )}
         </div>
       </div>
+
+      {asking?.kind === "project" && (
+        <RemoveProject
+          action="delete"
+          project={{ id: asking.id, name: asking.title }}
+          onClose={() => setAsking(null)}
+        />
+      )}
+      {asking?.kind === "task" && (
+        <AlertDialog open onOpenChange={(v) => !v && setAsking(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete “{asking.title}”?</AlertDialogTitle>
+              <AlertDialogDescription>
+                The task, its subtasks, comments and attachments are deleted for good. This can&apos;t be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => purge(asking)}
+                className="bg-destructive text-white hover:bg-destructive/90"
+              >
+                Delete
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
     </div>
   );
 }
@@ -186,6 +224,7 @@ function Row({
         className="size-8 text-muted-foreground hover:text-destructive"
         onClick={onPurge}
         title="Delete permanently"
+        aria-label={`Delete ${item.title} permanently`}
       >
         <Trash2 className="size-4" />
       </Button>

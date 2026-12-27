@@ -9,3 +9,10 @@ export function projectTree<T extends { id: string; parent_id: string | null }>(
   }
   return tree;
 }
+
+/** Every project under this one, at any depth. */
+export function projectsBelow<T extends { id: string; parent_id: string | null }>(projects: T[], id: string): T[] {
+  return projects
+    .filter((p) => p.parent_id === id)
+    .flatMap((p) => [p, ...projectsBelow(projects, p.id)]);
+}

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { MODULE_TITLE, useModuleMenu } from "@/components/app/modules";
 import { useShell } from "@/components/app/shell-context";
 import { ProjectIcon } from "@/components/project/project-icon";
+import { ProjectMenu } from "@/components/project/project-menu";
 import { placeOf, useScreenPath } from "@/lib/navigating";
 import { cn } from "@/lib/utils";
 
@@ -62,17 +63,20 @@ export function SidebarContent({
               />
             ))}
             {projects?.map((p) => (
-              <Item
-                key={p.id}
-                href={`${base}/projects/${p.id}/board`}
-                label={p.name}
-                icon={
-                  <ProjectIcon icon={p.icon} className="size-[17px]" style={{ color: p.color ?? undefined }} />
-                }
-                active={path.startsWith(`${base}/projects/${p.id}/`)}
-                depth={c ? 0 : p.depth}
-                {...shared}
-              />
+              <div key={p.id} className="relative flex flex-col">
+                <Item
+                  href={`${base}/projects/${p.id}/board`}
+                  label={p.name}
+                  icon={
+                    <ProjectIcon icon={p.icon} className="size-[17px]" style={{ color: p.color ?? undefined }} />
+                  }
+                  active={path.startsWith(`${base}/projects/${p.id}/`)}
+                  depth={c ? 0 : p.depth}
+                  menu={!c}
+                  {...shared}
+                />
+                {!c && <ProjectMenu project={p} className="absolute top-1/2 right-1 -translate-y-1/2" />}
+              </div>
             ))}
           </div>
         ))}
@@ -108,6 +112,7 @@ function Item({
   count,
   active,
   depth = 0,
+  menu = false,
   onNavigate,
   collapsed,
 }: {
@@ -117,6 +122,8 @@ function Item({
   count?: number;
   active: boolean;
   depth?: number;
+  /** Leaves room for the three dots at the end. */
+  menu?: boolean;
   onNavigate?: () => void;
   collapsed: boolean;
 }) {
@@ -131,6 +138,7 @@ function Item({
       className={cn(
         "relative flex shrink-0 items-center rounded-md py-[7px] text-[13.5px]",
         collapsed ? "justify-center" : "gap-2.5 px-2.5",
+        menu && "pr-9",
         active
           ? "bg-accent font-semibold text-accent-foreground"
           : "font-medium text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
