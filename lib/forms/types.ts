@@ -1,3 +1,4 @@
+import type { Joined } from "@/lib/conditions";
 import { PRIORITIES } from "@/lib/constants";
 import type { CustomField, FieldType, Label, TaskPriority } from "@/lib/database.types";
 
@@ -77,7 +78,7 @@ export type AutomationAction =
 export type AutomationDraft = {
   name: string;
   enabled: boolean;
-  conditions: { match: "all" | "any"; rules: AutomationRule[] };
+  conditions: Joined<AutomationRule>;
   actions: AutomationAction[];
 };
 export type FormAutomation = AutomationDraft & { id: string; form_id: string; run_as: string | null; created_at: string };

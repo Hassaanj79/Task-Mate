@@ -21,7 +21,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { TRIGGERS, ACTIONS, CONDITION_FIELDS } from "@/lib/automation/catalog";
+import { ConditionList } from "@/components/app/condition-list";
+import { TRIGGERS, ACTIONS, CONDITION_FIELDS, fromSaved, toSaved, type SavedConditions } from "@/lib/automation/catalog";
+import { addRule } from "@/lib/conditions";
 import { PRIORITIES } from "@/lib/constants";
 import { displayName } from "@/lib/format";
 import {
@@ -66,9 +68,7 @@ export function AutomationBuilder({
   const [trigger, setTrigger] = useState<{ type: string; config?: Cfg }>(
     (initial?.trigger as { type: string; config?: Cfg }) ?? { type: "task_created" },
   );
-  const [conds, setConds] = useState<{ op: "and" | "or"; rules: Cond[] }>(
-    (initial?.conditions as { op: "and" | "or"; rules: Cond[] }) ?? { op: "and", rules: [] },
-  );
+  const [conds, setConds] = useState(() => fromSaved((initial?.conditions ?? null) as SavedConditions<Cond>));
   const [actions, setActions] = useState<{ type: string; config?: Cfg }[]>(
     (initial?.actions as { type: string; config?: Cfg }[]) ?? [],
   );
@@ -85,16 +85,13 @@ export function AutomationBuilder({
       arr.map((a, idx) => (idx === i ? { ...a, config: { ...(a.config ?? {}), ...patch } } : a)),
     );
   }
-  function setCond(i: number, patch: Partial<Cond>) {
-    setConds((c) => ({ ...c, rules: c.rules.map((r, idx) => (idx === i ? { ...r, ...patch } : r)) }));
-  }
 
   function save() {
     const input: AutomationInput = {
       name,
       projectId: projectId || null,
       trigger,
-      conditions: conds,
+      conditions: toSaved(conds),
       actions,
     };
     start(async () => {
@@ -184,43 +181,32 @@ export function AutomationBuilder({
           </Section>
 
           {/* CONDITIONS */}
-          <Section
-            title="If"
-            action={
-              conds.rules.length > 1 ? (
-                <Select value={conds.op} onValueChange={(v) => setConds((c) => ({ ...c, op: v as "and" | "or" }))}>
-                  <SelectTrigger className="h-7 w-20 text-xs"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="and">Match all</SelectItem>
-                    <SelectItem value="or">Match any</SelectItem>
-                  </SelectContent>
-                </Select>
-              ) : null
-            }
-          >
-            {conds.rules.map((r, i) => {
-              const fmeta = CONDITION_FIELDS.find((f) => f.field === r.field)!;
-              const noValue = ["is_set", "is_empty", "overdue"].includes(r.op);
-              return (
-                <div key={i} className="flex items-center gap-1.5">
-                  <Select value={r.field} onValueChange={(v) => setCond(i, { field: v, op: CONDITION_FIELDS.find((f) => f.field === v)!.ops[0].op, value: "" })}>
-                    <SelectTrigger className="h-8 w-28"><SelectValue /></SelectTrigger>
-                    <SelectContent>{CONDITION_FIELDS.map((f) => <SelectItem key={f.field} value={f.field}>{f.label}</SelectItem>)}</SelectContent>
-                  </Select>
-                  <Select value={r.op} onValueChange={(v) => setCond(i, { op: v })}>
-                    <SelectTrigger className="h-8 w-32"><SelectValue /></SelectTrigger>
-                    <SelectContent>{fmeta.ops.map((o) => <SelectItem key={o.op} value={o.op}>{o.label}</SelectItem>)}</SelectContent>
-                  </Select>
-                  {!noValue && (
-                    <CondValue field={r.field} op={r.op} value={r.value ?? ""} data={data} projectId={projectId} onChange={(v) => setCond(i, { value: v })} />
-                  )}
-                  <Button variant="ghost" size="icon" className="size-7 shrink-0" onClick={() => setConds((c) => ({ ...c, rules: c.rules.filter((_, idx) => idx !== i) }))}>
-                    <X className="size-3.5" />
-                  </Button>
-                </div>
-              );
-            })}
-            <Button variant="outline" size="sm" onClick={() => setConds((c) => ({ ...c, rules: [...c.rules, { field: "status", op: "is", value: "" }] }))}>
+          <Section title="If">
+            <ConditionList value={conds} onChange={setConds}>
+              {(r, change, remove) => {
+                const fmeta = CONDITION_FIELDS.find((f) => f.field === r.field)!;
+                const noValue = ["is_set", "is_empty", "overdue"].includes(r.op);
+                return (
+                  <div className="flex items-center gap-1.5">
+                    <Select value={r.field} onValueChange={(v) => change({ ...r, field: v, op: CONDITION_FIELDS.find((f) => f.field === v)!.ops[0].op, value: "" })}>
+                      <SelectTrigger className="h-8 w-28"><SelectValue /></SelectTrigger>
+                      <SelectContent>{CONDITION_FIELDS.map((f) => <SelectItem key={f.field} value={f.field}>{f.label}</SelectItem>)}</SelectContent>
+                    </Select>
+                    <Select value={r.op} onValueChange={(v) => change({ ...r, op: v })}>
+                      <SelectTrigger className="h-8 w-32"><SelectValue /></SelectTrigger>
+                      <SelectContent>{fmeta.ops.map((o) => <SelectItem key={o.op} value={o.op}>{o.label}</SelectItem>)}</SelectContent>
+                    </Select>
+                    {!noValue && (
+                      <CondValue field={r.field} op={r.op} value={r.value ?? ""} data={data} projectId={projectId} onChange={(v) => change({ ...r, value: v })} />
+                    )}
+                    <Button variant="ghost" size="icon" className="size-7 shrink-0" aria-label="Remove the condition" onClick={remove}>
+                      <X className="size-3.5" />
+                    </Button>
+                  </div>
+                );
+              }}
+            </ConditionList>
+            <Button variant="outline" size="sm" onClick={() => setConds((c) => addRule<Cond>(c, { field: "status", op: "is", value: "" }))}>
               <Plus className="size-3.5" /> Add condition
             </Button>
           </Section>
@@ -270,13 +256,10 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
     </div>
   );
 }
-function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="space-y-2 rounded-xl border bg-muted/30 p-3">
-      <div className="flex items-center justify-between">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{title}</span>
-        {action}
-      </div>
+      <span className="block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{title}</span>
       {children}
     </div>
   );

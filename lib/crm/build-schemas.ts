@@ -17,9 +17,10 @@ const rule = z.strictObject({
   field: field.describe("Built-in names, p:<name> for a field in properties, company:<name> for the company's."),
   op: z.enum(keys(OP) as [Op, ...Op[]]),
   value: z.union([z.string().max(500), z.array(z.string().max(500)).max(100)]).optional(),
+  or: z.literal(true).optional().describe('With match "mixed": OR stands before this one, else AND. AND binds first.'),
 });
 export const conditions = z.strictObject({
-  match: z.enum(["all", "any"]).default("all"),
+  match: z.enum(["all", "any", "mixed"]).default("all"),
   rules: z.array(rule).max(30).default([]),
 });
 

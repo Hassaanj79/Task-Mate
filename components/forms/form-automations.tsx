@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, History, Pencil, Play, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
+import { ConditionList } from "@/components/app/condition-list";
 import { listClass } from "@/components/app/section";
 import { useChat } from "@/components/chat/chat-context";
 import { replaceText } from "@/components/chat/composer";
@@ -22,6 +23,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useFields } from "@/components/views/use-extras";
 import { chatKeys, fetchChannelMembers, fetchChannels } from "@/lib/chat/api";
 import { decode } from "@/lib/chat/text";
+import { addRule } from "@/lib/conditions";
 import { PRIORITIES } from "@/lib/constants";
 import { relativeTime } from "@/lib/format";
 import { deleteAutomation, fetchAutomations, fetchRuns, formKeys, saveAutomation, switchAutomation, testAutomation } from "@/lib/forms/api";
@@ -30,6 +32,7 @@ import {
   BLANK,
   fromTokens,
   missing,
+  neverTrue,
   newAction,
   newRule,
   OPS,
@@ -163,8 +166,8 @@ function Editor({ form, questions, tokens, open, onClose, onSaved }: {
   const [d, setD] = useState(open.draft);
   const [busy, setBusy] = useState(false);
   const set = (changes: Partial<AutomationDraft>) => setD((x) => ({ ...x, ...changes }));
-  const { match, rules } = d.conditions;
-  const setRules = (next: AutomationRule[]) => set({ conditions: { match, rules: next } });
+  const { rules } = d.conditions;
+  const clash = neverTrue(d.conditions, questions);
   const put = (i: number, next: AutomationAction) => set({ actions: d.actions.map((x, at) => (at === i ? next : x)) });
   function move(i: number, by: number) {
     const next = [...d.actions];
@@ -211,16 +214,15 @@ function Editor({ form, questions, tokens, open, onClose, onSaved }: {
           <fieldset className="min-w-0 space-y-2">
             <legend className="mb-2 text-sm font-semibold">Only if</legend>
             {rules.length === 0 && <p className="text-[13px] text-muted-foreground">Every response. Add a condition to narrow it down.</p>}
-            {rules.length > 1 && (
-              <select aria-label="How conditions combine" className={selectClass} value={match} onChange={(e) => set({ conditions: { match: e.target.value as "all" | "any", rules } })}>
-                <option value="all">All of these are true</option>
-                <option value="any">At least one of these is true</option>
-              </select>
+            <ConditionList value={d.conditions} onChange={(conditions) => set({ conditions })}>
+              {(r, change, remove) => <RuleRow rule={r} questions={questions} onChange={change} onRemove={remove} />}
+            </ConditionList>
+            {clash && (
+              <p role="alert" className="text-[13px] text-warning">
+                “{clash}” has only one answer, so it can&apos;t be two of them at once. Choose OR between those conditions.
+              </p>
             )}
-            {rules.map((r, i) => (
-              <RuleRow key={i} rule={r} questions={questions} onChange={(next) => setRules(rules.map((x, at) => (at === i ? next : x)))} onRemove={() => setRules(rules.filter((_, at) => at !== i))} />
-            ))}
-            <Button type="button" variant="outline" size="sm" disabled={rules.length >= 20 || questions.length === 0} onClick={() => setRules([...rules, newRule(questions[0])])}>
+            <Button type="button" variant="outline" size="sm" disabled={rules.length >= 20 || questions.length === 0} onClick={() => set({ conditions: addRule(d.conditions, newRule(questions[0])) })}>
               <Plus /> Add a condition
             </Button>
           </fieldset>
@@ -408,7 +410,7 @@ function Text({ value, tokens, onChange }: { value: string; tokens: Token[]; onC
 
 function TestRun({ automation: a, onClose }: { automation: FormAutomation; onClose: () => void }) {
   const { nameOf } = useChat();
-  const [onlyMe, setOnlyMe] = useState(true);
+  const [onlyMe, setOnlyMe] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<AutomationTest | null>(null);
   const tells = a.actions.some((x) => (x.type === "chat" && (x.everyone || x.people.length > 0)) || x.type === "notify");
@@ -430,7 +432,7 @@ function TestRun({ automation: a, onClose }: { automation: FormAutomation; onClo
         </DialogHeader>
         {tells && (
           <label className="flex items-center gap-2 text-sm">
-            <Switch checked={onlyMe} disabled={busy} onCheckedChange={setOnlyMe} /> Tag and notify only me
+            <Switch aria-label="Tag and notify only me" checked={onlyMe} disabled={busy} onCheckedChange={setOnlyMe} /> {onlyMe ? "Tags and notifies only you" : "Tags and notifies everyone it's set up for"}
           </label>
         )}
         {result && (

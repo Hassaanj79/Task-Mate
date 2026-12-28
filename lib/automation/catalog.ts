@@ -1,5 +1,15 @@
 // UI metadata for the no-code automation builder. Shared client/server.
 
+import type { Joined } from "@/lib/conditions";
+
+/** These are saved with "and" and "or" for what's "all" and "any" elsewhere. */
+export type SavedConditions<R> = { op?: "and" | "or" | "mixed"; rules?: (R & { or?: true })[] } | null;
+export const fromSaved = <R>(c: SavedConditions<R>): Joined<R> => ({
+  match: c?.op === "or" ? "any" : c?.op === "mixed" ? "mixed" : "all",
+  rules: c?.rules ?? [],
+});
+export const toSaved = <R>({ match, rules }: Joined<R>) => ({ op: match === "any" ? "or" : match === "all" ? "and" : match, rules });
+
 export type ConfigKind =
   | "none"
   | "status"

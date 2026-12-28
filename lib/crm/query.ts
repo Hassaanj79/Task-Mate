@@ -1,3 +1,4 @@
+import type { Joined } from "@/lib/conditions";
 import { addDays } from "../dates.ts";
 import { allFields } from "./fields.ts";
 import type { CrmField, FieldEntity } from "@/lib/crm/types";
@@ -21,7 +22,7 @@ export type Op =
   | "is" | "is_not" | "contains" | "not_contains" | "starts" | "filled" | "empty" | "more" | "less"
   | "before" | "after" | "last_days" | "next_days" | "older_days";
 export type Rule = { field: string; op: Op; value?: string | string[] };
-export type Conditions = { match: "all" | "any"; rules: Rule[] };
+export type Conditions = Joined<Rule>;
 export const NO_CONDITIONS: Conditions = { match: "all", rules: [] };
 
 /** What a value looks like, and so which comparisons make sense. */

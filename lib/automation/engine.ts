@@ -1,6 +1,8 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
+import { fromSaved, type SavedConditions } from "@/lib/automation/catalog";
+import { holds } from "@/lib/conditions";
 import { addDays, dayKey, isOverdue } from "@/lib/dates";
 import { emailTaskCreated } from "@/lib/email/task-emails";
 
@@ -30,7 +32,7 @@ type Rule = {
   id: string;
   project_id: string | null;
   trigger: { type?: string; config?: Record<string, unknown> };
-  conditions: { op?: "and" | "or"; rules?: ConditionRule[] };
+  conditions: SavedConditions<ConditionRule>;
   actions: Record<string, unknown>[];
   created_by: string | null;
 };
@@ -109,10 +111,7 @@ function evalOne(r: ConditionRule, snap: Snapshot): boolean {
 }
 
 function evalConditions(cond: Rule["conditions"], snap: Snapshot): boolean {
-  const rules = cond?.rules ?? [];
-  if (rules.length === 0) return true;
-  const results = rules.map((r) => evalOne(r, snap));
-  return cond.op === "or" ? results.some(Boolean) : results.every(Boolean);
+  return holds(fromSaved(cond), (r) => evalOne(r, snap));
 }
 
 // Fire automations for a task event. Runs AFTER the mutation, never throws —

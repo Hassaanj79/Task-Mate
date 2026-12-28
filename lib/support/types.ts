@@ -1,3 +1,4 @@
+import type { Joined } from "@/lib/conditions";
 import type { StatusCategory, TaskPriority, TaskType } from "@/lib/database.types";
 import type { Reaction } from "@/lib/chat/types";
 import type { EmailChoices } from "@/lib/email/hours";
@@ -210,7 +211,7 @@ export type WorkflowDraft = {
   site_id: string | null;
   trigger: Trigger;
   minutes: number | null;
-  conditions: { match: "all" | "any"; rules: Rule[] };
+  conditions: Joined<Rule>;
   steps: Step[];
   once: boolean;
   enabled: boolean;

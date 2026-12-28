@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ChevronDown, Plus, X } from "lucide-react";
+import { ConditionList } from "@/components/app/condition-list";
 import { useCrm } from "@/components/crm/crm-context";
 import { selectClass } from "@/components/crm/parts";
 import { Button } from "@/components/ui/button";
@@ -9,6 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { countMatching } from "@/lib/actions/crm-automation";
+import { addRule } from "@/lib/conditions";
 import { ACTIVITY, KIND, LIFECYCLE } from "@/lib/crm/labels";
 import {
   isFact, isNumber, needsValue, OP, opsFor, queryFields,
@@ -169,8 +171,8 @@ function RuleRow({
 export function ready(c: Conditions): Conditions {
   return {
     match: c.match,
-    rules: c.rules.map(({ field, op, value }) => ({
-      field, op,
+    rules: c.rules.map(({ field, op, value, or }) => ({
+      field, op, ...(or && { or }),
       ...(needsValue(op) && {
         value: typeof value === "string" && (op === "is" || op === "is_not")
           ? value.split(",").map((v) => v.trim()).filter(Boolean)
@@ -219,34 +221,16 @@ export function ConditionsEditor({
     };
   }, [key, counts, complete, orgSlug]);
 
-  const set = (rules: Rule[]) => onChange({ ...value, rules });
   return (
     <div className="space-y-2">
       {value.rules.length === 0 && <p className="text-[13px] text-muted-foreground">{always}</p>}
-      {value.rules.length > 1 && (
-        <p className="flex items-center gap-1.5 text-[13px]">
-          Meets
-          <select
-            aria-label="How conditions combine" className={cn(selectClass, "w-auto")} value={value.match}
-            onChange={(e) => onChange({ ...value, match: e.target.value as "all" })}
-          >
-            <option value="all">all</option>
-            <option value="any">any</option>
-          </select>
-          of these:
-        </p>
-      )}
-      {value.rules.map((rule, i) => (
-        <RuleRow
-          key={i} rule={rule} fields={fields} me={me}
-          onChange={(r) => set(value.rules.map((x, j) => (j === i ? r : x)))}
-          onRemove={() => set(value.rules.filter((_, j) => j !== i))}
-        />
-      ))}
+      <ConditionList value={value} onChange={onChange}>
+        {(rule, change, remove) => <RuleRow rule={rule} fields={fields} me={me} onChange={change} onRemove={remove} />}
+      </ConditionList>
       <div className="flex flex-wrap items-center gap-3">
         <Button
           type="button" variant="outline" size="sm" disabled={value.rules.length >= 30}
-          onClick={() => set([...value.rules, { field: fields[0].key, op: opsFor(fields[0].kind)[0] }])}
+          onClick={() => onChange(addRule<Rule>(value, { field: fields[0].key, op: opsFor(fields[0].kind)[0] }))}
         >
           <Plus /> Add condition
         </Button>

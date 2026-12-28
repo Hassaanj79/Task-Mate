@@ -1,3 +1,4 @@
+import { groupsOf } from "@/lib/conditions";
 import type { AutomationAction, AutomationDraft, AutomationRule, RuleOp, ShownQuestion } from "@/lib/forms/types";
 
 // What can be put together in a form's automation. The database runs them, and
@@ -109,6 +110,18 @@ export function missing(d: AutomationDraft, questions: ShownQuestion[], tokens: 
     }
     if ("value" in a && !a.value) return `Choose something for “${ACTIONS[a.type]}”.`;
     if (a.type === "due" && (a.days === null || a.days < 0 || a.days > 999)) return "Say after how many days the task is due.";
+  }
+  return null;
+}
+
+/** The question that would need two answers at once, in conditions joined by AND. */
+export function neverTrue(conditions: AutomationDraft["conditions"], questions: ShownQuestion[]): string | null {
+  for (const group of groupsOf(conditions)) {
+    const is = group.filter((r) => r.op === "is" && r.value);
+    for (const r of is) {
+      const q = questions.find((x) => x.id === r.question);
+      if (q?.type === "select" && is.some((x) => x.question === r.question && x.value !== r.value)) return q.label;
+    }
   }
   return null;
 }

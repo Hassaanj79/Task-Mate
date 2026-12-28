@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, History, Pencil, Plus, Trash2, X, Zap } from "lucide-react";
 import { toast } from "sonner";
+import { ConditionList } from "@/components/app/condition-list";
 import { EmptyState } from "@/components/app/empty-state";
 import { PageBody, PageHeader } from "@/components/app/page-header";
 import { listClass } from "@/components/app/section";
@@ -23,6 +24,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { addRule, keepRules } from "@/lib/conditions";
 import { relativeTime } from "@/lib/format";
 import { canConfigureOrg } from "@/lib/rbac";
 import { createClient } from "@/lib/supabase/client";
@@ -125,8 +127,7 @@ function Editor({ open, onClose, onSaved }: { open: Open; onClose: () => void; o
   const [d, setD] = useState(open.draft);
   const [busy, setBusy] = useState(false);
   const set = (changes: Partial<WorkflowDraft>) => setD((x) => ({ ...x, ...changes }));
-  const { match, rules } = d.conditions;
-  const setRules = (next: Rule[]) => set({ conditions: { match, rules: next } });
+  const { rules } = d.conditions;
   const fields = Object.entries(FIELDS).filter(([, f]) => (!f.only || f.only === d.trigger) && f.not !== d.trigger);
   const answers = d.steps.some((s) => s.type === "reply" || s.type === "ask");
 
@@ -147,7 +148,7 @@ function Editor({ open, onClose, onSaved }: { open: Open; onClose: () => void; o
     set({
       trigger: next,
       minutes: next === "waiting" ? (d.minutes ?? 10) : null,
-      conditions: { match, rules: rules.filter(({ field }) => (!FIELDS[field]?.only || FIELDS[field].only === next) && FIELDS[field]?.not !== next) },
+      conditions: keepRules(d.conditions, ({ field }) => (!FIELDS[field]?.only || FIELDS[field].only === next) && FIELDS[field]?.not !== next),
     });
   }
 
@@ -179,13 +180,10 @@ function Editor({ open, onClose, onSaved }: { open: Open; onClose: () => void; o
           <fieldset className="space-y-2">
             <legend className="mb-2 text-sm font-semibold">Only if</legend>
             {rules.length === 0 && <p className="text-[13px] text-muted-foreground">Always. Add a condition to narrow it down.</p>}
-            {rules.length > 1 && (
-              <select aria-label="How conditions combine" className={selectClass} value={match} onChange={(e) => set({ conditions: { match: e.target.value as "all" | "any", rules } })}>
-                <option value="all">All of these are true</option><option value="any">At least one of these is true</option>
-              </select>
-            )}
-            {rules.map((r, i) => <RuleRow key={i} rule={r} fields={fields} onChange={(next) => setRules(rules.map((x, at) => (at === i ? next : x)))} onRemove={() => setRules(rules.filter((_, at) => at !== i))} />)}
-            <Button type="button" variant="outline" size="sm" disabled={rules.length >= 20} onClick={() => setRules([...rules, newRule(d.trigger === "opened" ? "page" : "message")])}><Plus /> Add a condition</Button>
+            <ConditionList value={d.conditions} onChange={(conditions) => set({ conditions })}>
+              {(r, change, remove) => <RuleRow rule={r} fields={fields} onChange={change} onRemove={remove} />}
+            </ConditionList>
+            <Button type="button" variant="outline" size="sm" disabled={rules.length >= 20} onClick={() => set({ conditions: addRule(d.conditions, newRule(d.trigger === "opened" ? "page" : "message")) })}><Plus /> Add a condition</Button>
           </fieldset>
 
           <fieldset className="space-y-2">
