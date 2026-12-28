@@ -114,15 +114,18 @@ export const onlyEmoji = (body: string) =>
 export type AppLink = { kind: "task" | "deals" | "contacts" | "companies" | "docs"; id: string; href: string };
 const UUID = "[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}";
 
-/** What a link to this workspace is about, to show it as a card. */
-export function appLink(href: string, origin: string, slug: string): AppLink | null {
+/**
+ * What a link to this workspace is about, to show it as a card. The app has more
+ * than one address, so any counts: `href` always stays at the one that's open.
+ */
+export function appLink(href: string, slug: string): AppLink | null {
   let url: URL;
   try {
     url = new URL(href);
   } catch {
     return null;
   }
-  if (url.origin !== origin || !url.pathname.startsWith(`/${slug}/`)) return null;
+  if (!/^https?:$/.test(url.protocol) || !url.pathname.startsWith(`/${slug}/`)) return null;
   const path = url.pathname.slice(slug.length + 1);
   const task = url.searchParams.get("task");
   const local = url.pathname + url.search;
@@ -137,10 +140,10 @@ const links = (body: string) =>
     .flatMap((p) => (p.type === "link" ? [p.href] : []));
 
 /** Pages elsewhere, to show what they are. */
-export const webLinks = (body: string, origin: string): string[] =>
-  [...new Set(links(body))].filter((href) => URL.canParse(href) && new URL(href).origin !== origin).slice(0, 2);
+export const webLinks = (body: string, origin: string, slug: string): string[] =>
+  [...new Set(links(body))].filter((href) => URL.canParse(href) && new URL(href).origin !== origin && !appLink(href, slug)).slice(0, 2);
 
-export const appLinks = (body: string, origin: string, slug: string): AppLink[] => {
-  const found = links(body).flatMap((href) => appLink(href, origin, slug) ?? []);
+export const appLinks = (body: string, slug: string): AppLink[] => {
+  const found = links(body).flatMap((href) => appLink(href, slug) ?? []);
   return found.filter((l, i) => found.findIndex((x) => x.id === l.id) === i).slice(0, 4);
 };

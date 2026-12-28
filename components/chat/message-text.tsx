@@ -23,9 +23,9 @@ export function MessageText({ body, titleOf }: { body: string; /** What to call 
       case "code":
         return <code key={i} className="rounded border bg-muted px-1 py-px font-mono text-[0.9em]">{p.text}</code>;
       case "link": {
-        const ours = typeof window === "undefined" ? null : appLink(p.href, window.location.origin, activeSlug);
+        const ours = appLink(p.href, activeSlug);
         return (
-          <a key={i} href={p.href} target="_blank" rel="noopener noreferrer" className="font-medium text-accent-foreground underline decoration-current/30 underline-offset-2 hover:decoration-current">
+          <a key={i} href={ours?.href ?? p.href} target="_blank" rel="noopener noreferrer" className="font-medium text-accent-foreground underline decoration-current/30 underline-offset-2 hover:decoration-current">
             {titleOf?.(p.href) ?? (ours ? <RecordName link={ours} /> : p.href.replace(/^https?:\/\//, ""))}
           </a>
         );

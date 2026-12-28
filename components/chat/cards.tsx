@@ -4,23 +4,24 @@ import Link from "next/link";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { Building2, CalendarDays, CheckSquare, CircleDollarSign, Contact, FileText, Globe, IdCard, Link2, Mail, MapPin, Phone, Search, UserPlus, type LucideIcon } from "lucide-react";
+import { Building2, CalendarDays, CheckSquare, CircleDollarSign, Contact, FileText, Globe, History, IdCard, Link2, ListTodo, Mail, MapPin, Phone, Search, UserPlus, type LucideIcon } from "lucide-react";
 import { useShell } from "@/components/app/shell-context";
 import { useChat } from "@/components/chat/chat-context";
 import { Face, ICON_BUTTON } from "@/components/chat/parts";
-import { PriorityFlag } from "@/components/task/task-bits";
+import { LabelChip, PriorityFlag } from "@/components/task/task-bits";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { appLinks, webLinks, type AppLink } from "@/lib/chat/text";
 import type { Preview } from "@/lib/chat/unfurl";
 import { priorityMeta } from "@/lib/constants";
-import { LIFECYCLE, money, phoneLink } from "@/lib/crm/labels";
+import { ACTIVITY, LIFECYCLE, money, phoneLink } from "@/lib/crm/labels";
 import { AREA_TONE, stageTone, type Tone } from "@/lib/crm/tones";
-import type { Lifecycle, Properties, StageKind } from "@/lib/crm/types";
-import type { TaskPriority } from "@/lib/database.types";
+import type { ActivityType, Lifecycle, Properties, StageKind } from "@/lib/crm/types";
+import type { Label, RichText, TaskPriority } from "@/lib/database.types";
 import { toLocalDay } from "@/lib/dates";
-import { dueDateLabel } from "@/lib/format";
+import { dueDateLabel, relativeTime } from "@/lib/format";
 import { taskHref } from "@/lib/links";
+import { richTextToPlain } from "@/lib/richtext";
 import { createClient } from "@/lib/supabase/client";
 import { factOf, PLAN } from "@/lib/support/account";
 import { cn } from "@/lib/utils";
@@ -50,7 +51,10 @@ type Card = {
   /** The status, stage or kind. */
   state?: { name: string; color?: string; tone?: Tone };
   done?: boolean;
-  person?: string | null;
+  people?: string[];
+  /** What it says, in short. */
+  text?: string;
+  types?: Label[];
   priority?: TaskPriority;
   /** A task's due date, or when a deal should close. */
   day?: { text: string; late: boolean } | null;
@@ -58,6 +62,34 @@ type Card = {
   /** How far a deal has come: which of how many stages. */
   steps?: { at: number; of: number };
 };
+const short = (text: string | null | undefined) => text?.replace(/\s+/g, " ").trim().slice(0, 300) || undefined;
+const only = (id: string | null) => (id ? [id] : []);
+
+/** What happened last with a record of the CRM, and what's to be done next. */
+async function newsOf(column: "deal_id" | "contact_id" | "company_id", id: string): Promise<NonNullable<Card["details"]>> {
+  const activities = () => createClient().from("crm_activities").select("type, subject, happened_at, due_date").eq(column, id);
+  const [last, next] = await Promise.all([
+    activities().neq("type", "task").lte("happened_at", new Date().toISOString()).order("happened_at", { ascending: false }).limit(1).maybeSingle(),
+    activities().eq("type", "task").is("done_at", null).order("due_date", { ascending: true, nullsFirst: false }).limit(1).maybeSingle(),
+  ]);
+  const l = last.data as unknown as { type: ActivityType; happened_at: string } | null;
+  const n = next.data as unknown as { subject: string | null; due_date: string | null } | null;
+  const due = n && dueDateLabel(n.due_date);
+  return [
+    ...(l ? [{ Icon: History, label: "Last activity", text: `${ACTIVITY[l.type]} ${relativeTime(l.happened_at)}` }] : []),
+    ...(n ? [{ Icon: ListTodo, label: "Next follow-up", text: `${n.subject || "Follow-up"}${due ? `, due ${due.text.replace(/^To/, "to")}` : ""}` }] : []),
+  ];
+}
+
+/** The deals still open with a contact or company. */
+async function openDeals(column: "contact_id" | "company_id", id: string): Promise<NonNullable<Card["details"]>> {
+  const { data } = await createClient().from("crm_deals").select("amount, stage:crm_stages!inner(kind)").eq(column, id).eq("stage.kind", "open");
+  const deals = (data ?? []) as unknown as { amount: number | null }[];
+  if (deals.length === 0) return [];
+  const sum = deals.reduce((all, d) => all + (d.amount ?? 0), 0);
+  return [{ Icon: CircleDollarSign, label: "Open deals", text: `${deals.length} open ${deals.length === 1 ? "deal" : "deals"}${sum > 0 ? `, ${money(sum)}` : ""}` }];
+}
+
 /** The details that are filled in. Only a plain domain becomes a link. */
 const details = (c: { email?: string | null; phone: string | null; domain?: string | null; place?: string }): Card["details"] => [
   ...(c.email ? [{ Icon: Mail, label: "Email", text: c.email, href: `mailto:${c.email}` }] : []),
@@ -73,14 +105,16 @@ async function fetchCard({ kind, id }: Pick<AppLink, "kind" | "id">): Promise<Ca
   if (kind === "task") {
     const { data } = await db
       .from("tasks")
-      .select("title, due_date, priority, assignee_id, status:task_statuses(name, category, color), project:projects(name)")
+      .select("title, description, due_date, priority, task_assignees(user_id, assigned_at), task_labels(labels(id, name, color)), status:task_statuses(name, category, color), project:projects(name)")
       .eq("id", id)
       .maybeSingle();
     const t = data as unknown as {
       title: string;
+      description: RichText;
       due_date: string | null;
       priority: TaskPriority;
-      assignee_id: string | null;
+      task_assignees: { user_id: string; assigned_at: string }[];
+      task_labels: { labels: Label | null }[];
       status: { name: string; category: string; color: string | null } | null;
       project: { name: string } | null;
     } | null;
@@ -92,22 +126,26 @@ async function fetchCard({ kind, id }: Pick<AppLink, "kind" | "id">): Promise<Ca
       note: t.project?.name ?? "",
       state: t.status ? { name: t.status.name, color: t.status.color ?? undefined } : undefined,
       done,
-      person: t.assignee_id,
+      text: short(richTextToPlain(t.description)),
+      types: t.task_labels.flatMap((x) => x.labels ?? []),
+      people: [...t.task_assignees].sort((a, b) => a.assigned_at.localeCompare(b.assigned_at)).map((a) => a.user_id),
       priority: t.priority,
       day: due && { text: `Due ${due.text.replace(/^To/, "to")}`, late: due.overdue && !done },
     };
   }
   if (kind === "deals") {
-    const { data } = await db
+    const [{ data }, news] = await Promise.all([db
       .from("crm_deals")
-      .select("name, amount, owner_id, close_date, stage:crm_stages(id, name, kind, position, pipeline:crm_pipelines(stages:crm_stages(id, name, kind, position))), company:crm_companies(name)")
+      .select("name, amount, description, owner_id, close_date, stage:crm_stages(id, name, kind, position, pipeline:crm_pipelines(stages:crm_stages(id, name, kind, position))), company:crm_companies(name), contact:crm_contacts(name)")
       .eq("id", id)
-      .maybeSingle();
+      .maybeSingle(), newsOf("deal_id", id)]);
     const d = data as unknown as {
       name: string;
       amount: number | null;
       owner_id: string | null;
       close_date: string | null;
+      description: string | null;
+      contact: { name: string } | null;
       stage: (Stage & { pipeline: { stages: Stage[] } | null }) | null;
       company: { name: string } | null;
     } | null;
@@ -119,7 +157,9 @@ async function fetchCard({ kind, id }: Pick<AppLink, "kind" | "id">): Promise<Ca
       title: d.name,
       note: d.company && d.company.name !== d.name ? d.company.name : "",
       state: stage ? { name: stage.name, tone: stageTone(stage, stages) } : undefined,
-      person: d.owner_id,
+      text: short(d.description),
+      details: [...(d.contact ? [{ Icon: Contact, label: "Contact", text: d.contact.name }] : []), ...news],
+      people: only(d.owner_id),
       amount: d.amount,
       day: d.close_date && stage?.kind === "open" ? { text: `Closes ${format(toLocalDay(d.close_date), "MMM d")}`, late: toLocalDay(d.close_date) < new Date(new Date().toDateString()) } : null,
       steps: stage && stage.kind !== "lost" && open.length > 1
@@ -128,9 +168,10 @@ async function fetchCard({ kind, id }: Pick<AppLink, "kind" | "id">): Promise<Ca
     };
   }
   if (kind === "companies") {
-    const { data } = await db.from("crm_companies").select("name, domain, phone, city, state, industry, lifecycle, owner_id, getrepair").eq("id", id).maybeSingle();
+    const [{ data }, deals, news] = await Promise.all([db.from("crm_companies").select("name, description, domain, phone, city, state, industry, lifecycle, owner_id, getrepair").eq("id", id).maybeSingle(), openDeals("company_id", id), newsOf("company_id", id)]);
     const c = data as unknown as {
       name: string;
+      description: string | null;
       domain: string | null;
       phone: string | null;
       city: string | null;
@@ -146,14 +187,16 @@ async function fetchCard({ kind, id }: Pick<AppLink, "kind" | "id">): Promise<Ca
       title: c.name,
       note: join(c.industry, plan && (/\bplan$/i.test(plan) ? plan : `${plan} plan`)) || "Company",
       state: kindOf(c.lifecycle),
-      details: details({ phone: c.phone, domain: c.domain, place: join(c.city, c.state) }),
-      person: c.owner_id,
+      text: short(c.description),
+      details: [...details({ phone: c.phone, domain: c.domain, place: join(c.city, c.state) })!, ...deals, ...news],
+      people: only(c.owner_id),
     };
   }
   if (kind === "contacts") {
-    const { data } = await db.from("crm_contacts").select("name, job_title, email, phone, lifecycle, owner_id, company:crm_companies(name)").eq("id", id).maybeSingle();
+    const [{ data }, deals, news] = await Promise.all([db.from("crm_contacts").select("name, description, job_title, email, phone, lifecycle, owner_id, company:crm_companies(name)").eq("id", id).maybeSingle(), openDeals("contact_id", id), newsOf("contact_id", id)]);
     const c = data as unknown as {
       name: string;
+      description: string | null;
       job_title: string | null;
       email: string | null;
       phone: string | null;
@@ -168,8 +211,9 @@ async function fetchCard({ kind, id }: Pick<AppLink, "kind" | "id">): Promise<Ca
       note: join(c.job_title, c.company?.name) || (lead ? LEAD : RECORD.contacts).label,
       lead,
       state: kindOf(c.lifecycle),
-      details: details({ email: c.email, phone: c.phone }),
-      person: c.owner_id,
+      text: short(c.description),
+      details: [...details({ email: c.email, phone: c.phone })!, ...deals, ...news],
+      people: only(c.owner_id),
     };
   }
   const { data: doc } = await db.from("docs").select("title, excerpt").eq("id", id).maybeSingle();
@@ -183,8 +227,8 @@ export function LinkCards({ body, web = true }: { body: string; web?: boolean })
   const { origin } = window.location;
   return (
     <>
-      {appLinks(body, origin, activeSlug).map((l) => <RecordCard key={l.id} link={l} />)}
-      {web && webLinks(body, origin).map((href) => <WebCard key={href} href={href} />)}
+      {appLinks(body, activeSlug).map((l) => <RecordCard key={l.id} link={l} />)}
+      {web && webLinks(body, origin, activeSlug).map((href) => <WebCard key={href} href={href} />)}
     </>
   );
 }
@@ -202,7 +246,7 @@ function RecordCard({ link }: { link: AppLink }) {
   if (!card) return null;
   const { Icon, tone, label } = card.lead ? LEAD : RECORD[link.kind];
   const { state, steps, day, priority } = card;
-  const facts = state || day || card.person || card.amount != null || (priority && priority !== "none");
+  const facts = state || day || card.people?.length || card.amount != null || (priority && priority !== "none");
   return (
     <div
       data-record
@@ -221,6 +265,12 @@ function RecordCard({ link }: { link: AppLink }) {
         </span>
         {card.amount != null && <span className="shrink-0 text-sm font-semibold tabular-nums">{money(card.amount)}</span>}
       </span>
+      {(card.text || !!card.types?.length) && (
+        <span className="block space-y-2 px-3 pb-3">
+          {card.text && <span className="line-clamp-3 text-[13px] leading-relaxed text-secondary-foreground [overflow-wrap:anywhere]">{card.text}</span>}
+          {!!card.types?.length && <span className="flex flex-wrap gap-1.5">{card.types.map((t) => <LabelChip key={t.id} label={t} />)}</span>}
+        </span>
+      )}
       {!!card.details?.length && (
         <span className="flex flex-wrap gap-x-4 gap-y-1 px-3 pb-3 text-xs">
           {card.details.map(({ Icon, label, text, href }) => (
@@ -267,18 +317,18 @@ function RecordCard({ link }: { link: AppLink }) {
               <CalendarDays className="size-3.5" /> {day.text}
             </span>
           )}
-          {card.person && <Person id={card.person} />}
+          {!!card.people?.length && <People ids={card.people} />}
         </span>
       )}
     </div>
   );
 }
 
-function Person({ id }: { id: string }) {
+function People({ ids: [id, ...more] }: { ids: string[] }) {
   const { nameOf } = useChat();
   return (
-    <span className="ml-auto inline-flex min-w-0 items-center gap-1.5 text-secondary-foreground">
-      <Face id={id} dot={false} /> <span className="truncate">{nameOf(id)}</span>
+    <span title={[id, ...more].map(nameOf).join(", ")} className="ml-auto inline-flex min-w-0 items-center gap-1.5 text-secondary-foreground">
+      <Face id={id} dot={false} /> <span className="truncate">{nameOf(id)}</span>{more.length > 0 && ` +${more.length}`}
     </span>
   );
 }
