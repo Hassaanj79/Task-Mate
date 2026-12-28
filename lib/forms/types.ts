@@ -91,6 +91,9 @@ export type AutomationRun = {
   created_at: string;
 };
 
+/** What a test run did. `example`: with made-up answers. `matches`: its conditions hold for them. */
+export type AutomationTest = { ok: boolean; did: string[]; example: boolean; matches: boolean };
+
 /** A question as the person filling it in gets it. */
 export type ShownQuestion = {
   id: string;
@@ -180,6 +183,7 @@ export type FormTables = {
   form_submissions: { Row: FormSubmission; Insert: Record<string, never>; Update: Record<string, never> };
 };
 export type FormFunctions = {
+  test_form_automation: { Args: { p_automation: string; p_only_me: boolean }; Returns: AutomationTest };
   get_form: { Args: { p_token: string }; Returns: ShownForm };
   submit_form: {
     Args: { p_token: string; p_id: string; p_answers: Record<string, AnswerValue> };

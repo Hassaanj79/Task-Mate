@@ -1,6 +1,6 @@
 import { deliverNews } from "@/lib/push/ping";
 import { createClient } from "@/lib/supabase/client";
-import type { AutomationDraft, AutomationRun, Form, FormAccess, FormAutomation, FormFolder, FormMember, FormRole, FormSubmission } from "@/lib/forms/types";
+import type { AutomationDraft, AutomationRun, AutomationTest, Form, FormAccess, FormAutomation, FormFolder, FormMember, FormRole, FormSubmission } from "@/lib/forms/types";
 
 // Forms are read and changed straight from the browser: the database's rules
 // (migrations 0040 and 0042) decide who may.
@@ -148,5 +148,14 @@ export async function fetchRuns(automationId: string): Promise<AutomationRun[]> 
     .order("created_at", { ascending: false })
     .limit(50);
   if (error) throw error;
+  return data;
+}
+
+/** Migration 0068. */
+export async function testAutomation(id: string, onlyMe: boolean): Promise<AutomationTest | { error: string }> {
+  const { data, error } = await createClient().rpc("test_form_automation", { p_automation: id, p_only_me: onlyMe });
+  if (error?.code === "PGRST202") return { error: "Test runs aren't set up yet. Migration 0068 needs to be applied." };
+  if (error) return { error: words(error)! };
+  deliverNews();
   return data;
 }

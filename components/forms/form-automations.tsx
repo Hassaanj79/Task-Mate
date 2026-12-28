@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, History, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, History, Pencil, Play, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { listClass } from "@/components/app/section";
 import { useChat } from "@/components/chat/chat-context";
@@ -24,7 +24,7 @@ import { chatKeys, fetchChannelMembers, fetchChannels } from "@/lib/chat/api";
 import { decode } from "@/lib/chat/text";
 import { PRIORITIES } from "@/lib/constants";
 import { relativeTime } from "@/lib/format";
-import { deleteAutomation, fetchAutomations, fetchRuns, formKeys, saveAutomation, switchAutomation } from "@/lib/forms/api";
+import { deleteAutomation, fetchAutomations, fetchRuns, formKeys, saveAutomation, switchAutomation, testAutomation } from "@/lib/forms/api";
 import {
   ACTIONS,
   BLANK,
@@ -43,6 +43,7 @@ import {
   type AutomationAction,
   type AutomationDraft,
   type AutomationRule,
+  type AutomationTest,
   type Form,
   type FormAutomation,
   type RuleOp,
@@ -71,6 +72,7 @@ export function FormAutomations({ form, writable }: { form: Form; writable: bool
   const list = useQuery({ queryKey: formKeys.automations(form.id), queryFn: () => fetchAutomations(form.id) });
   const [open, setOpen] = useState<Open | null>(null);
   const [history, setHistory] = useState<FormAutomation | null>(null);
+  const [testing, setTesting] = useState<FormAutomation | null>(null);
   const [deleting, setDeleting] = useState<FormAutomation | null>(null);
   const [busy, setBusy] = useState(false);
   const reload = () => qc.invalidateQueries({ queryKey: formKeys.automations(form.id) });
@@ -126,6 +128,7 @@ export function FormAutomations({ form, writable }: { form: Form; writable: bool
               <Button variant="ghost" size="icon-sm" aria-label={`History of ${a.name}`} title="History" onClick={() => setHistory(a)}><History /></Button>
               {writable && (
                 <>
+                  <Button variant="ghost" size="icon-sm" aria-label={`Test ${a.name}`} title="Test run" onClick={() => setTesting(a)}><Play /></Button>
                   <Button variant="ghost" size="icon-sm" aria-label={`Change ${a.name}`} title="Change" onClick={() => edit(a)}><Pencil /></Button>
                   <Button variant="ghost" size="icon-sm" aria-label={`Delete ${a.name}`} title="Delete" onClick={() => setDeleting(a)}><Trash2 /></Button>
                 </>
@@ -136,6 +139,7 @@ export function FormAutomations({ form, writable }: { form: Form; writable: bool
       )}
       {open && <Editor form={form} questions={questions} tokens={tokens} open={open} onClose={() => setOpen(null)} onSaved={reload} />}
       {history && <Runs automation={history} onClose={() => setHistory(null)} />}
+      {testing && <TestRun automation={testing} onClose={() => setTesting(null)} />}
       {deleting && (
         <ConfirmDelete
           title={`Delete the automation ${deleting.name}?`}
@@ -399,6 +403,54 @@ function Text({ value, tokens, onChange }: { value: string; tokens: Token[]; onC
         ))}
       </div>
     </div>
+  );
+}
+
+function TestRun({ automation: a, onClose }: { automation: FormAutomation; onClose: () => void }) {
+  const { nameOf } = useChat();
+  const [onlyMe, setOnlyMe] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<AutomationTest | null>(null);
+  const tells = a.actions.some((x) => (x.type === "chat" && (x.everyone || x.people.length > 0)) || x.type === "notify");
+  async function run() {
+    setBusy(true);
+    const res = await testAutomation(a.id, onlyMe).catch(() => ({ error: "Couldn't reach the server." }));
+    setBusy(false);
+    if ("error" in res) return void toast.error(res.error);
+    setResult(res);
+  }
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Test {a.name}</DialogTitle>
+          <DialogDescription>
+            Chat messages and notifications really go out, marked as a test. No task is changed. It uses the newest response, or example answers when there is none yet.
+          </DialogDescription>
+        </DialogHeader>
+        {tells && (
+          <label className="flex items-center gap-2 text-sm">
+            <Switch checked={onlyMe} disabled={busy} onCheckedChange={setOnlyMe} /> Tag and notify only me
+          </label>
+        )}
+        {result && (
+          <div role="status" className="space-y-2 rounded-lg border bg-card p-3 text-[13px]">
+            <p className="flex items-center gap-2 font-medium">
+              {result.ok ? "It worked" : <Pill tone="warn">Had a problem</Pill>}
+              <span className="font-normal text-muted-foreground">{result.example ? "with example answers" : "with the newest response"}</span>
+            </p>
+            <ul className="list-disc space-y-0.5 pl-4">
+              {result.did.map((text, i) => <li key={i} className="first-letter:uppercase">{decode(text, nameOf)}</li>)}
+            </ul>
+            {!result.matches && <p className="text-warning">These answers don&apos;t meet the conditions, so a real response like this wouldn&apos;t start it.</p>}
+          </div>
+        )}
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onClose}>Close</Button>
+          <Button type="button" disabled={busy} onClick={() => void run()}>{busy ? "Running…" : result ? "Run again" : "Run the test"}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
