@@ -1,4 +1,5 @@
-import type { CustomField, FieldType, TaskPriority } from "@/lib/database.types";
+import { PRIORITIES } from "@/lib/constants";
+import type { CustomField, FieldType, Label, TaskPriority } from "@/lib/database.types";
 
 /** What an answer fills in. "answer" is a question of the form's own. */
 export type QuestionTarget =
@@ -58,8 +59,35 @@ export type FormSubmission = {
   id: string;
   form_id: string;
   task_id: string | null;
-  answers: { label: string; value: string }[];
+  /** `id` is the question's, since migration 0067. */
+  answers: { id?: string; label: string; value: string }[];
   user_id: string | null;
+  created_at: string;
+};
+
+export type RuleOp = "is" | "is_not" | "contains" | "not_contains" | "more" | "less" | "answered" | "not_answered";
+export type AutomationRule = { question: string; op: RuleOp; value: string };
+export type AutomationAction =
+  | { type: "chat"; channel: string; people: string[]; everyone: boolean; text: string }
+  | { type: "notify"; people: string[]; text: string }
+  | { type: "assign"; people: string[] }
+  | { type: "status" | "priority" | "label"; value: string }
+  | { type: "due"; days: number | null };
+/** What happens by itself when a response comes in (migration 0067). */
+export type AutomationDraft = {
+  name: string;
+  enabled: boolean;
+  conditions: { match: "all" | "any"; rules: AutomationRule[] };
+  actions: AutomationAction[];
+};
+export type FormAutomation = AutomationDraft & { id: string; form_id: string; run_as: string | null; created_at: string };
+export type AutomationRun = {
+  id: string;
+  automation_id: string;
+  submission_id: string;
+  task_id: string | null;
+  ok: boolean;
+  text: string;
   created_at: string;
 };
 
@@ -115,7 +143,33 @@ export function questionTarget(q: Question, fields: CustomField[]) {
   return PROPERTIES.find((p) => p.to === q.to)?.name ?? null;
 }
 
+/** A question as people see it. */
+export function shownQuestion(q: Question, fields: CustomField[], labels: Label[]): ShownQuestion {
+  const field = fields.find((f) => f.id === q.field_id);
+  return {
+    ...q,
+    type:
+      q.to === "field"
+        ? (field?.type ?? "text")
+        : q.to === "answer"
+          ? (q.kind ?? "text")
+          : (PROPERTIES.find((p) => p.to === q.to)?.type ?? "text"),
+    options:
+      q.to === "priority"
+        ? PRIORITIES.filter((p) => p.value !== "none").map((p) => ({ id: p.value, name: p.label }))
+        : q.to === "label"
+          ? labels.map((l) => ({ id: l.id, name: l.name }))
+          : (field?.options ?? []),
+  };
+}
+
 export type FormTables = {
+  form_automations: {
+    Row: FormAutomation;
+    Insert: AutomationDraft & { form_id: string };
+    Update: Partial<AutomationDraft>;
+  };
+  form_automation_runs: { Row: AutomationRun; Insert: Record<string, never>; Update: Record<string, never> };
   forms: {
     Row: Form;
     Insert: Pick<Form, "org_id" | "project_id" | "title"> & Partial<Form>;

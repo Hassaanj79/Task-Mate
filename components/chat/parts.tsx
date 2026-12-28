@@ -1,9 +1,9 @@
 "use client";
 
-import { ChevronLeft, Hash, Lock } from "lucide-react";
+import { ChevronLeft, Hash, Lock, Zap } from "lucide-react";
 import { ChatLink, useChat } from "@/components/chat/chat-context";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import type { MyChannel } from "@/lib/chat/types";
+import type { Message, MyChannel } from "@/lib/chat/types";
 import { initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -26,6 +26,16 @@ export function Face({ id, className, dot = true }: { id: string | null; classNa
           className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full border-2 border-card bg-success"
         />
       )}
+    </span>
+  );
+}
+
+/** Who wrote a message, or a sign that it came by itself. */
+export function AuthorFace({ m, className, dot }: { m: Pick<Message, "author_id" | "sender">; className?: string; dot?: boolean }) {
+  if (!m.sender) return <Face id={m.author_id} className={className} dot={dot} />;
+  return (
+    <span className={cn("inline-flex size-5 shrink-0 items-center justify-center rounded-[28%] bg-accent text-accent-foreground", className)}>
+      <Zap aria-hidden className="size-1/2" />
     </span>
   );
 }

@@ -1,6 +1,6 @@
 import { deliverNews } from "@/lib/push/ping";
 import { createClient } from "@/lib/supabase/client";
-import type { Form, FormAccess, FormFolder, FormMember, FormRole, FormSubmission } from "@/lib/forms/types";
+import type { AutomationDraft, AutomationRun, Form, FormAccess, FormAutomation, FormFolder, FormMember, FormRole, FormSubmission } from "@/lib/forms/types";
 
 // Forms are read and changed straight from the browser: the database's rules
 // (migrations 0040 and 0042) decide who may.
@@ -14,6 +14,8 @@ export const formKeys = {
   members: (id: string) => ["form", id, "members"] as const,
   one: (id: string) => ["form", id] as const,
   answers: (id: string) => ["form", id, "answers"] as const,
+  automations: (id: string) => ["form", id, "automations"] as const,
+  runs: (automationId: string) => ["form-automation-runs", automationId] as const,
 };
 
 /** A table or column isn't there: the migrations haven't been applied. */
@@ -111,4 +113,40 @@ export async function updateForm(id: string, patch: Partial<Form>): Promise<stri
 export async function deleteForm(id: string): Promise<string | null> {
   const { data, error } = await createClient().from("forms").delete().eq("id", id).select("id");
   return error ? error.message : data.length ? null : "You can't delete this form.";
+}
+
+/** null before migration 0067. */
+export async function fetchAutomations(formId: string): Promise<FormAutomation[] | null> {
+  const { data, error } = await createClient().from("form_automations").select("*").eq("form_id", formId).order("created_at");
+  if (notSetUp(error?.code)) return null;
+  if (error) throw error;
+  return data;
+}
+
+/** An error in words, or null. */
+export async function saveAutomation(formId: string, id: string | null, draft: AutomationDraft): Promise<string | null> {
+  const table = createClient().from("form_automations");
+  const { data, error } = await (id ? table.update(draft).eq("id", id) : table.insert({ form_id: formId, ...draft })).select("id");
+  return words(error) ?? (data?.length ? null : "You can't change this form.");
+}
+
+export async function switchAutomation(id: string, enabled: boolean): Promise<string | null> {
+  const { data, error } = await createClient().from("form_automations").update({ enabled }).eq("id", id).select("id");
+  return words(error) ?? (data?.length ? null : "You can't change this form.");
+}
+
+export async function deleteAutomation(id: string): Promise<string | null> {
+  const { data, error } = await createClient().from("form_automations").delete().eq("id", id).select("id");
+  return words(error) ?? (data?.length ? null : "You can't change this form.");
+}
+
+export async function fetchRuns(automationId: string): Promise<AutomationRun[]> {
+  const { data, error } = await createClient()
+    .from("form_automation_runs")
+    .select("*")
+    .eq("automation_id", automationId)
+    .order("created_at", { ascending: false })
+    .limit(50);
+  if (error) throw error;
+  return data;
 }

@@ -10,7 +10,7 @@ import { Reactions } from "@/components/chat/reactions";
 import { EmojiPicker } from "@/components/chat/emoji-picker";
 import { Files } from "@/components/chat/files";
 import { MessageText } from "@/components/chat/message-text";
-import { Face, ICON_BUTTON } from "@/components/chat/parts";
+import { AuthorFace, ICON_BUTTON } from "@/components/chat/parts";
 import { PollCard } from "@/components/chat/poll";
 import { Button } from "@/components/ui/button";
 import {
@@ -67,7 +67,7 @@ export const MessageItem = memo(function MessageItem({
   if (m.kind === "system")
     return (
       <p data-message={m.id} className="px-6 py-1.5 text-center text-xs text-muted-foreground">
-        <span className="font-medium text-secondary-foreground">{nameOf(m.author_id)}</span> {decode(m.body, nameOf)}
+        <span className="font-medium text-secondary-foreground">{m.sender ?? nameOf(m.author_id)}</span> {decode(m.body, nameOf)}
       </p>
     );
 
@@ -94,14 +94,14 @@ export const MessageItem = memo(function MessageItem({
   return (
     <article
       data-message={m.id}
-      aria-label={`${nameOf(m.author_id)}, ${fullTime(m.created_at)}`}
+      aria-label={`${m.sender ?? nameOf(m.author_id)}, ${fullTime(m.created_at)}`}
       className={cn("group/message flex gap-2.5 px-3 py-px md:px-5", own && "flex-row-reverse", first && "mt-3.5")}
     >
-      {!own && <div className="w-8 shrink-0">{first && <Face id={m.author_id} className="size-8 text-xs" />}</div>}
+      {!own && <div className="w-8 shrink-0">{first && <AuthorFace m={m} className="size-8 text-xs" />}</div>}
       <div className={cn("flex min-w-0 flex-col", own ? "items-end" : "items-start", editing ? "flex-1" : "max-w-[min(38rem,88%)]")}>
         {first && (
           <p className="mb-1 flex max-w-full items-baseline gap-2 px-0.5">
-            {own ? <span className="sr-only">You</span> : <span className="truncate text-[13px] font-semibold">{nameOf(m.author_id)}</span>}
+            {own ? <span className="sr-only">You</span> : <span className="truncate text-[13px] font-semibold">{m.sender ?? nameOf(m.author_id)}</span>}
             {time}
           </p>
         )}

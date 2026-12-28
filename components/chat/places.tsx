@@ -11,7 +11,7 @@ import { ChatNav } from "@/components/chat/chat-nav";
 import { Waiting } from "@/components/chat/conversation";
 import { NewChannel, NewDirectMessage } from "@/components/chat/new-dialogs";
 import { ScheduledList } from "@/components/chat/scheduled";
-import { Back, Centered, Face, lastChannelKey, UnreadBadge } from "@/components/chat/parts";
+import { AuthorFace, Back, Centered, lastChannelKey, UnreadBadge } from "@/components/chat/parts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { callChat, chatKeys, fetchChannels, fetchMessagesById } from "@/lib/chat/api";
@@ -174,10 +174,10 @@ export function Threads() {
             return (
               <li key={t.thread_id}>
                 <ChatLink href={`${base}/${t.channel_id}?thread=${t.thread_id}`} className="flex gap-3 px-4 py-3 hover:bg-secondary/50">
-                  <Face id={m.author_id} className="mt-0.5 size-8 text-xs" />
+                  <AuthorFace m={m} className="mt-0.5 size-8 text-xs" />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline gap-2 text-[13px]">
-                      <span className="truncate font-semibold">{nameOf(m.author_id)}</span>
+                      <span className="truncate font-semibold">{m.sender ?? nameOf(m.author_id)}</span>
                       {channel && <span className="truncate text-xs text-muted-foreground">{channel.kind === "dm" ? "Direct message" : `#${titleOf(channel)}`}</span>}
                       <span className="ml-auto shrink-0 text-xs text-muted-foreground">{whenOf(t.last_reply_at)}</span>
                     </span>
@@ -259,10 +259,10 @@ export function SearchMessages() {
                 href={`${base}/${m.channel_id}?${m.thread_id ? `thread=${m.thread_id}&` : ""}m=${m.id}`}
                 className="flex gap-3 px-4 py-3 hover:bg-secondary/50"
               >
-                <Face id={m.author_id} className="mt-0.5 size-8 text-xs" />
+                <AuthorFace m={m} className="mt-0.5 size-8 text-xs" />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-baseline gap-2 text-[13px]">
-                    <span className="truncate font-semibold">{nameOf(m.author_id)}</span>
+                    <span className="truncate font-semibold">{m.sender ?? nameOf(m.author_id)}</span>
                     <span className="truncate text-xs text-muted-foreground">{whereOf(m.channel_id)}</span>
                     <span className="ml-auto shrink-0 text-xs text-muted-foreground">{whenOf(m.created_at)}</span>
                   </span>

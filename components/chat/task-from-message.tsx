@@ -32,7 +32,7 @@ export function TaskFromMessage({ message: m, canReply, onClose }: { message: Me
   return (
     <NewTask
       text={decode(m.body, nameOf)}
-      source={`From ${nameOf(m.author_id)} in chat: ${window.location.origin}${base}/${m.channel_id}?${m.thread_id ? `thread=${m.thread_id}&` : ""}m=${m.id}`}
+      source={`From ${m.sender ?? nameOf(m.author_id)} in chat: ${window.location.origin}${base}/${m.channel_id}?${m.thread_id ? `thread=${m.thread_id}&` : ""}m=${m.id}`}
       about="The message and a link to it go in the description."
       projectId={channels.find((c) => c.id === m.channel_id)?.project_id}
       tell={

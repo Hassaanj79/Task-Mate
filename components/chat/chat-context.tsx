@@ -146,7 +146,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       const channel = channels?.find((c) => c.id === channelId);
       // Of another workspace, or a conversation that started this moment.
       if (!m || m.deleted_at || (channels && !channel && p.why !== "dm")) return;
-      const from = nameOf(m.author_id);
+      const from = m.sender ?? nameOf(m.author_id);
       const title = !channel || channel.kind === "dm" ? from : `${from} in #${titleOf(channel)}`;
       const said = decode(m.body, nameOf).slice(0, 160);
       const text = m.poll ? `Poll: ${said}` : said || (m.files[0]?.seconds ? "Sent a voice message" : "Sent a file");

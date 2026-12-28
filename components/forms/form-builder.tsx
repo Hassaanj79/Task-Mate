@@ -33,6 +33,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { EmptyState } from "@/components/app/empty-state";
 import { QuestionInput } from "@/components/forms/form-fields";
 import { FormAnswers } from "@/components/forms/form-answers";
+import { FormAutomations } from "@/components/forms/form-automations";
 import { ShareForm } from "@/components/forms/share-form";
 import { NewField } from "@/components/project/manage-fields";
 import { useProject } from "@/components/project/project-context";
@@ -47,9 +48,9 @@ import {
   newQuestion,
   PROPERTIES,
   questionTarget,
+  shownQuestion,
   type Form,
   type Question,
-  type ShownQuestion,
 } from "@/lib/forms/types";
 import { fetchFields, fetchLabels, fetchStatuses, qk } from "@/lib/queries";
 import { canConfigureOrg } from "@/lib/rbac";
@@ -183,6 +184,7 @@ function Builder({ initial }: { initial: OpenForm }) {
       </TabsContent>
       <TabsContent value="settings" className="min-h-0 flex-1 overflow-y-auto">
         <Settings form={form} writable={writable} change={change} />
+        <FormAutomations form={form} writable={writable} />
       </TabsContent>
       <TabsContent value="answers" className="min-h-0 flex-1 overflow-y-auto">
         <FormAnswers form={form} />
@@ -380,25 +382,6 @@ function Add({
   );
 }
 
-/** The question as people will see it, for the example in its card. */
-function shown(q: Question, field: CustomField | undefined, labels: TaskLabel[]): ShownQuestion {
-  return {
-    ...q,
-    type:
-      q.to === "field"
-        ? (field?.type ?? "text")
-        : q.to === "answer"
-          ? (q.kind ?? "text")
-          : (PROPERTIES.find((p) => p.to === q.to)?.type ?? "text"),
-    options:
-      q.to === "priority"
-        ? PRIORITIES.filter((p) => p.value !== "none").map((p) => ({ id: p.value, name: p.label }))
-        : q.to === "label"
-          ? labels.map((l) => ({ id: l.id, name: l.name }))
-          : (field?.options ?? []),
-  };
-}
-
 function QuestionCard({
   question: q,
   fields,
@@ -474,7 +457,7 @@ function QuestionCard({
       {target ? (
         <div inert className="opacity-70">
           <QuestionInput
-            question={{ ...shown(q, fields.find((f) => f.id === q.field_id), labels), id: `example-${q.id}` }}
+            question={{ ...shownQuestion(q, fields, labels), id: `example-${q.id}` }}
             value={undefined}
             disabled
           />

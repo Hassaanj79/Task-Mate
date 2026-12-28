@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Pin, PinOff } from "lucide-react";
 import { toast } from "sonner";
 import { ChatLink, useChat } from "@/components/chat/chat-context";
-import { Face, ICON_BUTTON } from "@/components/chat/parts";
+import { AuthorFace, ICON_BUTTON } from "@/components/chat/parts";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { callChat, chatKeys, fetchPins } from "@/lib/chat/api";
 import { whenOf } from "@/lib/chat/show";
@@ -35,10 +35,10 @@ export function Pins({ channelId, canWrite }: { channelId: string; canWrite: boo
                 onClick={() => setOpen(false)}
                 className="flex gap-3 py-3 pr-11 pl-4 hover:bg-muted"
               >
-                <Face id={m.author_id} dot={false} className="mt-0.5 size-7 text-[11px]" />
+                <AuthorFace m={m} dot={false} className="mt-0.5 size-7 text-[11px]" />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-baseline gap-2">
-                    <span className="truncate text-[13px] font-semibold">{nameOf(m.author_id)}</span>
+                    <span className="truncate text-[13px] font-semibold">{m.sender ?? nameOf(m.author_id)}</span>
                     <span className="shrink-0 text-xs text-muted-foreground">{whenOf(m.created_at)}</span>
                   </span>
                   <span className="line-clamp-3 text-[13px] break-words text-secondary-foreground">

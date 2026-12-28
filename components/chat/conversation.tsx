@@ -266,7 +266,7 @@ export function Conversation({
                   <MessageItem
                     m={m}
                     first={
-                      day || isNew || last.kind !== "text" || last.author_id !== m.author_id || last.id === threadId ||
+                      day || isNew || last.kind !== "text" || last.author_id !== m.author_id || last.sender !== m.sender || last.id === threadId ||
                       Date.parse(m.created_at) - Date.parse(last.created_at) > SAME_TIME
                     }
                     marked={marked === m.id}

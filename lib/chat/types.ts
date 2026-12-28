@@ -75,6 +75,8 @@ type MessageRow = {
   /** From here on: missing before migration 0045. */
   pinned_at?: string | null;
   pinned_by?: string | null;
+  /** The form that sent it, when no person did (migration 0067). */
+  sender?: string | null;
 };
 export type Message = MessageRow & { files: ChatFile[]; reactions: Reaction[]; poll?: Poll | null };
 
