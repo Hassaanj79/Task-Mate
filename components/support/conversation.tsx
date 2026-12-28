@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlarmClock, Ban, ChevronLeft, CircleCheck, Hand, Info, MailCheck, Merge, MoreHorizontal, RotateCcw, SquareCheckBig, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -31,10 +32,11 @@ import { listen, type Live } from "@/lib/chat/live";
 import { dayOf, whenOf } from "@/lib/chat/show";
 import { decode } from "@/lib/chat/text";
 import { canConfigureOrg } from "@/lib/rbac";
+import { deliverNews } from "@/lib/push/ping";
 import { callSupport, fetchConversation, removeSupportFiles, supportKeys, type OpenConversation } from "@/lib/support/api";
 import { ends, forAnyone } from "@/lib/support/macros";
 import { workOn } from "@/lib/support/here";
-import type { Status } from "@/lib/support/types";
+import type { Status, SupportMessage } from "@/lib/support/types";
 import { cn } from "@/lib/utils";
 
 type Sending = Draft & { id: string; created_at: string; failed: string | null };
@@ -105,6 +107,7 @@ function Loaded({ open, onBack, onDone, onTag, onOpen }: { open: OpenConversatio
   /** What a new macro begins with. */
   const [macro, setMacro] = useState<string | null>(null);
   const [info, setInfo] = useState(false);
+  const wanted = useSearchParams().get("m");
   const area = useRef<HTMLElement>(null);
   const live = useRef<Live | null>(null);
 
@@ -190,6 +193,21 @@ function Loaded({ open, onBack, onDone, onTag, onOpen }: { open: OpenConversatio
     setSending((l) => l.filter((x) => x.id !== item.id));
   }
 
+  async function react(m: SupportMessage, emoji: string) {
+    const on = !m.reactions?.some((r) => r.user_id === me && r.emoji === emoji);
+    const key = supportKeys.conversation(orgId, c.id);
+    const put = (reactions: SupportMessage["reactions"]) =>
+      qc.setQueryData<OpenConversation | null>(key, (o) => o && { ...o, messages: o.messages.map((x) => (x.id === m.id ? { ...x, reactions } : x)) });
+    await qc.cancelQueries({ queryKey: key });
+    put(on ? [...(m.reactions ?? []), { user_id: me, emoji }] : m.reactions?.filter((r) => r.user_id !== me || r.emoji !== emoji));
+    const { error } = await callSupport("react_to_support", { p_message: m.id, p_emoji: emoji, p_on: on });
+    if (error) {
+      put(m.reactions);
+      toast.error(error);
+    } else if (on) deliverNews();
+    void qc.invalidateQueries({ queryKey: key });
+  }
+
   async function act(work: Promise<{ error: string | null }>, said?: string) {
     const { error } = await work;
     if (error) toast.error(error);
@@ -271,7 +289,7 @@ function Loaded({ open, onBack, onDone, onTag, onOpen }: { open: OpenConversatio
           </DropdownMenu>
         </header>
 
-        <Thread count={messages.length + waiting.length} writes={writes}>
+        <Thread count={messages.length + waiting.length} writes={writes} wanted={wanted}>
           {messages.length >= 500 && <p className="py-2 text-center text-xs text-muted-foreground">Only the last 500 messages are shown.</p>}
           {messages.map((m, i) => {
             const before = messages[i - 1];
@@ -279,7 +297,7 @@ function Loaded({ open, onBack, onDone, onTag, onOpen }: { open: OpenConversatio
             return (
               <Fragment key={m.id}>
                 {newDay && <p className="py-2 text-center text-xs font-medium text-muted-foreground">{dayOf(m.created_at)}</p>}
-                {m.kind === "event" ? <Event m={m} /> : <Message m={m} visitor={{ id: visitor.id, name }} first={newDay || before.kind !== m.kind || before.author_id !== m.author_id} seen={m.id === lastSeen} onSave={m.kind === "team" && m.body ? () => setMacro(forAnyone(m.body, visitor.name)) : undefined} />}
+                {m.kind === "event" ? <Event m={m} /> : <Message m={m} visitor={{ id: visitor.id, name }} first={newDay || before.kind !== m.kind || before.author_id !== m.author_id} seen={m.id === lastSeen} found={m.id === wanted} onReact={m.reactions ? (emoji) => void react(m, emoji) : undefined} onSave={m.kind === "team" && m.body ? () => setMacro(forAnyone(m.body, visitor.name)) : undefined} />}
               </Fragment>
             );
           })}
@@ -367,7 +385,7 @@ function Loaded({ open, onBack, onDone, onTag, onOpen }: { open: OpenConversatio
 }
 
 /** Keeps to the newest message, unless someone scrolled up to read. */
-function Thread({ count, writes, children }: { count: number; writes: boolean; children: React.ReactNode }) {
+function Thread({ count, writes, wanted, children }: { count: number; writes: boolean; /** The message to begin at. */ wanted: string | null; children: React.ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const inside = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
@@ -375,6 +393,12 @@ function Thread({ count, writes, children }: { count: number; writes: boolean; c
     const el = box.current;
     if (el && atEnd.current) el.scrollTop = el.scrollHeight;
   }, []);
+  useLayoutEffect(() => {
+    const el = wanted && inside.current?.querySelector(`[data-message="${CSS.escape(wanted)}"]`);
+    if (!el) return;
+    atEnd.current = false;
+    el.scrollIntoView({ block: "center" });
+  }, [wanted]);
   useLayoutEffect(down, [count, writes, down]);
   useEffect(() => {
     // Pictures come in later and push things down.

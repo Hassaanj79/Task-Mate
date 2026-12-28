@@ -3,7 +3,7 @@ import { words } from "@/lib/chat/api";
 import { sizeOf } from "@/lib/support/visitor";
 import { INVOICE, INVOICES, type InvoiceList } from "@/lib/crm/invoice-list";
 import type { Lifecycle, Properties, StageKind } from "@/lib/crm/types";
-import type { Conversation, Counts, InboxRow, Priority, Macro, Site, SupportFile, SupportFunctions, SupportMessage, SupportTask, TaskView, View, Visitor } from "@/lib/support/types";
+import type { Conversation, Counts, InboxRow, MentionKind, Priority, Macro, Site, SupportFile, SupportFunctions, SupportMention, SupportMessage, SupportTask, TaskView, View, Visitor } from "@/lib/support/types";
 
 // Support, for the team: read and changed straight from the browser. The
 // database's rules and functions (migration 0046) decide who may.
@@ -15,6 +15,7 @@ export const supportKeys = {
   conversation: (orgId: string, id: string) => ["support", orgId, "conversation", id] as const,
   /** For the CRM: of a contact or a company. */
   about: (orgId: string, who: string) => ["support", orgId, "about", who] as const,
+  mentions: (orgId: string, what: MentionKind | "new") => ["support", orgId, "mentions", what] as const,
   invoices: (orgId: string, company: string) => ["support-invoices", orgId, company] as const,
   tasks: (orgId: string, what: string) => ["support", orgId, "tasks", what] as const,
   /** Set up once, and seldom changed: not read again with every message. */
@@ -118,9 +119,13 @@ const VISITOR = "id, org_id, site_id, live, external_id, name, email, email_ok, 
 export async function fetchConversation(id: string): Promise<OpenConversation | null> {
   if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) return null;
   const db = createClient();
+  const read = (columns: string) =>
+    db.from("support_messages").select(columns).eq("conversation_id", id).order("seq", { ascending: false }).limit(500);
   const [c, m] = await Promise.all([
     db.from("support_conversations").select("*").eq("id", id).maybeSingle(),
-    db.from("support_messages").select("*").eq("conversation_id", id).order("seq", { ascending: false }).limit(500),
+    // Until migration 0062 is applied there are no reactions.
+    read("*, reactions:support_reactions(user_id, emoji)").order("created_at", { referencedTable: "support_reactions" })
+      .then((r) => (r.error?.code === "PGRST200" ? read("*") : r)),
   ]);
   if (c.error || m.error) throw c.error ?? m.error;
   if (!c.data) {
@@ -143,7 +148,7 @@ export async function fetchConversation(id: string): Promise<OpenConversation | 
     ]);
     if (found.data) contact = { ...(found.data as unknown as SupportContact), deals: (deals.data ?? []) as unknown as SupportContact["deals"] };
   }
-  return { conversation: c.data, visitor, contact, messages: (m.data as SupportMessage[]).reverse(), chats: await chats };
+  return { conversation: c.data, visitor, contact, messages: (m.data as unknown as SupportMessage[]).reverse(), chats: await chats };
 }
 
 export type RecordChat = Pick<Conversation, "id" | "status" | "assignee_id" | "rating" | "last_text" | "last_from" | "last_message_at" | "created_at"> & {
@@ -185,6 +190,21 @@ export async function fetchTaskChats(taskId: string): Promise<{ id: string; name
   if (error) return [];
   const rows = data as unknown as { conversation: { id: string; visitor: Pick<Visitor, "name" | "email"> } | null }[];
   return rows.flatMap(({ conversation: c }) => (c ? [{ id: c.id, name: c.visitor.name?.trim() || c.visitor.email || "A visitor" }] : []));
+}
+
+const missing = (code: string | undefined) => code === "PGRST202" || code === "42883";
+/** null before migration 0062. */
+export async function fetchMentions(orgId: string, what: MentionKind, before: string | null): Promise<SupportMention[] | null> {
+  const { data, error } = await createClient().rpc("support_mentions", { p_org: orgId, p_what: what, p_before: before });
+  if (missing(error?.code)) return null;
+  if (error) throw error;
+  return data;
+}
+export async function fetchNewMentions(orgId: string): Promise<number | null> {
+  const { data, error } = await createClient().rpc("support_mentions_new", { p_org: orgId });
+  if (missing(error?.code)) return null;
+  if (error) throw error;
+  return data;
 }
 
 export async function fetchSites(orgId: string): Promise<Site[]> {

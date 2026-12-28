@@ -12,6 +12,7 @@ import { MessageText } from "@/components/chat/message-text";
 import { TaskFromMessage } from "@/components/chat/task-from-message";
 import { ConfirmDelete } from "@/components/crm/confirm";
 import { Skeleton } from "@/components/ui/skeleton";
+import { deliverNews } from "@/lib/push/ping";
 import { callChat, chatKeys, fetchMessage, removeChatFiles } from "@/lib/chat/api";
 import { backToLatest, loadAround, loadLatest, loadMore, put, type Stretch } from "@/lib/chat/cache";
 import { discard, retry, useOutbox } from "@/lib/chat/outbox";
@@ -189,7 +190,7 @@ export function Conversation({
         : m.reactions.filter((r) => r.user_id !== me || r.emoji !== emoji);
       put(qc, [{ ...m, reactions }]);
       const res = await callChat("react_to_chat_message", { p_message: m.id, p_emoji: emoji, p_on: on });
-      if (!res.error) return;
+      if (!res.error) return on ? deliverNews() : undefined;
       toast.error(res.error);
       put(qc, [m]);
     },

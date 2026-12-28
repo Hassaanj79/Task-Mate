@@ -3,10 +3,10 @@ import { notificationTarget, type ChatNote } from "@/lib/links";
 // What a notification says outside the app: on a phone, on the desktop, in a
 // message at the edge of the screen. Kinds are those people can turn off.
 
-export type PushKind = "assigned" | "mentions" | "messages" | "updates";
+export type PushKind = "assigned" | "mentions" | "messages" | "reactions" | "updates";
 
 export const kindOf = (type: string): PushKind =>
-  type === "assigned" ? "assigned" : type === "mention" ? "mentions" : type === "support" ? "messages" : "updates";
+  type === "assigned" ? "assigned" : type === "mention" ? "mentions" : type === "support" ? "messages" : type === "reaction" ? "reactions" : "updates";
 
 export type News = { title: string; body: string; url: string; tag: string };
 
@@ -28,6 +28,7 @@ export function newsOf(slug: string, n: { id: string; type: string; actor: strin
   }
   if (n.type === "mention")
     return { title: `${n.actor ?? "Someone"} mentioned you`, body: [subject, said].filter(Boolean).join(": "), url: href, tag: n.id };
+  if (n.type === "reaction") return { title: `${n.actor ?? "Someone"} ${said} ${subject}`, body: "", url: href, tag: `reaction-${n.id}` };
   const what = said.replace(/[\s:]+$/, "") || "Something changed";
   return { title: n.actor ? `${n.actor} ${what}` : what, body: subject, url: href, tag: n.id };
 }

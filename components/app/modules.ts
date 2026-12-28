@@ -4,6 +4,7 @@ import {
   Archive,
   BarChart3,
   AlarmClock,
+  AtSign,
   BookOpen,
   Building2,
   CircleCheck,
@@ -90,7 +91,7 @@ export function useModules(): (MenuItem & { module: Module })[] {
 /** What the left panel lists for a module. */
 export function useModuleMenu(module: Module): MenuSection[] {
   const { activeSlug, role, counts, projects } = useShell();
-  const support = useSupport().counts;
+  const { counts: support, mentions } = useSupport();
   const base = `/${activeSlug}`;
   const admin = canManageMembers(role);
   const item = (label: string, path: string, icon: LucideIcon, more?: Partial<MenuItem>): MenuItem => ({
@@ -134,6 +135,7 @@ export function useModuleMenu(module: Module): MenuSection[] {
           item("Team inbox", "/support/unassigned", UserRoundX, { count: support?.unassigned }),
           item("Snoozed", "/support/snoozed", AlarmClock, { count: support?.snoozed }),
           item("Closed", "/support/closed", CircleCheck),
+          item("Mentions and reactions", "/support/mentions", AtSign, { count: Math.min(mentions, 99) }),
           item("Tasks", "/support/tasks", CheckSquare),
         ],
       },

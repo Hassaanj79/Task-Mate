@@ -7,6 +7,7 @@ import { NotReady } from "@/components/crm/not-ready";
 import { Articles } from "@/components/support/articles";
 import { Inbox, VIEWS } from "@/components/support/inbox";
 import { Macros } from "@/components/support/macros";
+import { Mentions } from "@/components/support/mentions";
 import { SupportReports } from "@/components/support/reports";
 import { SupportTasks } from "@/components/support/tasks";
 import { Workflows } from "@/components/support/workflows";
@@ -25,6 +26,7 @@ export function SupportScreen() {
   // Their address when they were saved replies.
   if (place === "macros" || place === "replies") return <Macros />;
   if (place === "reports") return <SupportReports />;
+  if (place === "mentions") return <Mentions />;
   if (place === "tasks") return <SupportTasks />;
   if (place === "workflows") return <Workflows />;
   const view = place in VIEWS ? (place as keyof typeof VIEWS) : "open";

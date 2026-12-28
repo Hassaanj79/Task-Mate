@@ -22,7 +22,7 @@ export function ScreenSkeleton({ place: { path, search }, inner }: { place: Plac
   let body: React.ReactNode;
   if (module === "crm") body = <CrmBody path={path} section={id} record={!!sub} list={search.get("view") === "list"} />;
   else if (module === "chat") body = <Chat />;
-  else if (module === "support" && !["articles", "replies", "reports"].includes(id)) body = <Conversations />;
+  else if (module === "support" && !["articles", "replies", "reports", "mentions"].includes(id)) body = <Conversations />;
   else if (module === "settings") body = <Form path={path} />;
   else if (project) body = sub === "board" ? <Board /> : sub === "calendar" ? <Grid /> : <Rows />;
   else if (area === "") body = <Dashboard header={<HomeHeader path={path} />} />;

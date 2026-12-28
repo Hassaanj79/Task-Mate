@@ -1,4 +1,5 @@
 import type { StatusCategory, TaskPriority, TaskType } from "@/lib/database.types";
+import type { Reaction } from "@/lib/chat/types";
 import type { EmailChoices } from "@/lib/email/hours";
 
 // Support: the chat on a website and the inbox behind it (migration 0046).
@@ -119,7 +120,26 @@ export type Conversation = {
   created_at: string;
 };
 export type SupportFile = { path: string; name: string; size: number; mime: string; width?: number; height?: number };
+export type MentionKind = "all" | "mentions" | "reactions";
+/** Someone of the team mentioned this person, or reacted to what they wrote. */
+export type SupportMention = {
+  kind: "mention" | "reaction";
+  at: string;
+  actor_id: string | null;
+  emoji: string | null;
+  source: "support" | "chat";
+  /** The conversation, or the channel. */
+  place_id: string;
+  /** What it's called; null for a direct message. */
+  place: string | null;
+  thread_id: string | null;
+  message_id: string;
+  note: boolean;
+  body: string;
+};
 export type SupportMessage = {
+  /** Of the team, for the team. Not there before migration 0062. */
+  reactions?: Reaction[];
   id: string;
   seq: number;
   conversation_id: string;
@@ -308,6 +328,7 @@ export type SupportTables = {
   support_conversations: Table<Conversation>;
   support_merged: Table<{ id: string; into_id: string; org_id: string; merged_by: string | null; merged_at: string }>;
   support_tasks: Table<{ conversation_id: string; task_id: string; org_id: string; created_by: string | null; created_at: string }>;
+  support_reactions: Table<Reaction & { message_id: string; org_id: string; created_at: string }>;
   support_messages: Table<SupportMessage & { org_id: string; mentions: string[] }>;
 };
 
@@ -385,6 +406,11 @@ export type SupportFunctions = {
   merge_support: { Args: { p_conversation: string; p_others: string[] }; Returns: string };
   link_support_task: { Args: { p_conversation: string; p_task: string }; Returns: undefined };
   unlink_support_task: { Args: { p_conversation: string; p_task: string }; Returns: undefined };
+  react_to_support: { Args: { p_message: string; p_emoji: string; p_on: boolean }; Returns: undefined };
+  support_mentions: { Args: { p_org: string; p_what?: MentionKind; p_before?: string | null }; Returns: SupportMention[] };
+  support_mentions_new: { Args: { p_org: string }; Returns: number };
+  /** Returns when they looked before. */
+  look_at_support_mentions: { Args: { p_org: string }; Returns: string };
   support_task_list: { Args: { p_org: string; p_conversation?: string | null; p_view?: TaskView }; Returns: SupportTask[] };
   support_of_pushes: { Args: { p_ids: number[] }; Returns: { id: number; conversation_id: string; name: string }[] };
 };

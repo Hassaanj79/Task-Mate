@@ -51,17 +51,18 @@ function vapid(site: string | null) {
 export function pushesFor(mine: PushItem[]): News[] {
   const all = mine.map((i) => {
     const { chat, task = null, ...rest } = i.about;
-    return chat
+    // A reaction is about a message, but isn't one.
+    return chat && i.type === "chat"
       ? chatNews(i.slug, {
           actor: i.actor ?? "Someone",
           why: i.why,
           body: i.body ?? "",
           chat: { ...chat, thread_id: chat.thread_id ?? null },
         })
-      : newsOf(i.slug, { id: String(i.id), type: i.type, actor: i.actor, body: i.body, about: { ...rest, task } });
+      : newsOf(i.slug, { id: String(i.id), type: i.type, actor: i.actor, body: i.body, about: { ...rest, task, chat: chat && { ...chat, thread_id: chat.thread_id ?? null } } });
   });
   if (all.length <= SEPARATE) return all;
-  const chat = mine.every((i) => i.about.chat);
+  const chat = mine.every((i) => i.type === "chat");
   return [
     {
       title: `${all.length} new ${chat ? "messages" : "notifications"}`,

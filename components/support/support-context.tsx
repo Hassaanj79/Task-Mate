@@ -5,11 +5,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useShell } from "@/components/app/shell-context";
 import { listen } from "@/lib/chat/live";
 import { canWrite } from "@/lib/rbac";
-import { fetchCounts, supportKeys } from "@/lib/support/api";
+import { fetchCounts, fetchNewMentions, supportKeys } from "@/lib/support/api";
 import { stayOnline } from "@/lib/support/here";
 import type { Counts } from "@/lib/support/types";
 
-type SupportValue = { orgId: string; base: string; /** Before migration 0046, false. */ setUp: boolean; loading: boolean; counts: Counts | null; refresh: () => void };
+type SupportValue = { orgId: string; base: string; /** Before migration 0046, false. */ setUp: boolean; loading: boolean; counts: Counts | null; /** New mentions and reactions. */ mentions: number; refresh: () => void };
 const Ctx = createContext<SupportValue | null>(null);
 export function useSupport() {
   const v = useContext(Ctx);
@@ -31,6 +31,13 @@ export function SupportProvider({ children }: { children: React.ReactNode }) {
     refetchOnWindowFocus: true,
   });
   const on = !!counts.data;
+  const mentions = useQuery({
+    queryKey: supportKeys.mentions(orgId, "new"),
+    queryFn: () => fetchNewMentions(orgId),
+    enabled: on,
+    refetchInterval: (q) => (q.state.data === null ? false : 60_000),
+    refetchOnWindowFocus: true,
+  }).data ?? 0;
 
   useEffect(() => {
     if (!on) return;
@@ -55,9 +62,10 @@ export function SupportProvider({ children }: { children: React.ReactNode }) {
       setUp: counts.data !== null,
       loading: may && counts.isPending,
       counts: counts.data ?? null,
+      mentions,
       refresh: () => void qc.invalidateQueries({ queryKey: supportKeys.all(orgId) }),
     }),
-    [orgId, activeSlug, counts.data, counts.isPending, may, qc],
+    [orgId, activeSlug, counts.data, counts.isPending, mentions, may, qc],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

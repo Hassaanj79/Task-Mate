@@ -67,8 +67,9 @@ export function DeviceNotifications() {
 }
 
 const KINDS: { kind: PushKind; title: string; text: string }[] = [
-  { kind: "messages", title: "Messages", text: "Direct messages, replies in your threads, and channels you want every message of." },
-  { kind: "mentions", title: "Mentions", text: "When someone tags you in chat, a comment, a document or a CRM note." },
+  { kind: "messages", title: "Messages", text: "Direct messages, every message in your channels, replies in your threads, and customers in Support. The bell at the top of a channel changes it for that one." },
+  { kind: "mentions", title: "Mentions", text: "When someone tags you in chat, a support note, a comment, a document or a CRM note." },
+  { kind: "reactions", title: "Reactions", text: "When a teammate reacts to something you wrote in chat or Support." },
   { kind: "assigned", title: "Assigned to you", text: "Tasks, deals, companies, contacts and follow-ups." },
   { kind: "updates", title: "Everything else", text: "Workflows, comments on your documents, new form answers and what's shared with you." },
 ];

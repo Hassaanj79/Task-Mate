@@ -61,6 +61,8 @@ export function Inbox({ view }: { view: Exclude<View, "all"> }) {
 
   const go = useCallback((next: { c?: string | null; tag?: string | null }, replace = false) => {
     const now = new URLSearchParams(window.location.search);
+    // The message someone came for is in the one they leave.
+    if ("c" in next) now.delete("m");
     for (const [key, value] of Object.entries(next)) {
       if (value) now.set(key, value);
       else now.delete(key);

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { LinkCards } from "@/components/chat/cards";
 import { useChat } from "@/components/chat/chat-context";
 import { ChatInput } from "@/components/chat/composer";
+import { Reactions } from "@/components/chat/reactions";
 import { EmojiPicker } from "@/components/chat/emoji-picker";
 import { Files } from "@/components/chat/files";
 import { MessageText } from "@/components/chat/message-text";
@@ -230,7 +231,7 @@ export const MessageItem = memo(function MessageItem({
             </div>
           )}
         </div>
-        {m.reactions.length > 0 && <Reactions m={m} canWrite={canWrite} onReact={actions.onReact} />}
+        {m.reactions.length > 0 && <Reactions reactions={m.reactions} canWrite={canWrite} onReact={(emoji) => actions.onReact(m, emoji)} />}
         {actions.onReply && m.reply_count > 0 && (
           <button
             type="button"
@@ -250,32 +251,6 @@ export const MessageItem = memo(function MessageItem({
     </article>
   );
 });
-
-function Reactions({ m, canWrite, onReact }: { m: Message; canWrite: boolean; onReact: MessageActions["onReact"] }) {
-  const { me, nameOf } = useChat();
-  const by = new Map<string, string[]>();
-  for (const r of m.reactions) by.set(r.emoji, [...(by.get(r.emoji) ?? []), r.user_id]);
-  return (
-    <div className="mt-1 flex flex-wrap gap-1">
-      {[...by].map(([emoji, who]) => (
-        <button
-          key={emoji}
-          type="button"
-          disabled={!canWrite}
-          aria-pressed={who.includes(me)}
-          title={who.map((id) => (id === me ? "You" : nameOf(id))).join(", ")}
-          onClick={() => onReact(m, emoji)}
-          className={cn(
-            "flex h-7 items-center gap-1 rounded-full border bg-card px-2 text-xs font-semibold tabular-nums transition enabled:hover:border-border-strong enabled:active:scale-95",
-            who.includes(me) && "border-primary/50 bg-accent text-accent-foreground",
-          )}
-        >
-          <span className="text-base leading-none">{emoji}</span> {who.length}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 function EditBox({ m, taggable, onClose }: { m: Message; taggable: string[]; onClose: () => void }) {
   const { nameOf, people } = useChat();
