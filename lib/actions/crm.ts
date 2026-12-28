@@ -7,6 +7,7 @@ import { check, run, type Result } from "@/lib/crm/action";
 import { UUID } from "@/lib/api/service";
 import * as schema from "@/lib/crm/schemas";
 import { tasksOf } from "@/lib/crm/record-tasks";
+import * as products from "@/lib/crm/products";
 import * as crm from "@/lib/crm/service";
 import { crmSession } from "@/lib/crm/session";
 import { tell, type CrmContext } from "@/lib/email/crm-emails";
@@ -120,6 +121,11 @@ export async function searchAll(orgSlug: string, q: string) {
   });
 }
 
+/** What a deal sells, for lists that don't show it. */
+export async function productsInDeal(orgSlug: string, id: string) {
+  return run(orgSlug, async (ctx) => (await products.productsOfDeal(ctx, id)) ?? []);
+}
+
 /** What the side panel shows. */
 export async function peek(orgSlug: string, kind: "company" | "contact" | "deal", id: string) {
   return run(orgSlug, async (ctx) => {
@@ -172,6 +178,20 @@ export async function savePipeline(
 
 export async function deletePipeline(orgSlug: string, id: string): Promise<Result<unknown>> {
   const result = await run(orgSlug, (ctx) => crm.deletePipeline(ctx, id));
+  refresh();
+  return result;
+}
+
+// ---- Products. The database lets only admins change them. ----
+
+export async function saveProduct(orgSlug: string, id: string | null, input: unknown): Promise<Result<{ id: string }>> {
+  const result = await run(orgSlug, (ctx) => products.saveProduct(ctx, id, check(schema.productInput, input)));
+  refresh();
+  return result;
+}
+
+export async function deleteProduct(orgSlug: string, id: string): Promise<Result<unknown>> {
+  const result = await run(orgSlug, (ctx) => products.deleteProduct(ctx, id));
   refresh();
   return result;
 }

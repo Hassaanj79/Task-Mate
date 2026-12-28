@@ -149,7 +149,7 @@ const SECTIONS: Record<
     one: "deal",
     search: "Search deals",
     columns: [
-      { key: "stage", label: "Stage", cell: (r) => r.stage && <StageSelect id={r.id} stage={r.stage} /> },
+      { key: "stage", label: "Stage", cell: (r) => r.stage && <StageSelect id={r.id} deal={{ stage: r.stage, properties: r.properties ?? {} }} /> },
       {
         key: "amount",
         label: "Amount",

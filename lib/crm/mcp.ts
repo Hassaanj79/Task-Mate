@@ -6,6 +6,7 @@ import * as schema from "@/lib/crm/schemas";
 import { listWorkflows } from "@/lib/crm/automation";
 import { performanceInput, reportDef } from "@/lib/crm/build-schemas";
 import { getPerformance, getReport, listReports, runReport } from "@/lib/crm/reports";
+import { listProducts } from "@/lib/crm/products";
 import { linkTask, unlink } from "@/lib/crm/links";
 import { tasksOf } from "@/lib/crm/record-tasks";
 import * as crm from "@/lib/crm/service";
@@ -142,11 +143,14 @@ export function addCrmTools(tool: AddTool, ctx: ApiContext) {
     { id, ...schema.contactPatch.shape },
     ({ id, ...a }) => crm.updateContact(ctx, id, a),
   );
+  tool("read", "list_products", "What the workspace sells, with prices in USD. Put them in a deal with create_deal or update_deal.", {}, () =>
+    listProducts(ctx),
+  );
   tool("write", "create_deal", "Add a deal.", schema.dealInput.shape, (a) => crm.createDeal(ctx, a));
   tool(
     "write",
     "update_deal",
-    "Change a deal, or move it to another stage. Only the fields you send are changed.",
+    "Change a deal, or move it to another stage. Only the fields you send are changed. Winning it needs its Stripe link and at least one product: ask the person for them, never make them up.",
     { id, ...schema.dealPatch.shape },
     ({ id, ...a }) => crm.updateDeal(ctx, id, a),
   );

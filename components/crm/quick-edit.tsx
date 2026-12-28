@@ -16,6 +16,7 @@ import {
 } from "@/components/crm/fields";
 import { Badge, InlineSelect, LifecyclePill, StagePill } from "@/components/crm/parts";
 import { RecordDialog } from "@/components/crm/record-dialog";
+import { asksToWin, WinDialog } from "@/components/crm/win-dialog";
 import { shortDay } from "@/components/reports/format";
 import { Button } from "@/components/ui/button";
 import { saveRecord } from "@/lib/actions/crm";
@@ -91,16 +92,26 @@ export function LifecycleSelect({
   );
 }
 
-export function StageSelect({ id, stage, onSaved }: One & { stage: Stage }) {
+export function StageSelect({ id, deal, onSaved }: One & { deal: Pick<Deal, "stage" | "properties" | "products"> }) {
   const { pipelines } = useCrm();
-  const [busy, save] = useSave("deal", id, onSaved);
+  const { stage } = deal;
+  const [winning, setWinning] = useState<Stage | null>(null);
+  const [busy, save] = useSave("deal", id, () => {
+    setWinning(null);
+    onSaved?.();
+  });
   return (
+    <>
     <InlineSelect
       label="Stage"
       value={stage.id}
       disabled={busy}
       options={pipelines.flatMap((p) => p.stages.map((s) => ({ value: s.id, label: s.name, group: p.name })))}
-      onChange={(next) => save({ stage: next })}
+      onChange={(next) => {
+        const to = pipelines.flatMap((p) => p.stages).find((s) => s.id === next);
+        if (to && asksToWin(deal, to)) setWinning(to);
+        else save({ stage: next });
+      }}
       className="rounded-full hover:brightness-95"
     >
       <StagePill
@@ -108,6 +119,16 @@ export function StageSelect({ id, stage, onSaved }: One & { stage: Stage }) {
         stages={pipelines.find((p) => p.stages.some((s) => s.id === stage.id))?.stages ?? []}
       />
     </InlineSelect>
+      {winning && (
+        <WinDialog
+          deal={{ ...deal, id }}
+          stage={winning}
+          busy={busy}
+          onClose={() => setWinning(null)}
+          onMove={(won) => save({ stage: winning.id, ...won })}
+        />
+      )}
+    </>
   );
 }
 
@@ -180,7 +201,7 @@ function Row({
 
   let content: React.ReactNode;
   if (field.type === "owner") content = <OwnerSelect kind={kind} id={record.id} owner={record.owner} onSaved={onSaved} />;
-  else if (field.type === "stage") content = <StageSelect id={record.id} stage={(record as Deal).stage} onSaved={onSaved} />;
+  else if (field.type === "stage") content = <StageSelect id={record.id} deal={record as Deal} onSaved={onSaved} />;
   else if (field.type === "lifecycle")
     content = (
       <LifecycleSelect

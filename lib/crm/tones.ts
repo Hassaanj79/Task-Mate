@@ -55,6 +55,7 @@ export const SETTINGS_TONE: Record<string, Tone> = {
   crm: "green",
   "crm/fields": "blue",
   "crm/home": "orange",
+  "crm/products": "teal",
   "crm/routing": "amber",
   "crm/workflows": "pink",
   labels: "orange",

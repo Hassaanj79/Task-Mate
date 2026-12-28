@@ -7,6 +7,7 @@ import { Globe, Mail, Maximize2, Phone } from "lucide-react";
 import { ActivityComposer, ActivityItem } from "@/components/crm/activities";
 import { useCrm } from "@/components/crm/crm-context";
 import type { FormKind, FormRecord } from "@/components/crm/fields";
+import { DealProductsCard } from "@/components/crm/deal-products";
 import { Badge } from "@/components/crm/parts";
 import { AccountTop } from "@/components/crm/getrepair-account";
 import { EditableDetails, LifecycleSelect, phoneLink, StageSelect, webLink } from "@/components/crm/quick-edit";
@@ -109,7 +110,7 @@ function Peek({ kind, id, onClose }: Target & { onClose: () => void }) {
             <SheetDescription className="sr-only">Details of this {kind}.</SheetDescription>
             <div className="mt-1">
               {kind === "deal" ? (
-                <StageSelect id={id} stage={(record as Deal).stage} onSaved={reload} />
+                <StageSelect id={id} deal={record as Deal} onSaved={reload} />
               ) : (
                 <LifecycleSelect kind={kind} id={id} value={(record as Company).lifecycle} onSaved={reload} />
               )}
@@ -133,6 +134,9 @@ function Peek({ kind, id, onClose }: Target & { onClose: () => void }) {
       <div className="space-y-5 p-5">
         {kind === "company" && <AccountTop facts={(record as Company).getrepair} />}
         <EditableDetails kind={kind} record={record} onSaved={reload} />
+        {kind === "deal" && (record as Deal).products && (
+          <DealProductsCard plain id={id} products={(record as Deal).products!} onChanged={reload} />
+        )}
         {tasks && <RecordTasksCard plain kind={kind} record={record} tasks={tasks} onChanged={reload} />}
         {who && <RecordChats plain who={who} />}
         <ActivityComposer about={about} onDone={reload} />

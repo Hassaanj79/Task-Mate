@@ -78,6 +78,8 @@ export type CrmDeal = Common & {
   close_date: string | null;
   description: string | null;
   lost_reason: string | null;
+  /** Since migration 0064. */
+  products?: DealProduct[] | null;
   company_id: string | null;
   contact_id: string | null;
   properties: Properties;
@@ -130,7 +132,7 @@ export type CrmField = {
 export type CrmChange = {
   id: number;
   org_id: string;
-  entity: "company" | "contact" | "deal" | "activity" | "pipeline" | "stage" | "field" | "route" | "workflow" | "home";
+  entity: "company" | "contact" | "deal" | "activity" | "pipeline" | "stage" | "field" | "route" | "workflow" | "home" | "product";
   record_id: string;
   label: string | null;
   action: "created" | "updated" | "deleted";
@@ -310,6 +312,14 @@ export type CrmInvoice = {
   updated_at: string;
 };
 
+// ---- Migration 0064 ----
+
+export type Billing = "once" | "month" | "year";
+export type Product = { id: string; name: string; price: number; billing: Billing };
+type CrmProduct = Product & { org_id: string; created_at: string; updated_at: string };
+/** A product as it was sold: the list can change afterwards. */
+export type DealProduct = { product_id: string; name: string; billing: Billing; quantity: number; price: number };
+
 // The database fills in or checks whatever an insert leaves out.
 type Table<T> = { Row: T; Insert: Partial<T>; Update: Partial<T> };
 
@@ -332,6 +342,7 @@ export type CrmTables = {
   crm_homes: Table<CrmHome>;
   crm_links: Table<CrmLink>;
   crm_invoices: Table<CrmInvoice>;
+  crm_products: Table<CrmProduct>;
   crm_targets: Table<CrmTarget>;
   crm_availability: Table<CrmAvailability>;
 };

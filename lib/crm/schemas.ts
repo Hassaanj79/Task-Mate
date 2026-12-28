@@ -67,18 +67,35 @@ const contactFields = {
   hubspot_id,
 };
 
+const price = z.number().min(0).max(999_999_999).multipleOf(0.01);
+const dealProduct = z.strictObject({
+  product: z.string().min(1).max(200).describe("Name or id of a product, from the workspace's list."),
+  quantity: z.number().int().min(1).max(99_999).default(1),
+  price: price.optional().describe("In USD, each. Default: the price on the list."),
+});
+export type DealProductInput = z.infer<typeof dealProduct>;
+export const productInput = z.strictObject({
+  name: z.string().trim().min(1).max(200),
+  price,
+  billing: z.enum(["once", "month", "year"]),
+});
+export type ProductInput = z.infer<typeof productInput>;
+
 const dealFields = {
   name: z.string().trim().min(1).max(300),
   pipeline: z.string().min(1).describe("Pipeline name or id. Default: the first one."),
-  stage: z.string().min(1).describe("Stage name or id. Default: the pipeline's first."),
+  stage: z.string().min(1).describe("Stage name or id. Default: the pipeline's first. A won stage needs `stripe_url` in properties and at least one product."),
   amount: z.number().min(0).max(999_999_999_999).nullable(),
   close_date: day.nullable().describe("When it's expected to close (YYYY-MM-DD)."),
   description,
   lost_reason: text(1000).describe("Only for deals in a lost stage."),
+  products: z.array(dealProduct).max(50).describe("What it sells; a deal needs at least one to be won. Replaces the whole list; the total becomes the amount, unless you send one."),
   company_id: link,
   contact_id: link,
   owner,
-  properties,
+  properties: properties.describe(
+    "Any other fields, by name. Only the ones sent change; null removes one. `stripe_url` is the Stripe link of the sale (https://…stripe.com/…), which a deal needs to be won.",
+  ),
   hubspot_id,
 };
 
@@ -288,7 +305,7 @@ export const listActivitiesInput = z.strictObject({
 });
 export const listChangesInput = z.strictObject({
   record_id: id.optional().describe("Only changes to this company, contact, deal or activity."),
-  entity: z.enum(["company", "contact", "deal", "activity", "pipeline", "stage", "field", "route", "workflow", "home"]).optional(),
+  entity: z.enum(["company", "contact", "deal", "activity", "pipeline", "stage", "field", "route", "workflow", "home", "product"]).optional(),
   person: ownerFilter.describe("Who made the change: member id, email address or \"me\"."),
   ...pageInput.shape,
 });

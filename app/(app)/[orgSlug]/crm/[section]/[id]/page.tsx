@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ListChecks, ListTree, Tags } from "lucide-react";
 import { ToneIcon } from "@/components/app/tone-icon";
 import { ActivityComposer, ActivityItem } from "@/components/crm/activities";
+import { DealProductsCard } from "@/components/crm/deal-products";
 import { ChangeItem } from "@/components/crm/changes";
 import { AccountTop, accountSections } from "@/components/crm/getrepair-account";
 import { Badge, TextLink } from "@/components/crm/parts";
@@ -236,6 +237,9 @@ export default async function RecordPage({
     ...Object.fromEntries(
       related.map((l) => [l.title.toLowerCase(), { title: l.title, body: <Related list={l} /> }]),
     ),
+    ...(loaded.kind === "deal" && loaded.record.products && {
+      products: { title: "Products", body: <DealProductsCard id={record.id} products={loaded.record.products} /> },
+    }),
     ...(tasks && {
       tasks: {
         title: "Tasks",

@@ -5,6 +5,7 @@ import { listMembers, UUID } from "@/lib/api/service";
 import { allFields, canRequire, storedKey, type Field } from "@/lib/crm/fields";
 import { storePhone } from "@/lib/crm/account-view";
 import { gapsIn, nextKind } from "@/lib/crm/standing";
+import { dealProducts, productsOfDeal } from "@/lib/crm/products";
 import { activityNews, recordNews } from "@/lib/crm/news";
 import { dayToTimestamp } from "@/lib/dates";
 import type {
@@ -36,6 +37,7 @@ import type {
   CrmField,
   CrmPipeline,
   CrmStage,
+  DealProduct,
   FieldEntity,
   Lifecycle,
   Properties,
@@ -58,6 +60,8 @@ export function crmError(error: DbError): ApiError {
   }
   if (code === "42501" && message.includes("crm_fields"))
     return new ApiError(403, "forbidden", "Only admins can change fields.");
+  if (code === "42501" && message.includes("crm_products"))
+    return new ApiError(403, "forbidden", "Only admins can change products.");
   if (code === "23503") {
     if (message.includes("still referenced"))
       return invalid("It still has deals in it. Move them first.");
@@ -426,7 +430,7 @@ type CompanyRow = Omit<CrmCompany, "org_id" | "search" | "created_by">;
 type ContactRow = Omit<CrmContact, "org_id" | "search" | "created_by" | "company_id"> & { company: Ref | null };
 type DealRow = Omit<
   CrmDeal,
-  "org_id" | "search" | "created_by" | "company_id" | "contact_id" | "pipeline_id" | "stage_id"
+  "org_id" | "search" | "created_by" | "company_id" | "contact_id" | "pipeline_id" | "stage_id" | "products"
 > & {
   stage: Stage & { pipeline: Ref };
   company: Ref | null;
@@ -466,7 +470,10 @@ const shapeActivity = (s: Shaper, { owner_id, created_by, done_at, ...a }: Activ
 
 export type Company = ReturnType<typeof shapeCompany>;
 export type Contact = ReturnType<typeof shapeContact>;
-export type Deal = ReturnType<typeof shapeDeal>;
+export type Deal = ReturnType<typeof shapeDeal> & {
+  /** Only when it's asked for by itself; null before migration 0064. */
+  products?: DealProduct[] | null;
+};
 export type Activity = ReturnType<typeof shapeActivity>;
 
 type Paged = { limit?: number; offset?: number };
@@ -662,8 +669,14 @@ export const getCompany = async (ctx: ApiContext, id: string) =>
   shapeCompany(await shaper(ctx), await one<CompanyRow>(ctx, "crm_companies", COMPANY, id, "Company"));
 export const getContact = async (ctx: ApiContext, id: string) =>
   shapeContact(await shaper(ctx), await one<ContactRow>(ctx, "crm_contacts", CONTACT, id, "Contact"));
-export const getDeal = async (ctx: ApiContext, id: string) =>
-  shapeDeal(await shaper(ctx), await one<DealRow>(ctx, "crm_deals", DEAL, id, "Deal"));
+export async function getDeal(ctx: ApiContext, id: string): Promise<Deal> {
+  const [s, row, products] = await Promise.all([
+    shaper(ctx),
+    one<DealRow>(ctx, "crm_deals", DEAL, id, "Deal"),
+    productsOfDeal(ctx, id),
+  ]);
+  return { ...shapeDeal(s, row), products };
+}
 export const getActivity = async (ctx: ApiContext, id: string) =>
   shapeActivity(await shaper(ctx), await one<ActivityRow>(ctx, "crm_activities", ACTIVITY, id, "Activity"));
 
@@ -915,14 +928,16 @@ export async function saveCustomer(ctx: ApiContext, input: CustomerInput) {
 
 export async function createDeal(ctx: ApiContext, input: DealInput) {
   requireWrite(ctx);
-  const { owner, properties, pipeline, stage, ...fields } = input;
+  const { owner, properties, pipeline, stage, products, ...fields } = input;
   const owner_id = await ownerId(ctx, owner);
+  const sells = products?.length ? await dealProducts(ctx, products) : null;
   const { id } = ok(
     await ctx.db
       .from("crm_deals")
       .insert({
         org_id: ctx.orgId,
         ...blankToNull(fields),
+        ...(sells && { products: sells.products, amount: fields.amount ?? sells.total }),
         ...(await placeDeal(ctx, { pipeline, stage })),
         properties: mergeProperties({}, properties),
         owner_id,
@@ -938,11 +953,14 @@ export async function createDeal(ctx: ApiContext, input: DealInput) {
 export async function updateDeal(ctx: ApiContext, id: string, input: DealPatch) {
   requireWrite(ctx);
   const before = await getDeal(ctx, id);
-  const { owner, properties, pipeline, stage, ...fields } = input;
+  const { owner, properties, pipeline, stage, products, ...fields } = input;
   const owner_id = await ownerId(ctx, owner);
+  const sells = products && (await dealProducts(ctx, products, before.products ?? []));
   const place = await placeDeal(ctx, { pipeline, stage }, { pipeline_id: before.pipeline.id });
   await changed(ctx, "crm_deals", id, "Deal", {
     ...blankToNull(fields),
+    // Taking the last one out leaves the amount as it is.
+    ...(sells && { products: sells.products, amount: fields.amount ?? sells.total ?? undefined }),
     ...place,
     properties: mergeProperties(before.properties, properties),
     owner_id,

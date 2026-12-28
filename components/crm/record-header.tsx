@@ -8,6 +8,7 @@ import { useCrm } from "@/components/crm/crm-context";
 import type { FormKind, FormRecord } from "@/components/crm/fields";
 import { LoseDialog } from "@/components/crm/lose-dialog";
 import { RecordDialog } from "@/components/crm/record-dialog";
+import { asksToWin, WinDialog, type Won } from "@/components/crm/win-dialog";
 import { Button } from "@/components/ui/button";
 import { deleteRecords, saveRecord } from "@/lib/actions/crm";
 import type { Deal, Stage } from "@/lib/crm/service";
@@ -49,18 +50,21 @@ export function StageBar({ deal }: { deal: Deal }) {
   const { orgSlug, pipelines } = useCrm();
   const [busy, setBusy] = useState(false);
   const [losing, setLosing] = useState<Stage | null>(null);
+  const [winning, setWinning] = useState<Stage | null>(null);
   const stages = pipelines.find((p) => p.id === deal.pipeline.id)?.stages ?? [];
   const now = stages.findIndex((s) => s.id === deal.stage.id);
 
-  async function move(stage: Stage, reason?: string) {
+  async function move(stage: Stage, more: { lost_reason?: string } | Won = {}) {
     setBusy(true);
     const { error } = await saveRecord(orgSlug, "deal", deal.id, {
       stage: stage.id,
-      ...(reason && { lost_reason: reason }),
+      ...more,
     });
     setBusy(false);
     setLosing(null);
+    // What was pasted stays there to put right.
     if (error) toast.error(error);
+    else setWinning(null);
   }
 
   return (
@@ -74,7 +78,7 @@ export function StageBar({ deal }: { deal: Deal }) {
                 type="button"
                 disabled={busy || i === now}
                 aria-current={i === now ? "step" : undefined}
-                onClick={() => (s.kind === "lost" ? setLosing(s) : move(s))}
+                onClick={() => (s.kind === "lost" ? setLosing(s) : asksToWin(deal, s) ? setWinning(s) : move(s))}
                 className={cn(
                   "flex h-8 w-full items-center justify-center gap-1 rounded-lg px-3 text-xs font-medium whitespace-nowrap transition",
                   i === now
@@ -90,7 +94,16 @@ export function StageBar({ deal }: { deal: Deal }) {
         })}
       </ol>
       {losing && (
-        <LoseDialog stage={losing} busy={busy} onClose={() => setLosing(null)} onMove={(reason) => void move(losing, reason)} />
+        <LoseDialog stage={losing} busy={busy} onClose={() => setLosing(null)} onMove={(reason) => void move(losing, reason ? { lost_reason: reason } : {})} />
+      )}
+      {winning && (
+        <WinDialog
+          deal={deal}
+          stage={winning}
+          busy={busy}
+          onClose={() => setWinning(null)}
+          onMove={(won) => void move(winning, won)}
+        />
       )}
     </>
   );

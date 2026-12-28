@@ -26,6 +26,7 @@ import {
   Headset,
   MessageSquareText,
   MessagesSquare,
+  Package,
   Plug,
   Settings,
   SlidersHorizontal,
@@ -166,7 +167,7 @@ export function useModuleMenu(module: Module): MenuSection[] {
           ...(canWrite(role) ? [item("Integrations", "/settings/integrations", Plug)] : []),
         ],
       },
-      ...(admin ? [{ title: "CRM", items: [item("Fields", "/settings/crm/fields", TextCursorInput), item("Pipelines", "/settings/crm", CircleDollarSign, { exact: true }), item("Home page", "/settings/crm/home", Home), item("Lead routing", "/settings/crm/routing", Split), item("Workflows", "/settings/crm/workflows", Workflow)] }] : []),
+      ...(admin ? [{ title: "CRM", items: [item("Fields", "/settings/crm/fields", TextCursorInput), item("Pipelines", "/settings/crm", CircleDollarSign, { exact: true }), item("Products", "/settings/crm/products", Package), item("Home page", "/settings/crm/home", Home), item("Lead routing", "/settings/crm/routing", Split), item("Workflows", "/settings/crm/workflows", Workflow)] }] : []),
       {
         title: "Tasks",
         items: [

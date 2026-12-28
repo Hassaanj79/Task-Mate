@@ -60,6 +60,8 @@ const FIELDS: Record<Exclude<Source, "lead">, QueryField[]> = {
     { key: "days_in_stage", label: "Days in this stage", kind: "days", derived: true },
     { key: "days_to_close", label: "Days from added to closed", kind: "days", derived: true },
     { key: "lost_reason", label: "Lost because", kind: "text" },
+    // Whoever wins the deal puts it in, not a workflow.
+    { key: "p:stripe_url", label: "Stripe link", kind: "text", loose: true, derived: true },
     { key: "name", label: "Name", kind: "text", loose: true },
     { key: "description", label: "Description", kind: "text", loose: true },
     LAST,

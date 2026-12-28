@@ -2,7 +2,7 @@
 
 import { createContext, useContext } from "react";
 import type { Pipeline } from "@/lib/crm/service";
-import type { CrmField } from "@/lib/crm/types";
+import type { CrmField, Product } from "@/lib/crm/types";
 
 export type CrmData = {
   orgSlug: string;
@@ -13,6 +13,8 @@ export type CrmData = {
   pipelines: Pipeline[];
   /** For allFields and shownFields. */
   fields: CrmField[];
+  /** What can be sold; null before migration 0064. */
+  products: Product[] | null;
 };
 
 const Ctx = createContext<CrmData | null>(null);

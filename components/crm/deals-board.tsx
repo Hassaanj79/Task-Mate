@@ -21,6 +21,7 @@ import { Badge } from "@/components/crm/parts";
 import { usePeek } from "@/components/crm/peek";
 import { RecordDialog } from "@/components/crm/record-dialog";
 import { LoseDialog } from "@/components/crm/lose-dialog";
+import { asksToWin, WinDialog, type Won } from "@/components/crm/win-dialog";
 import { Toolbar, useFilters, type Filter, type Preset } from "@/components/crm/toolbar";
 import { Button } from "@/components/ui/button";
 import { shortDay } from "@/components/reports/format";
@@ -81,7 +82,8 @@ export function DealsBoard({
   const [dragging, setDragging] = useState<Deal | null>(null);
   // Where a card was dropped, until the saved data arrives.
   const [moved, setMoved] = useState<{ deal: Deal; to: string } | null>(null);
-  const [losing, setLosing] = useState(false);
+  /** What has to be asked before the move. */
+  const [asking, setAsking] = useState<"lost" | "won" | null>(null);
   // Finished stages start folded up: they hold most deals and need the least attention.
   const [flipped, setFlipped] = useState<Set<string>>(new Set());
   const sensors = useSensors(
@@ -106,14 +108,19 @@ export function DealsBoard({
   const open = shown.filter((c) => c.stage.kind === "open");
   const sum = (of: "count" | "amount") => open.reduce((n, c) => n + (c[of] ?? 0), 0);
 
-  async function move(deal: Deal, to: string, reason?: string) {
-    setLosing(false);
+  async function move(deal: Deal, to: string, more: { lost_reason?: string } | Won = {}) {
+    setAsking(null);
     const { error } = await saveRecord(orgSlug, "deal", deal.id, {
       stage: to,
-      ...(reason && { lost_reason: reason }),
+      ...more,
     });
     setMoved(null);
     if (error) toast.error(error);
+  }
+
+  function stay() {
+    setAsking(null);
+    setMoved(null);
   }
 
   function drop({ active, over }: DragEndEvent) {
@@ -122,7 +129,9 @@ export function DealsBoard({
     if (!over || over.id === deal.stage.id) return;
     const to = String(over.id);
     setMoved({ deal, to });
-    if (columns.find((c) => c.stage.id === to)?.stage.kind === "lost") setLosing(true);
+    const stage = columns.find((c) => c.stage.id === to)?.stage;
+    if (stage?.kind === "lost") setAsking("lost");
+    else if (asksToWin(deal, stage)) setAsking("won");
     else void move(deal, to);
   }
 
@@ -171,14 +180,19 @@ export function DealsBoard({
           )}
         </DragOverlay>
       </DndContext>
-      {losing && moved && (
+      {asking === "lost" && moved && (
         <LoseDialog
           stage={columns.find((c) => c.stage.id === moved.to)!.stage}
-          onClose={() => {
-            setLosing(false);
-            setMoved(null);
-          }}
-          onMove={(reason) => void move(moved.deal, moved.to, reason)}
+          onClose={stay}
+          onMove={(reason) => void move(moved.deal, moved.to, reason ? { lost_reason: reason } : {})}
+        />
+      )}
+      {asking === "won" && moved && (
+        <WinDialog
+          deal={moved.deal}
+          stage={columns.find((c) => c.stage.id === moved.to)!.stage}
+          onClose={stay}
+          onMove={(won) => void move(moved.deal, moved.to, won)}
         />
       )}
       {addingTo !== null && (

@@ -66,6 +66,7 @@ export const crmSchemas = {
   }),
   CrmStage: object({ id: uuid, name: string, kind, probability: count }),
   CrmPipeline: object({ id: uuid, name: string, stages: list(ref("CrmStage")) }),
+  CrmProduct: object({ id: uuid, name: string, price: number, billing: { enum: ["once", "month", "year"] } }),
   CrmDeal: object({
     id: uuid,
     name: string,
@@ -75,6 +76,10 @@ export const crmSchemas = {
     close_date: day,
     description: text,
     lost_reason: text,
+    products: {
+      ...nullable(list(object({ product_id: uuid, name: string, billing: { enum: ["once", "month", "year"] }, quantity: count, price: number }))),
+      description: "Only when you get, add or change one deal, not in the list of deals.",
+    },
     company: link,
     contact: link,
     properties: fields,
@@ -231,6 +236,9 @@ export function crmPaths({ op, jsonBody, queryParams }: Tools) {
         { requestBody: jsonBody(schema.invoicesInput) },
         "201",
       ),
+    },
+    "/crm/products": {
+      get: op("listCrmProducts", "What the workspace sells", object({ data: list(ref("CrmProduct")) })),
     },
     "/crm/pipelines": {
       get: op("listCrmPipelines", "Pipelines with their stages", object({ data: list(ref("CrmPipeline")) })),

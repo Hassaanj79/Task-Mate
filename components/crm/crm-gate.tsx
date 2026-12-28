@@ -3,6 +3,7 @@ import { Notice } from "@/components/reports/parts";
 import { ApiError } from "@/lib/api/errors";
 import { listMembers } from "@/lib/api/service";
 import { fieldRows, listPipelines, type Pipeline } from "@/lib/crm/service";
+import { productsIfReady } from "@/lib/crm/products";
 import { crmSession } from "@/lib/crm/session";
 
 /** Gives the CRM's screens the people and pipelines, or says it isn't set up yet. */
@@ -22,7 +23,7 @@ export async function CrmGate({ orgSlug, children }: { orgSlug: string; children
       </div>
     );
   }
-  const [{ data: members }, fields] = await Promise.all([listMembers(ctx), fieldRows(ctx)]);
+  const [{ data: members }, fields, products] = await Promise.all([listMembers(ctx), fieldRows(ctx), productsIfReady(ctx)]);
   const people = members.filter((m) => m.role !== "guest").map(({ id, name }) => ({ id, name }));
-  return <CrmProvider value={{ orgSlug, me: ctx.userId, isAdmin, people, pipelines, fields }}>{children}</CrmProvider>;
+  return <CrmProvider value={{ orgSlug, me: ctx.userId, isAdmin, people, pipelines, fields, products }}>{children}</CrmProvider>;
 }

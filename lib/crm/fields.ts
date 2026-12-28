@@ -63,6 +63,8 @@ const BUILT_IN: Record<FieldEntity, Field[]> = {
     { key: "company_id", label: "Company", type: "company" },
     { key: "contact_id", label: "Contact", type: "contact" },
     { key: "owner", label: "Owner", type: "owner" },
+    // A deal can't be won without it (migration 0064).
+    { key: "stripe_url", label: "Stripe link", type: "url", prop: "stripe_url", locked: true },
     { key: "description", label: "Description", type: "area", wide: true },
   ],
 };

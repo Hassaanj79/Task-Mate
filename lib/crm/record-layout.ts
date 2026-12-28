@@ -8,7 +8,7 @@ export type Layout = [left: string[], middle: string[], right: string[]];
 const DEFAULT: Record<RecordKind, Layout> = {
   company: [["details", "billing", "usage", "stores", "iris", "other"], ["activity"], ["contacts", "deals", "tasks", "chats"]],
   contact: [["details", "other"], ["activity"], ["company", "deals", "tasks", "chats"]],
-  deal: [["details", "other"], ["activity"], ["company", "contact", "tasks", "chats"]],
+  deal: [["details", "other"], ["activity"], ["products", "company", "contact", "tasks", "chats"]],
 };
 
 export const layoutCookie = (kind: RecordKind) => `crm_cards_${kind}`;

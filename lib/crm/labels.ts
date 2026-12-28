@@ -1,4 +1,5 @@
-import type { ActivityType, CrmChange, Lifecycle, StageKind } from "@/lib/crm/types";
+import { productsText } from "@/lib/crm/deal-products";
+import type { ActivityType, CrmChange, DealProduct, Lifecycle, StageKind } from "@/lib/crm/types";
 
 // Words and formats shared by the CRM's screens.
 
@@ -50,6 +51,7 @@ const TIMESTAMP = /^\d{4}-\d\d-\d\dT\d\d:\d\d/;
 
 /** A changed value as people know it from the screens. */
 export function changedText(field: string, value: unknown): string {
+  if (field === "products" && Array.isArray(value)) return productsText(value as DealProduct[]);
   if (typeof value === "string") {
     if (field === "lifecycle" && value in LIFECYCLE) return LIFECYCLE[value as Lifecycle];
     if (field === "type" && value in ACTIVITY) return ACTIVITY[value as ActivityType];
@@ -79,6 +81,7 @@ export const ENTITY: Record<CrmChange["entity"], string> = {
   route: "routing rule",
   workflow: "workflow",
   home: "home page",
+  product: "product",
 };
 
 /** Rows per page in the lists. */
