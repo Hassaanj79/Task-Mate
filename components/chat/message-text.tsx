@@ -3,7 +3,7 @@
 import { Fragment } from "react";
 import { useShell } from "@/components/app/shell-context";
 import { useChat } from "@/components/chat/chat-context";
-import { RECORD } from "@/components/chat/cards";
+import { RecordName } from "@/components/chat/cards";
 import { appLink, EVERYONE, onlyEmoji, parse, type Inline } from "@/lib/chat/text";
 import { cn } from "@/lib/utils";
 
@@ -26,7 +26,7 @@ export function MessageText({ body, titleOf }: { body: string; /** What to call 
         const ours = typeof window === "undefined" ? null : appLink(p.href, window.location.origin, activeSlug);
         return (
           <a key={i} href={p.href} target="_blank" rel="noopener noreferrer" className="font-medium text-accent-foreground underline decoration-current/30 underline-offset-2 hover:decoration-current">
-            {titleOf?.(p.href) ?? (ours ? RECORD[ours.kind].label : p.href.replace(/^https?:\/\//, ""))}
+            {titleOf?.(p.href) ?? (ours ? <RecordName link={ours} /> : p.href.replace(/^https?:\/\//, ""))}
           </a>
         );
       }

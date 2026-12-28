@@ -189,8 +189,16 @@ export function LinkCards({ body, web = true }: { body: string; web?: boolean })
   );
 }
 
+const useCard = (link: AppLink) =>
+  useQuery({ queryKey: ["chat", "card", link.kind, link.id], queryFn: () => fetchCard(link), refetchOnWindowFocus: true });
+
+/** What a link in a text is called: the record's name, for whoever can open it. */
+export function RecordName({ link }: { link: AppLink }) {
+  return useCard(link).data?.title || RECORD[link.kind].label;
+}
+
 function RecordCard({ link }: { link: AppLink }) {
-  const { data: card } = useQuery({ queryKey: ["chat", "card", link.kind, link.id], queryFn: () => fetchCard(link), refetchOnWindowFocus: true });
+  const { data: card } = useCard(link);
   if (!card) return null;
   const { Icon, tone, label } = card.lead ? LEAD : RECORD[link.kind];
   const { state, steps, day, priority } = card;
