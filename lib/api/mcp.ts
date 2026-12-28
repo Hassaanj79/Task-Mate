@@ -20,6 +20,7 @@ import {
   timeInput,
   updateTaskInput,
 } from "@/lib/api/schemas";
+import { addChatTools } from "@/lib/chat/mcp";
 import { addCrmTools } from "@/lib/crm/mcp";
 import { resourceMetadataUrl } from "@/lib/api/oauth";
 import { APP_NAME } from "@/lib/brand";
@@ -35,7 +36,8 @@ function buildServer(ctx: ApiContext) {
         "Statuses, labels and people can be given by name or email. " +
         "To work through tasks: get_next_task, do the work, add_comment, complete_task. " +
         "The CRM holds companies, contacts, deals (in pipelines with stages) and activities " +
-        "(notes, calls, emails, meetings and follow-ups). Every CRM change is logged.",
+        "(notes, calls, emails, meetings and follow-ups). Every CRM change is logged. " +
+        "Team chat: messages can be sent, not read.",
     },
   );
 
@@ -206,6 +208,7 @@ function buildServer(ctx: ApiContext) {
     ({ task_id, ...input }) => api.addComment(ctx, task_id, input),
   );
   addCrmTools(tool, ctx);
+  addChatTools(tool, ctx);
   return server;
 }
 

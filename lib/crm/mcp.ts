@@ -10,7 +10,7 @@ import { linkTask, unlink } from "@/lib/crm/links";
 import { tasksOf } from "@/lib/crm/record-tasks";
 import * as crm from "@/lib/crm/service";
 
-type AddTool = <S extends z.ZodRawShape>(
+export type AddTool = <S extends z.ZodRawShape>(
   kind: "read" | "write",
   name: string,
   description: string,

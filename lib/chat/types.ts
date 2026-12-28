@@ -147,6 +147,15 @@ export type ChatFunctions = {
     };
     Returns: number;
   };
+  /** Migration 0066, for MCP only. */
+  mcp_chat_channels: {
+    Args: { p_org: string };
+    Returns: { id: string; name: string; topic: string; is_private: boolean; joined: boolean }[];
+  };
+  mcp_send_chat: {
+    Args: { p_org: string; p_id: string; p_body: string; p_channel?: string; p_people?: string[]; p_mentions?: string[]; p_all?: boolean };
+    Returns: string;
+  };
   pin_chat_message: { Args: { p_message: string; p_on: boolean }; Returns: undefined };
   vote_chat_poll: { Args: { p_message: string; p_options: number[] }; Returns: undefined };
   close_chat_poll: { Args: { p_message: string }; Returns: undefined };

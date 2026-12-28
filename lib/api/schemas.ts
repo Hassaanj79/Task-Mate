@@ -13,7 +13,7 @@ const noPattern = { pattern: undefined };
 export const id = z.uuid().meta(noPattern);
 
 const day = z.iso.date().meta({ ...noPattern, description: "YYYY-MM-DD" });
-const person = z.string().min(1).describe('Member id, email address, or "me" (the key\'s creator)');
+export const person = z.string().min(1).describe('Member id, email address, or "me" (the key\'s creator)');
 
 const taskFields = {
   title: z.string().trim().min(1).max(500),

@@ -34,7 +34,7 @@ export function AllowForm({ request, app, goesTo, email, orgs, readOnly }: {
               <input type="radio" name="access" value="write" defaultChecked className="mt-0.5 accent-primary" />
               <span>
                 <span className="block font-medium">Read and make changes</span>
-                <span className="block text-xs text-muted-foreground">Add and change tasks, comments and CRM records.</span>
+                <span className="block text-xs text-muted-foreground">Add and change tasks, comments and CRM records, and send team chat messages.</span>
               </span>
             </label>
           )}

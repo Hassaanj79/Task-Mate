@@ -24,7 +24,7 @@ export function fromDb(error: { code?: string; message: string }): ApiError {
   if (["PGRST205", "PGRST204", "PGRST202", "PGRST200", "42703"].includes(error.code ?? ""))
     return new ApiError(503, "not_configured", "This needs a database update that hasn't been applied yet.");
   // Raised by our own database functions, for people to read.
-  if (error.code === "P0001") return invalid(`${error.message}.`);
+  if (error.code === "P0001") return invalid(`${error.message.replace(/\.$/, "")}.`);
   if (error.code?.startsWith("22") || error.code?.startsWith("23")) return invalid(error.message);
   console.error("api: database error", error);
   return new ApiError(500, "internal_error", "Something went wrong.");
