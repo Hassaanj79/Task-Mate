@@ -184,6 +184,7 @@ PATCH; the first two replace the whole list.
 | View org data | ✓ | ✓ | ✓ | ✓ |
 | Create / edit tasks & projects, comment | ✓ | ✓ | ✓ | — |
 | View and edit the CRM and its change log | ✓ | ✓ | ✓ | — |
+| View and edit the brand and designs | ✓ | ✓ | ✓ | — |
 | Delete CRM records, change pipelines | ✓ | ✓ | — | — |
 | Invite / remove members, change roles | ✓ | ✓ | — | — |
 | Rename / configure org | ✓ | ✓ | — | — |
@@ -215,6 +216,7 @@ lib/
   auth.ts  rbac.ts  queries.ts  constants.ts  format.ts
   api/                             # what the REST API and MCP share
   crm/                             # the CRM: service, API routes, MCP tools
+  design/                          # the brand and design library, MCP tools
   email/                           # templates and sending
   actions/{auth,orgs,projects,members,tasks,comments,attachments}.ts
 components/{app,org,project,board,list,calendar,timeline,views,task,ui}/
@@ -251,4 +253,8 @@ middleware.ts                       # session refresh + route guard
 - Every change to a CRM record is logged by triggers in `0029` with the old and new value,
   the person, and whether it came from the app, the API or MCP. Nobody can edit the log
   through the app or the API. Only the API and MCP can set a company's `getrepair` fields.
+- Designs are HTML written by people and AI tools, so they only ever run in a sandboxed
+  frame without the app's origin (`components/design/preview.tsx`). They show a logo with
+  `src="logo:Name"`, filled in from the brand. Only a person can approve a design, in the
+  app; `get_brand` gives MCP clients the approved ones as examples.
 - Out of scope for v1 (clean seams left, not built): billing/Stripe.

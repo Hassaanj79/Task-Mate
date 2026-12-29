@@ -19,6 +19,7 @@ import {
   Home,
   Inbox,
   LayoutDashboard,
+  LayoutTemplate,
   IterationCw,
   ListChecks,
   Bell,
@@ -27,6 +28,7 @@ import {
   MessageSquareText,
   MessagesSquare,
   Package,
+  Palette,
   Plug,
   Settings,
   SlidersHorizontal,
@@ -72,6 +74,7 @@ export const MODULE_TITLE: Record<Module, string> = {
   tasks: "Tasks",
   chat: "Chat",
   support: "Support",
+  design: "Design",
   settings: "Settings",
 };
 
@@ -86,6 +89,7 @@ export function useModules(): (MenuItem & { module: Module })[] {
     { module: "tasks", label: "Tasks", href: base, icon: CheckSquare, count: counts.inbox },
     { module: "chat", label: "Chat", href: `${base}/chat`, icon: MessagesSquare, count: chat },
     ...(canWrite(role) ? [{ module: "support" as const, label: "Support", href: `${base}/support`, icon: Headset, count: Math.min(support.counts?.waiting ?? 0, 99) }] : []),
+    ...(canWrite(role) ? [{ module: "design" as const, label: "Design", href: `${base}/design`, icon: Palette }] : []),
   ];
 }
 
@@ -149,6 +153,16 @@ export function useModuleMenu(module: Module): MenuSection[] {
         ],
       },
       ...(admin ? [{ title: "Setup", items: [item("Workflows", "/support/workflows", Zap), item("Websites", "/settings/support", Globe)] }] : []),
+    ];
+
+  if (module === "design")
+    return [
+      {
+        items: [
+          item("Designs", "/design", LayoutTemplate, { exact: true }),
+          item("Brand", "/design/brand", Palette),
+        ],
+      },
     ];
 
   if (module === "settings")

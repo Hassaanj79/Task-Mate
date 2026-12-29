@@ -4,6 +4,7 @@
 import type { ChatFunctions, ChatTables } from "@/lib/chat/types";
 import type { PushFunctions } from "@/lib/push/types";
 import type { CrmFunctions, CrmTables } from "@/lib/crm/types";
+import type { DesignFunctions, DesignTables } from "@/lib/design/types";
 import type { DocFunctions, DocTables } from "@/lib/docs/types";
 import type { EmailChoices } from "@/lib/email/hours";
 import type { FormFunctions, FormTables } from "@/lib/forms/types";
@@ -655,7 +656,7 @@ export type Database = {
         >;
         Update: Update<AutomationRun>;
       };
-    }> & AddRelationships<CrmTables> & AddRelationships<FormTables> & AddRelationships<DocTables> & AddRelationships<ChatTables> & SupportTables;
+    }> & AddRelationships<CrmTables> & AddRelationships<FormTables> & AddRelationships<DocTables> & AddRelationships<DesignTables> & AddRelationships<ChatTables> & SupportTables;
     Views: AddRelationships<{ task_extras: { Row: Row<TaskExtras> } }>;
     Functions: {
       is_org_member: { Args: { p_org: string }; Returns: boolean };
@@ -741,7 +742,7 @@ export type Database = {
         Args: { p_org: string; p_task: string; p_actor: string; p_action: unknown };
         Returns: undefined;
       };
-    } & CrmFunctions & FormFunctions & DocFunctions & ChatFunctions & PushFunctions & SupportFunctions;
+    } & CrmFunctions & FormFunctions & DocFunctions & DesignFunctions & ChatFunctions & PushFunctions & SupportFunctions;
     Enums: {
       org_role: OrgRole;
       task_priority: TaskPriority;

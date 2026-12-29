@@ -22,6 +22,7 @@ import {
 } from "@/lib/api/schemas";
 import { addChatTools } from "@/lib/chat/mcp";
 import { addCrmTools } from "@/lib/crm/mcp";
+import { addDesignTools } from "@/lib/design/mcp";
 import { resourceMetadataUrl } from "@/lib/api/oauth";
 import { APP_NAME } from "@/lib/brand";
 
@@ -37,7 +38,10 @@ function buildServer(ctx: ApiContext) {
         "To work through tasks: get_next_task, do the work, add_comment, complete_task. " +
         "The CRM holds companies, contacts, deals (in pipelines with stages) and activities " +
         "(notes, calls, emails, meetings and follow-ups). Every CRM change is logged. " +
-        "Team chat: messages can be sent, not read.",
+        "Team chat: messages can be sent, not read. " +
+        "Design: before making any page, screen, component or marketing design for this workspace, " +
+        "call get_brand and follow it, and look at approved designs with get_design. " +
+        "Offer to keep the result with save_design.",
     },
   );
 
@@ -209,6 +213,7 @@ function buildServer(ctx: ApiContext) {
   );
   addCrmTools(tool, ctx);
   addChatTools(tool, ctx);
+  addDesignTools(tool, ctx);
   return server;
 }
 

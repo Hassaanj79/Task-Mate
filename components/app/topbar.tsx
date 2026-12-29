@@ -30,10 +30,11 @@ export function Topbar() {
       <div className="md:hidden">
         <OrgSwitcher orgs={orgs} activeSlug={activeSlug} collapsed />
       </div>
-      <div className="w-56 shrink-0 max-md:hidden">
+      <div className="w-56 shrink-0 max-lg:w-40 max-md:hidden">
         <OrgSwitcher orgs={orgs} activeSlug={activeSlug} />
       </div>
-      <ModuleLinks className="max-md:hidden" />
+      {/* Without their icons where all of it wouldn't fit. */}
+      <ModuleLinks className="max-xl:[&>a]:px-2.5 max-xl:[&>a>svg]:hidden max-md:hidden" />
       <div className="ml-auto flex items-center gap-1">
         {/* A module's own buttons; the CRM has its own search. */}
         <div ref={setActionsSlot} className="contents" />

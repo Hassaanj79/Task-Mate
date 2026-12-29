@@ -46,6 +46,10 @@ export const SUPPORT_TONE: Record<string, Tone> = {
   reports: "teal",
 };
 
+export const DESIGN_TONE: Record<string, Tone> = {
+  brand: "orange",
+};
+
 export const SETTINGS_TONE: Record<string, Tone> = {
   profile: "violet",
   notifications: "pink",
@@ -72,6 +76,7 @@ export function screenTone(path: string): Tone {
   if (area === "crm") return AREA_TONE[id] ?? "orange";
   if (area === "chat") return "teal";
   if (area === "support") return SUPPORT_TONE[id] ?? "violet";
+  if (area === "design") return DESIGN_TONE[id] ?? "pink";
   if (area === "settings") return SETTINGS_TONE[`${id}/${sub}`] ?? SETTINGS_TONE[id] ?? "slate";
   return TASKS_TONE[area] ?? "orange";
 }

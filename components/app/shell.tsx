@@ -58,7 +58,7 @@ function ShellInner({ children }: { children: React.ReactNode }) {
           <SheetTitle className="sr-only">Navigation</SheetTitle>
           {/* Opening a module keeps the menu open, to pick a screen from it. */}
           <div className="dark bg-sidebar px-2.5 pt-12 pb-2.5 text-foreground">
-            <ModuleLinks className="[&>a]:px-2" />
+            <ModuleLinks className="flex-wrap [&>a]:px-2" />
           </div>
           <div className="min-h-0 flex-1">
             <SidebarContent onNavigate={() => setMobileOpen(false)} />
