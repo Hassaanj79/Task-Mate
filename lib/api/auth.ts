@@ -72,11 +72,23 @@ function client(token?: string) {
   );
 }
 
-export async function authenticate(
+/** One workspace a key or sign-in covers. */
+export type Access = {
+  ctx: ApiContext;
+  /** Only known for sign-ins, which can cover several workspaces. */
+  slug?: string;
+  name?: string;
+};
+
+/** A key covers one workspace. */
+export const authenticate = async (request: Request, origin: string) => (await authenticateAll(request, origin))[0].ctx;
+
+/** Every workspace the key or sign-in covers: at least one. */
+export async function authenticateAll(
   request: Request,
   origin: string,
   via: Via = "api",
-): Promise<ApiContext> {
+): Promise<Access[]> {
   const bearer = /^Bearer\s+(\S+)$/i.exec(request.headers.get("authorization") ?? "")?.[1];
   const key = request.headers.get("x-api-key")?.trim() || bearer;
   if (!key)
@@ -97,18 +109,24 @@ export async function authenticate(
   if (!secret)
     throw new ApiError(503, "not_configured", "The API isn't set up: SUPABASE_JWT_SECRET is missing.");
 
-  const { data, error } = await client().rpc(signedIn ? "oauth_resolve" : "resolve_api_key", { p_hash: sha256(key) });
+  const p_hash = sha256(key);
+  const { data, error } = signedIn
+    ? await client().rpc("oauth_resolve", { p_hash })
+    : await client().rpc("resolve_api_key", { p_hash });
   if (error) throw fromDb(error);
-  const found = data?.[0];
-  if (!found) throw unknown;
+  if (!data?.length) throw unknown;
 
-  return {
-    db: client(signToken(found.user_id, secret, via, found.key_id)),
-    orgId: found.org_id,
-    userId: found.user_id,
-    canWrite: found.can_write,
-    origin,
-  };
+  return data.map((found: NonNullable<typeof data>[number] & { org_slug?: string; org_name?: string }) => ({
+    ctx: {
+      db: client(signToken(found.user_id, secret, via, found.key_id)),
+      orgId: found.org_id,
+      userId: found.user_id,
+      canWrite: found.can_write,
+      origin,
+    },
+    slug: found.org_slug,
+    name: found.org_name,
+  }));
 }
 
 export function requireWrite(ctx: ApiContext) {

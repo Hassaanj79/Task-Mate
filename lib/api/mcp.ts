@@ -1,9 +1,10 @@
 import "server-only";
+import { after } from "next/server";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
-import { authenticate, type ApiContext } from "@/lib/api/auth";
-import { ApiError } from "@/lib/api/errors";
+import { authenticateAll, type Access, type ApiContext } from "@/lib/api/auth";
+import { ApiError, invalid } from "@/lib/api/errors";
 import { createGoal, listGoals, updateTarget } from "@/lib/api/goals";
 import * as api from "@/lib/api/service";
 import { createSprint, listSprints } from "@/lib/api/sprints";
@@ -23,28 +24,22 @@ import {
 import { addChatTools } from "@/lib/chat/mcp";
 import { addCrmTools } from "@/lib/crm/mcp";
 import { addDesignTools } from "@/lib/design/mcp";
+import { addDocTools } from "@/lib/docs/mcp";
 import { resourceMetadataUrl } from "@/lib/api/oauth";
 import { APP_NAME } from "@/lib/brand";
 
 const task = { task_id: id };
 
-function buildServer(ctx: ApiContext) {
-  const server = new McpServer(
-    { name: "getrepair-task-manager", title: APP_NAME, version: "1.0.0" },
-    {
-      instructions:
-        "Tasks live in projects; each project has its own columns (statuses). " +
-        "Statuses, labels and people can be given by name or email. " +
-        "To work through tasks: get_next_task, do the work, add_comment, complete_task. " +
-        "The CRM holds companies, contacts, deals (in pipelines with stages) and activities " +
-        "(notes, calls, emails, meetings and follow-ups). Every CRM change is logged. " +
-        "Team chat: messages can be sent, not read. " +
-        "Design: before making any page, screen, component or marketing design for this workspace, " +
-        "call get_brand and follow it, and look at approved designs with get_design. " +
-        "Offer to keep the result with save_design.",
-    },
-  );
+type Tool = {
+  kind: "read" | "write";
+  description: string;
+  shape: z.ZodRawShape;
+  run: (args: Record<string, unknown>) => Promise<unknown>;
+};
 
+/** What can be done in one workspace. */
+function toolsOf(ctx: ApiContext) {
+  const tools = new Map<string, Tool>();
   function tool<S extends z.ZodRawShape>(
     kind: "read" | "write",
     name: string,
@@ -54,28 +49,7 @@ function buildServer(ctx: ApiContext) {
   ) {
     // A read-only key isn't offered tools it can't use.
     if (kind === "write" && !ctx.canWrite) return;
-    server.registerTool(
-      name,
-      {
-        description,
-        inputSchema: z.strictObject(shape),
-        annotations: {
-          readOnlyHint: kind === "read",
-          destructiveHint: name === "archive_task",
-          openWorldHint: false,
-        },
-      },
-      async (args: unknown) => {
-        try {
-          const result = await run(args as z.output<z.ZodObject<S>>);
-          return { content: [{ type: "text" as const, text: JSON.stringify(result) }] };
-        } catch (e) {
-          if (!(e instanceof ApiError)) console.error("mcp:", e);
-          const text = e instanceof ApiError ? e.message : "Something went wrong.";
-          return { isError: true, content: [{ type: "text" as const, text }] };
-        }
-      },
-    );
+    tools.set(name, { kind, description, shape, run: run as unknown as Tool["run"] });
   }
 
   tool("read", "whoami", "The person, workspace and access this connection has.", {}, () =>
@@ -214,6 +188,112 @@ function buildServer(ctx: ApiContext) {
   addCrmTools(tool, ctx);
   addChatTools(tool, ctx);
   addDesignTools(tool, ctx);
+  addDocTools(tool, ctx);
+  return tools;
+}
+
+const INSTRUCTIONS =
+  "Tasks live in projects; each project has its own columns (statuses). " +
+  "Statuses, labels and people can be given by name or email. " +
+  "To work through tasks: get_next_task, do the work, add_comment, complete_task. " +
+  "The CRM holds companies, contacts, deals (in pipelines with stages) and activities " +
+  "(notes, calls, emails, meetings and follow-ups). Every CRM change is logged. " +
+  "Team chat: messages can be sent, not read. " +
+  "Documents: create_doc writes a new one from Markdown; list_docs finds where a page belongs. " +
+  "Design: before making any page, screen, component or marketing design for this workspace, " +
+  "call get_brand and follow it, and look at approved designs with get_design. " +
+  "Offer to keep the result with save_design.";
+const SEVERAL =
+  "This connection covers several separate workspaces, each with its own people, projects, CRM and brand. " +
+  "list_workspaces names them, and every other tool needs `workspace`. " +
+  "When it isn't clear which one is meant, ask before changing or sending anything. " +
+  "Ids belong to one workspace. Don't carry information from one to another unless asked to. ";
+
+/** The workspace that was asked for, by address, id or name. */
+function pick(all: Access[], wanted: string) {
+  const is = (v?: string) => v?.toLowerCase() === wanted.toLowerCase();
+  const named = all.filter((a) => is(a.name));
+  const found = all.find((a) => is(a.slug) || is(a.ctx.orgId)) ?? (named.length === 1 ? named[0] : undefined);
+  if (!found)
+    throw invalid(`This connection has no workspace "${wanted}". It has: ${all.map((a) => a.slug).join(", ")}.`);
+  return found;
+}
+
+function buildServer(all: Access[], signedIn: boolean) {
+  const several = all.length > 1;
+  const server = new McpServer(
+    { name: "getrepair-task-manager", title: APP_NAME, version: "1.0.0" },
+    { instructions: several ? SEVERAL + INSTRUCTIONS : INSTRUCTIONS },
+  );
+  const add = (
+    name: string,
+    { kind, description, shape }: Omit<Tool, "run">,
+    run: (args: Record<string, unknown>) => Promise<unknown>,
+  ) =>
+    server.registerTool(
+      name,
+      {
+        description,
+        inputSchema: z.strictObject(shape),
+        annotations: {
+          readOnlyHint: kind === "read",
+          destructiveHint: name === "archive_task",
+          openWorldHint: false,
+        },
+      },
+      async (args: unknown) => {
+        try {
+          const result = await run(args as Record<string, unknown>);
+          return { content: [{ type: "text" as const, text: JSON.stringify(result) }] };
+        } catch (e) {
+          if (!(e instanceof ApiError)) console.error("mcp:", e);
+          const text = e instanceof ApiError ? e.message : "Something went wrong.";
+          return { isError: true, content: [{ type: "text" as const, text }] };
+        }
+      },
+    );
+  const used = ({ ctx }: Access) => {
+    if (signedIn) after(async () => void (await ctx.db.rpc("oauth_used")));
+  };
+
+  // Offers what can be done in any of them.
+  const widest = all.find((a) => a.ctx.canWrite) ?? all[0];
+  const tools = toolsOf(widest.ctx);
+  if (!several) {
+    for (const [name, t] of tools)
+      add(name, t, (args) => {
+        used(widest);
+        return t.run(args);
+      });
+    return server;
+  }
+
+  add(
+    "list_workspaces",
+    { kind: "read", description: "The workspaces this connection covers and the access it has in each.", shape: {} },
+    async () => ({
+      data: all.map((a) => ({
+        workspace: a.slug,
+        name: a.name,
+        id: a.ctx.orgId,
+        access: a.ctx.canWrite ? "read_write" : "read",
+      })),
+    }),
+  );
+  const workspace = z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .describe(`The workspace to work in: ${all.map((a) => a.slug).join(", ")}.`);
+  for (const [name, t] of tools)
+    add(name, { ...t, shape: { workspace, ...t.shape } }, async ({ workspace: wanted, ...args }) => {
+      const to = pick(all, wanted as string);
+      const chosen = to === widest ? t : toolsOf(to.ctx).get(name);
+      if (!chosen) throw new ApiError(403, "read_only_key", `This connection can only read in ${to.name}.`);
+      used(to);
+      return chosen.run(args);
+    });
   return server;
 }
 
@@ -223,9 +303,9 @@ export async function handleMcp(
   parsedBody: unknown,
   origin: string,
 ): Promise<Response> {
-  let ctx: ApiContext;
+  let all: Access[];
   try {
-    ctx = await authenticate(request, origin, "mcp");
+    all = await authenticateAll(request, origin, "mcp");
   } catch (e) {
     const error = e instanceof ApiError ? e : new ApiError(500, "internal_error", "Something went wrong.");
     if (!(e instanceof ApiError)) console.error("mcp:", e);
@@ -243,7 +323,8 @@ export async function handleMcp(
       },
     );
   }
-  const server = buildServer(ctx);
+  // Keys note their own use when they are looked up.
+  const server = buildServer(all, all[0].slug !== undefined);
   const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true });
   await server.connect(transport);
   try {

@@ -672,6 +672,11 @@ export type Database = {
         Args: { p_client: string; p_redirect: string; p_challenge: string; p_org: string; p_write: boolean; p_code_hash: string };
         Returns: undefined;
       };
+      oauth_allow_many: {
+        Args: { p_client: string; p_redirect: string; p_challenge: string; p_orgs: string[]; p_write_orgs: string[]; p_code_hash: string };
+        Returns: undefined;
+      };
+      oauth_used: { Args: Record<string, never>; Returns: undefined };
       oauth_exchange: {
         Args: { p_code_hash: string; p_client: string; p_redirect: string; p_verifier: string; p_access: string; p_refresh: string };
         Returns: { can_write: boolean }[];
@@ -682,7 +687,8 @@ export type Database = {
       };
       oauth_resolve: {
         Args: { p_hash: string };
-        Returns: { key_id: string; org_id: string; user_id: string; can_write: boolean }[];
+        // The workspace's slug and name came with migration 0074.
+        Returns: { key_id: string; org_id: string; user_id: string; can_write: boolean; org_slug?: string; org_name?: string }[];
       };
       oauth_revoke: { Args: { p_hash: string }; Returns: undefined };
       resolve_api_key: {

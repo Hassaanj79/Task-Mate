@@ -31,9 +31,10 @@ export default async function AuthorizePage({
   if (typeof request === "string") return stop(request);
 
   const supabase = await createClient();
-  const [{ data: name, error }, orgs] = await Promise.all([
+  const [{ data: name, error }, orgs, { data: before }] = await Promise.all([
     supabase.rpc("oauth_client_name", { p_client: request.client_id, p_redirect: request.redirect_uri }),
     getUserOrgs(),
+    supabase.from("api_keys").select("org_id, can_write").eq("client_id", request.client_id).eq("created_by", user.id),
   ]);
   if (error?.code === "PGRST202") return stop("Signing in from other apps isn't set up yet.");
   if (!name) return stop("This app isn't known here, or it asked to send you to an address that isn't its own.");
@@ -49,6 +50,7 @@ export default async function AuthorizePage({
         goesTo={LOCAL.test(hostname) ? "an app on this computer" : hostname}
         email={user.email ?? ""}
         orgs={mine.map((o) => ({ id: o.id, name: o.name }))}
+        before={Object.fromEntries((before ?? []).map((k) => [k.org_id, k.can_write ? "write" : "read"]))}
         readOnly={request.readOnly}
       />
     </AuthCard>

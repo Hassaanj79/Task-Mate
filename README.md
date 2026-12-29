@@ -151,8 +151,10 @@ stops working when it's deleted or its creator is no longer an owner or admin.
 
 - **REST**: `https://<your domain>/api/v1`, described by `/api/v1/openapi.json`. Send
   `Authorization: Bearer grtm_…`. Errors look like `{"error": {"code", "message"}}`.
-- **MCP** (Streamable HTTP): `https://<your domain>/api/mcp`, with the same header. Clients
-  that only support signing in with OAuth can't connect.
+- **MCP** (Streamable HTTP): `https://<your domain>/api/mcp`, with the same header, or by
+  signing in (OAuth), as Claude does. One sign-in can cover several of a person's workspaces, each
+  read-only or not; every tool then takes `workspace`, and `list_workspaces` names them. `create_doc` writes a document
+  from Markdown; the text of documents can't be read or changed through MCP.
 
 | Method | Path | |
 |---|---|---|

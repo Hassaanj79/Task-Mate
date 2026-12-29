@@ -24,18 +24,25 @@ export async function answerApp(_prev: AllowState, form: FormData): Promise<Allo
   if (!name) return { error: "This app isn't known here. Start again from the app." };
   if (form.get("answer") !== "allow") redirect(backTo(request, origin, { error: "access_denied" }));
 
+  const orgs = [...new Set(form.getAll("org").map(String))];
+  if (orgs.length === 0) return { error: "Choose at least one workspace." };
+  const writes = request.readOnly ? [] : orgs.filter((id) => form.get(`access-${id}`) === "write");
   const { code, hash } = newCode();
-  const { error } = await supabase.rpc("oauth_allow", {
+  const asked = {
     p_client: request.client_id,
     p_redirect: request.redirect_uri,
     p_challenge: request.code_challenge,
-    p_org: String(form.get("org") ?? ""),
-    p_write: !request.readOnly && form.get("access") === "write",
     p_code_hash: hash,
-  });
+  };
+  const { error } =
+    orgs.length === 1
+      ? await supabase.rpc("oauth_allow", { ...asked, p_org: orgs[0], p_write: writes.length === 1 })
+      : await supabase.rpc("oauth_allow_many", { ...asked, p_orgs: orgs, p_write_orgs: writes });
+  // Several at once came with migration 0074.
+  if (error?.code === "PGRST202") return { error: "Only one workspace can be connected until the database is updated." };
   if (error) {
     if (error.code !== "42501") console.error("oauth:", error.message);
-    return { error: error.code === "42501" ? "You can't connect an app to this workspace." : "Something went wrong. Try again." };
+    return { error: error.code === "42501" ? "You can't connect an app to one of these workspaces." : "Something went wrong. Try again." };
   }
   redirect(backTo(request, origin, { code }));
 }

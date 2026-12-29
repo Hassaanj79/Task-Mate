@@ -209,7 +209,8 @@ function ConnectedApps({ orgSlug, apps, mcpUrl, everyone }: {
       </h2>
       <p className="text-sm text-muted-foreground">
         In Claude, open Settings, then Connectors, choose to add a custom connector and paste this address. Claude opens
-        this app, where you choose the workspace and whether it may make changes. No key needed.
+        this app, where you choose one or more of your workspaces and whether it may make changes in each. No key needed. To
+        add a workspace later, disconnect the connector in Claude, connect it again and choose them all.
       </p>
       <CopyBlock label="Address for the connector" text={mcpUrl} />
       <CopyBlock label="Claude Code: run this, then sign in with /mcp" text={`claude mcp add --transport http getrepair-tasks ${mcpUrl}`} />
@@ -241,7 +242,7 @@ function ConnectedApps({ orgSlug, apps, mcpUrl, everyone }: {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Disconnect “{ending?.name}”?</AlertDialogTitle>
-            <AlertDialogDescription>It loses access right away. {displayName(ending?.creator ?? null)} can connect it again.</AlertDialogDescription>
+            <AlertDialogDescription>It loses access to this workspace right away. Other workspaces it is connected to stay connected. {displayName(ending?.creator ?? null)} can connect it again.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>

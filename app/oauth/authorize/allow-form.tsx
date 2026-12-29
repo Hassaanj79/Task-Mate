@@ -1,59 +1,93 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { Notice } from "@/components/auth/auth-ui";
 import { Button } from "@/components/ui/button";
 import { answerApp, switchAccount, type AllowState } from "@/lib/actions/oauth";
 
-export function AllowForm({ request, app, goesTo, email, orgs, readOnly }: {
+type Access = "read" | "write";
+
+export function AllowForm({ request, app, goesTo, email, orgs, before, readOnly }: {
   /** The query this page was opened with. */
   request: string;
   app: string;
   goesTo: string;
   email: string;
   orgs: { id: string; name: string }[];
+  /** What this app is connected to already, by workspace. */
+  before: Record<string, Access>;
   readOnly: boolean;
 }) {
   const [state, action, busy] = useActionState<AllowState, FormData>(answerApp, null);
-  const option = "flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 has-checked:border-primary has-checked:bg-primary/5";
+  const widest: Access = readOnly ? "read" : "write";
+  // Never guess between workspaces: they can be separate businesses.
+  const [chosen, setChosen] = useState<Record<string, Access | undefined>>(() =>
+    orgs.length === 1 ? { [orgs[0].id]: before[orgs[0].id] ?? widest } : before,
+  );
+  const count = orgs.filter((o) => chosen[o.id]).length;
   return (
     <>
       {state && <Notice tone="error">{state.error}</Notice>}
       <form action={action} className="space-y-4 text-sm">
         <input type="hidden" name="request" value={request} />
-        <label className="block">
-          <span className="mb-1.5 block text-[13px] font-medium">Workspace</span>
-          <select name="org" className="h-10 w-full rounded-lg border bg-card px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
-            {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-          </select>
-        </label>
-        <fieldset className="space-y-2">
-          <legend className="mb-1.5 text-[13px] font-medium">It may</legend>
+        <fieldset>
+          <legend className="mb-1.5 text-[13px] font-medium">
+            {orgs.length > 1 ? "Workspaces it may use. Choose as many as you like" : "Workspace"}
+          </legend>
+          <ul className="max-h-72 divide-y overflow-y-auto rounded-lg border">
+            {orgs.map((o) => {
+              const access = chosen[o.id];
+              return (
+                <li key={o.id} className="flex min-h-12 items-center gap-2 px-3 has-checked:bg-primary/5">
+                  <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 py-2.5">
+                    <input
+                      type="checkbox"
+                      name="org"
+                      value={o.id}
+                      checked={!!access}
+                      onChange={(e) => {
+                        const next = e.target.checked ? widest : undefined;
+                        setChosen((c) => ({ ...c, [o.id]: next }));
+                      }}
+                      className="size-4 shrink-0 accent-primary"
+                    />
+                    <span className="truncate font-medium">{o.name}</span>
+                  </label>
+                  {access && (
+                    <select
+                      name={`access-${o.id}`}
+                      aria-label={`What it may do in ${o.name}`}
+                      value={readOnly ? "read" : access}
+                      onChange={(e) => {
+                        const next = e.target.value as Access;
+                        setChosen((c) => ({ ...c, [o.id]: next }));
+                      }}
+                      className="h-8 shrink-0 rounded-md border bg-card px-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                    >
+                      {!readOnly && <option value="write">Read and change</option>}
+                      <option value="read">Only read</option>
+                    </select>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
           {!readOnly && (
-            <label className={option}>
-              <input type="radio" name="access" value="write" defaultChecked className="mt-0.5 accent-primary" />
-              <span>
-                <span className="block font-medium">Read and make changes</span>
-                <span className="block text-xs text-muted-foreground">Add and change tasks, comments and CRM records, and send team chat messages.</span>
-              </span>
-            </label>
+            <p className="mt-1.5 text-xs text-muted-foreground">
+              Changing covers tasks, comments, documents, CRM records and designs, and sending team chat messages.
+            </p>
           )}
-          <label className={option}>
-            <input type="radio" name="access" value="read" defaultChecked={readOnly} className="mt-0.5 accent-primary" />
-            <span>
-              <span className="block font-medium">Only read</span>
-              <span className="block text-xs text-muted-foreground">Look things up, change nothing.</span>
-            </span>
-          </label>
         </fieldset>
         <p className="text-xs text-muted-foreground">
-          {app} can reach what you can in this workspace, and acts in your name. Afterwards you go to{" "}
+          {app} can reach what you can in {count > 1 ? "these workspaces" : "this workspace"}, and acts in your name. Afterwards you go to{" "}
           <strong className="font-semibold break-all text-foreground">{goesTo}</strong>. Only continue if you started this
           yourself. You can disconnect it at any time under Settings, Integrations.
         </p>
         <div className="grid grid-cols-2 gap-2">
           <Button type="submit" name="answer" value="cancel" variant="outline" size="lg" disabled={busy}>Cancel</Button>
-          <Button type="submit" name="answer" value="allow" size="lg" disabled={busy}>Allow</Button>
+          <Button type="submit" name="answer" value="allow" size="lg" disabled={busy || count === 0}>
+            {count > 1 ? `Allow ${count} workspaces` : "Allow"}
+          </Button>
         </div>
       </form>
       <form action={switchAccount} className="text-center text-xs text-muted-foreground">

@@ -34,6 +34,9 @@ function plainText(node: JSONContent): string {
   return (node.content ?? []).map(plainText).join(node.type === "paragraph" || node.type === "heading" ? "" : " ");
 }
 
+/** The start of the text, for lists. */
+export const excerptOf = (content: JSONContent) => plainText(content).replace(/\s+/g, " ").trim().slice(0, 300);
+
 export class DocSync {
   readonly ydoc = new Y.Doc();
   readonly awareness = new Awareness(this.ydoc);
@@ -170,7 +173,7 @@ export class DocSync {
       p_base: this.seq,
       p_data: update && toBase64(update),
       p_content: content,
-      p_excerpt: plainText(content).replace(/\s+/g, " ").trim().slice(0, 300),
+      p_excerpt: excerptOf(content),
     });
     this.pushing = false;
 
