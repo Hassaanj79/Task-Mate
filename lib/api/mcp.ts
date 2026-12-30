@@ -199,7 +199,7 @@ const INSTRUCTIONS =
   "The CRM holds companies, contacts, deals (in pipelines with stages) and activities " +
   "(notes, calls, emails, meetings and follow-ups). Every CRM change is logged. " +
   "Team chat: messages can be sent, not read. " +
-  "Documents: create_doc writes a new one from Markdown; list_docs finds where a page belongs. " +
+  "Documents are read and written as Markdown: list_docs, get_doc, create_doc, and update_doc for changes. " +
   "Design: before making any page, screen, component or marketing design for this workspace, " +
   "call get_brand and follow it, and look at approved designs with get_design. " +
   "Offer to keep the result with save_design.";

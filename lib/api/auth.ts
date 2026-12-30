@@ -62,7 +62,7 @@ export function workerClient() {
 export const publicClient = () => client();
 
 function client(token?: string) {
-  return createClient<Database>(
+  const db = createClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
@@ -70,6 +70,9 @@ function client(token?: string) {
       auth: { persistSession: false, autoRefreshToken: false },
     },
   );
+  // Live channels don't take the header above. This connects to nothing.
+  if (token) void db.realtime.setAuth(token);
+  return db;
 }
 
 /** One workspace a key or sign-in covers. */
