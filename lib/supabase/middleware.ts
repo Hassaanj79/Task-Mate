@@ -56,6 +56,8 @@ export async function updateSession(request: NextRequest) {
     pathname === "/api/mcp" ||
     pathname.startsWith("/api/v1/") ||
     pathname.startsWith("/api/oauth/") ||
+    // The link itself says what it opens, and until when.
+    pathname.startsWith("/api/design/handoff/") ||
     // Takes no input and says nothing: it only has waiting emails sent.
     pathname === "/api/crm/deliver" ||
     pathname === "/api/notify" ||

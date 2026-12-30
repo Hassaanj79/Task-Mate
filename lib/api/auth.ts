@@ -61,6 +61,9 @@ export function workerClient() {
   return secret ? client(signToken(null, secret, "worker")) : null;
 }
 
+/** Acts as someone who isn't here, for a link they made (lib/design/handoff.ts): only to read. */
+export const readerClient = (userId: string) => client(signToken(userId, process.env.SUPABASE_JWT_SECRET!, "mcp"));
+
 /** Without a session: only what anyone may call. */
 export const publicClient = () => client();
 

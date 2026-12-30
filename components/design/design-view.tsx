@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Archive, Check, Copy, Download, ExternalLink, FilePlus2, LayoutTemplate, Maximize2, Monitor, MoreHorizontal, Pencil,
-  RotateCcw, Smartphone, Tablet, Trash2, X,
+  RotateCcw, Send, Smartphone, Tablet, Trash2, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/app/empty-state";
@@ -14,6 +14,7 @@ import { Lines } from "@/components/app/screen-skeleton";
 import { useRole, useShell } from "@/components/app/shell-context";
 import { DesignDialog, VersionDialog } from "@/components/design/design-dialog";
 import { StatusBadge } from "@/components/design/designs-view";
+import { HandoffDialog } from "@/components/design/handoff-dialog";
 import { FigmaIcon } from "@/components/design/figma-icon";
 import { Blank, DesignFrame, useDesignHtml, useFile } from "@/components/design/preview";
 import {
@@ -45,7 +46,7 @@ export function DesignView({ id }: { id: string }) {
   const queryClient = useQueryClient();
   const [chosen, setChosen] = useState<number | null>(null);
   const [size, setSize] = useState<(typeof SIZES)[number][2]>("100%");
-  const [open, setOpen] = useState<"edit" | "version" | "delete" | "full" | null>(null);
+  const [open, setOpen] = useState<"edit" | "version" | "handoff" | "delete" | "full" | null>(null);
   const [busy, setBusy] = useState(false);
 
   const { data: design, isPending, isError } = useQuery({
@@ -151,6 +152,9 @@ export function DesignView({ id }: { id: string }) {
                 <Maximize2 /> Full screen
               </Button>
             )}
+            <Button size="sm" variant={approvedThis ? "default" : "outline"} onClick={() => setOpen("handoff")}>
+              <Send /> Hand off
+            </Button>
             {writable && !approvedThis && (
               <Button size="sm" disabled={busy} onClick={() => setStatus("approved")}>
                 <Check /> {design.version > 1 ? `Approve version ${number}` : "Approve"}
@@ -317,6 +321,7 @@ export function DesignView({ id }: { id: string }) {
           }}
         />
       )}
+      {open === "handoff" && <HandoffDialog design={design} version={number ?? 0} approved={approvedThis} onClose={() => setOpen(null)} />}
       <Dialog open={open === "full"} onOpenChange={(o) => !o && setOpen(null)}>
         <DialogContent
           showCloseButton={false}

@@ -269,4 +269,7 @@ middleware.ts                       # session refresh + route guard
   frame without the app's origin (`components/design/preview.tsx`). They show a logo with
   `src="logo:Name"`, filled in from the brand. Only a person can approve a design, in the
   app; `get_brand` gives MCP clients the approved ones as examples.
+- **Hand off** on a design (and `get_handoff` in MCP) gives a coding agent a signed link to a zip with
+  the page, its files and `HANDOFF.md` (`lib/design/handoff.ts`). The link needs no sign-in, lasts a
+  day and reads as whoever made it, so it ends when they lose access.
 - Out of scope for v1 (clean seams left, not built): billing/Stripe.

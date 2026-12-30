@@ -206,7 +206,8 @@ const INSTRUCTIONS =
   "Documents are read and written as Markdown: list_docs, get_doc, create_doc, and update_doc for changes. " +
   "Design: before making any page, screen, component or marketing design for this workspace, " +
   "call get_brand and follow it, and look at approved designs with get_design. " +
-  "Offer to keep the result with save_design.";
+  "Offer to keep the result with save_design. " +
+  "To build a saved design in code, start with get_handoff.";
 const SEVERAL =
   "This connection covers several separate workspaces, each with its own people, projects, CRM and brand. " +
   "list_workspaces names them, and every other tool needs `workspace`. " +

@@ -4,6 +4,7 @@ import type { ApiContext } from "@/lib/api/auth";
 import { invalid, notFound } from "@/lib/api/errors";
 import { getMe, must } from "@/lib/api/service";
 import type { AddTool } from "@/lib/crm/mcp";
+import { handoffBrief, handoffPath, LINK_HOURS } from "@/lib/design/handoff";
 import { logoKey, logosIn } from "@/lib/design/html";
 import { COLOR, FIGMA, KIND_IDS, MAX_HTML, type BrandChanges, type Design } from "@/lib/design/types";
 
@@ -131,6 +132,27 @@ export function addDesignTools(tool: AddTool, ctx: ApiContext) {
         version_note: page?.note ?? null,
         html: page?.html.slice(offset, end) ?? null,
         next_offset: page && end < page.html.length ? end : null,
+      };
+    },
+  );
+
+  tool(
+    "read",
+    "get_handoff",
+    "Everything needed to build a saved design in a codebase: instructions, and a link to a zip with the page, its pictures, the logos and the brand's colors and fonts as files. Start here when asked to build, implement or code a design. Uses the approved version, or else the latest.",
+    { design_id: id, version: z.number().int().min(1).optional() },
+    async ({ design_id, version }) => {
+      const design = await findDesign(design_id);
+      const number = version ?? design.approved_version ?? design.version;
+      const handoff = await handoffBrief(ctx.db, design_id, number, ctx.origin);
+      if (!handoff) throw notFound("Version");
+      return {
+        title: handoff.title,
+        version: number || null,
+        approved: handoff.approved,
+        download_url: ctx.origin + handoffPath(design_id, number, ctx.userId),
+        download: `Download the zip with curl -fL and unzip it outside the project's source code. The link works for ${LINK_HOURS} hours for anyone who has it, so don't put it in code or commits. If you can't download files, read the page with get_design.`,
+        handoff_md: handoff.brief,
       };
     },
   );
