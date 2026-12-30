@@ -261,7 +261,7 @@ function ProjectCard({
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={onDelete}
-                  className="text-destructive focus:text-destructive"
+                  variant="destructive"
                 >
                   <Trash2 className="size-4" /> Delete
                 </DropdownMenuItem>

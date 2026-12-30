@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -89,12 +90,22 @@ export function TaskCard({
   members,
   doneIds,
   overlay = false,
+  selected = false,
+  selecting = false,
+  lifted = false,
+  onSelect,
 }: {
   task: TaskWithLabels;
   labels: Label[];
   members: Profile[];
   doneIds: Set<string>;
   overlay?: boolean;
+  selected?: boolean;
+  /** Something on the board is selected, so every card shows its checkbox. */
+  selecting?: boolean;
+  /** Being dragged along with another card. */
+  lifted?: boolean;
+  onSelect?: (ids: string[], on: boolean) => void;
 }) {
   const { role, projectId, orgId, setOpenTaskId } = useProject();
   const queryClient = useQueryClient();
@@ -164,13 +175,30 @@ export function TaskCard({
       style={{ transform: CSS.Translate.toString(transform), transition }}
       {...attributes}
       {...listeners}
-      onClick={() => setOpenTaskId(task.id)}
+      onClick={(e) => {
+        if (onSelect && (e.metaKey || e.ctrlKey)) onSelect([task.id], !selected);
+        else setOpenTaskId(task.id);
+      }}
       className={cn(
         "group relative cursor-pointer rounded-lg border bg-card p-3 shadow-sm dark:bg-popover transition hover:border-border-strong hover:shadow-md",
-        isDragging && !overlay && "opacity-40",
+        selected && "border-primary ring-1 ring-primary hover:border-primary",
+        (isDragging || lifted) && !overlay && "opacity-40",
         overlay && "rotate-2 shadow-lg",
       )}
     >
+      {onSelect && (
+        <Stop className="absolute -top-1 -left-1 z-10">
+          <Checkbox
+            aria-label={`Select ${task.title}`}
+            checked={selected}
+            onCheckedChange={(on) => onSelect([task.id], on === true)}
+            className={cn(
+              "border-border-strong bg-card shadow-sm transition after:-inset-1 dark:bg-popover",
+              !selected && !selecting && "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100",
+            )}
+          />
+        </Stop>
+      )}
       {writable && !overlay && (
         <div
           className="absolute right-1.5 top-1.5 opacity-0 transition group-hover:opacity-100"
@@ -189,7 +217,7 @@ export function TaskCard({
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => setConfirmDelete(true)}
-                className="text-destructive focus:text-destructive"
+                variant="destructive"
               >
                 <Trash2 className="size-4" /> Delete
               </DropdownMenuItem>

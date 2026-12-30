@@ -1,16 +1,18 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { HelpCircle, PanelLeft, PanelLeftClose, Settings } from "lucide-react";
+import { HelpCircle, PanelLeft, PanelLeftClose, Plus, Settings } from "lucide-react";
 import { toast } from "sonner";
 import { MODULE_TITLE, useModuleMenu } from "@/components/app/modules";
-import { useShell } from "@/components/app/shell-context";
+import { useRole, useShell } from "@/components/app/shell-context";
 import { ChatNav } from "@/components/chat/chat-nav";
+import { ProjectDialog } from "@/components/project/project-dialog";
 import { ProjectIcon } from "@/components/project/project-icon";
 import { ProjectMenu } from "@/components/project/project-menu";
 import { placeOf, useScreenPath } from "@/lib/navigating";
 import { screenTone, type Tone } from "@/lib/crm/tones";
-import { canSee } from "@/lib/rbac";
+import { canSee, canWrite } from "@/lib/rbac";
 import { cn } from "@/lib/utils";
 
 /** The left panel: the screens of the module that's open. */
@@ -28,6 +30,8 @@ export function SidebarContent({
   const title = module === "tasks" && !canSee(activeOrg, "tasks") ? "Inbox" : MODULE_TITLE[module];
   const sections = useModuleMenu(module);
   const base = `/${activeSlug}`;
+  const canAdd = canWrite(useRole("tasks"));
+  const [adding, setAdding] = useState(false);
   const c = collapsed;
   const shared = { onNavigate, collapsed: c };
 
@@ -56,9 +60,19 @@ export function SidebarContent({
         {sections.map(({ title, items, projects }, i) => (
           <div key={title ?? i} role="group" aria-label={title} className="flex flex-col gap-px">
             {title && !c && (
-              <span className="px-2.5 pb-1 text-[11px] font-medium tracking-[0.1em] text-muted-foreground uppercase">
-                {title}
-              </span>
+              <div className="flex items-center justify-between pr-1 pb-1 pl-2.5">
+                <span className="text-[11px] font-medium tracking-[0.1em] text-muted-foreground uppercase">{title}</span>
+                {projects && canAdd && (
+                  <button
+                    onClick={() => setAdding(true)}
+                    aria-label="New project"
+                    title="New project"
+                    className="-my-1 flex size-7 items-center justify-center rounded-md text-muted-foreground transition hover:bg-secondary hover:text-foreground"
+                  >
+                    <Plus className="size-4" />
+                  </button>
+                )}
+              </div>
             )}
             {title && c && <span className="mx-1.5 mb-2 border-t" />}
             {items?.map(({ href, label, icon: Icon, count, exact, tone }) => (
@@ -113,6 +127,8 @@ export function SidebarContent({
           </button>
         )}
       </div>
+
+      {adding && <ProjectDialog open onOpenChange={setAdding} orgId={activeOrg.id} orgSlug={activeSlug} />}
     </div>
   );
 }

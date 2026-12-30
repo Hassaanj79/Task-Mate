@@ -219,7 +219,7 @@ function LabelRow({
           <DropdownMenuContent align="end">
             <DropdownMenuItem
               onClick={remove}
-              className="text-destructive focus:text-destructive"
+              variant="destructive"
             >
               <Trash2 className="size-4" /> Delete type
             </DropdownMenuItem>

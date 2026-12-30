@@ -168,7 +168,7 @@ export function AutomationsManager({
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onClick={() => remove(a)}
-                      className="text-destructive focus:text-destructive"
+                      variant="destructive"
                     >
                       <Trash2 className="size-4" /> Delete
                     </DropdownMenuItem>

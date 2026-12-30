@@ -13,12 +13,14 @@ import {
   ArrowLeft,
   ArrowRight,
   GripVertical,
+  ListChecks,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -53,6 +55,10 @@ export function KanbanColumn({
   canMoveLeft,
   canMoveRight,
   onMove,
+  picked,
+  selecting,
+  lifting,
+  onSelect,
 }: {
   status: TaskStatus;
   tasks: TaskWithLabels[];
@@ -65,6 +71,11 @@ export function KanbanColumn({
   canMoveLeft?: boolean;
   canMoveRight?: boolean;
   onMove?: (dir: "left" | "right") => void;
+  picked: ReadonlySet<string>;
+  selecting: boolean;
+  /** The selected cards are being dragged. */
+  lifting: boolean;
+  onSelect?: (ids: string[], on: boolean) => void;
 }) {
   const { role, projectId } = useProject();
   const queryClient = useQueryClient();
@@ -190,6 +201,11 @@ export function KanbanColumn({
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
+                {onSelect && tasks.length > 0 && (
+                  <DropdownMenuItem onClick={() => onSelect(tasks.map((t) => t.id), true)}>
+                    <ListChecks className="size-4" /> Select all tasks
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem onClick={() => setRenaming(true)}>
                   <Pencil className="size-4" /> Rename
                 </DropdownMenuItem>
@@ -205,9 +221,10 @@ export function KanbanColumn({
                 >
                   <ArrowRight className="size-4" /> Move right
                 </DropdownMenuItem>
+                <DropdownMenuSeparator />
                 <DropdownMenuItem
                   onClick={() => setConfirmDelete(true)}
-                  className="text-destructive focus:text-destructive"
+                  variant="destructive"
                 >
                   <Trash2 className="size-4" /> Delete column
                 </DropdownMenuItem>
@@ -220,7 +237,7 @@ export function KanbanColumn({
       <div
         ref={setDropRef}
         className={cn(
-          "flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto rounded-xl border-[1.5px] p-1.5 transition-colors",
+          "flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto rounded-lg border-[1.5px] p-1.5 transition-colors",
           isOver ? "border-(--tone)" : "border-transparent",
         )}
       >
@@ -229,7 +246,17 @@ export function KanbanColumn({
           strategy={verticalListSortingStrategy}
         >
           {tasks.map((t) => (
-            <TaskCard key={t.id} task={t} labels={labels} members={members} doneIds={doneIds} />
+            <TaskCard
+              key={t.id}
+              task={t}
+              labels={labels}
+              members={members}
+              doneIds={doneIds}
+              selected={picked.has(t.id)}
+              selecting={selecting}
+              lifted={lifting && picked.has(t.id)}
+              onSelect={onSelect}
+            />
           ))}
         </SortableContext>
 

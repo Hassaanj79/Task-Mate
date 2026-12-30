@@ -211,7 +211,7 @@ function Open({ channel }: { channel: ChatChannel }) {
                     <NotifyIcon className="size-4" />
                   </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-60">
+                <DropdownMenuContent align="end" className="min-w-60">
                   <DropdownMenuLabel>Notify me about</DropdownMenuLabel>
                   <DropdownMenuRadioGroup value={mine.notify} onValueChange={(v) => prefs({ p_notify: v as Notify })}>
                     <DropdownMenuRadioItem value="all">Every message</DropdownMenuRadioItem>

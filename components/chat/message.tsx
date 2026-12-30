@@ -177,7 +177,7 @@ export const MessageItem = memo(function MessageItem({
                     <MoreHorizontal className="size-4" />
                   </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align={own ? "end" : "start"} className="w-52">
+                <DropdownMenuContent align={own ? "end" : "start"} className="min-w-52">
                   {canWrite && (
                     <div className="hidden justify-between px-1 pb-1 pointer-coarse:flex">
                       {quick.map((e) => (

@@ -47,7 +47,7 @@ export function UserMenu({ profile }: { profile: Profile | null }) {
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild className="text-destructive focus:text-destructive">
+        <DropdownMenuItem asChild variant="destructive">
           <form action={signOut}>
             <button
               type="submit"

@@ -63,7 +63,7 @@ export function ProjectMenu({ project, className }: { project: MenuProject; clas
             <MoreHorizontal className="size-4" />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-52 [&_[role=menuitem]]:gap-2.5 [&_[role=menuitem]]:px-2 [&_[role=menuitem]]:py-1.5 [&_[role=menuitem]]:whitespace-nowrap">
+        <DropdownMenuContent align="start" className="min-w-52">
           <DropdownMenuItem onClick={() => setOpen("sub")}>
             <FolderPlus className="size-4" /> Add sub-project
           </DropdownMenuItem>

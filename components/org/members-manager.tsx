@@ -170,7 +170,7 @@ export function MembersManager({
                         <MoreHorizontal className="size-4" />
                       </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-52">
+                    <DropdownMenuContent align="end" className="min-w-52">
                       <DropdownMenuItem variant="destructive" onSelect={() => setRemoving(m)}>
                         Remove from workspace
                       </DropdownMenuItem>

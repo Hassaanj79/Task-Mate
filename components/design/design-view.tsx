@@ -166,7 +166,7 @@ export function DesignView({ id }: { id: string }) {
                   <MoreHorizontal />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuContent align="end" className="min-w-48">
                 {writable && (
                   <>
                     <DropdownMenuItem onSelect={() => setOpen("edit")}>

@@ -35,25 +35,12 @@ import type { Label, TaskStatus } from "@/lib/database.types";
 const CHUNK = 100;
 const plural = (n: number) => `${n} task${n === 1 ? "" : "s"}`;
 
-export function BulkBar({
-  selected,
-  statuses,
-  labels,
-  today,
-  onClear,
-}: {
-  selected: TaskWithLabels[];
-  statuses: TaskStatus[];
-  labels: Label[];
-  today: string;
-  onClear: () => void;
-}) {
-  const { orgId, members } = useProject();
+/** Saves one change to any number of tasks, and has them read again. */
+export function useBulkUpdate() {
+  const { orgId } = useProject();
   const queryClient = useQueryClient();
-  const { sprints, available: hasSprints } = useSprints(orgId);
-  const [busy, setBusy] = useState(false);
 
-  async function apply(ids: string[], change: BulkChange) {
+  return async function apply(ids: string[], change: BulkChange) {
     const changed: string[] = [];
     let conflicts = 0;
     let error: string | null = null;
@@ -70,7 +57,26 @@ export function BulkBar({
     for (const key of ["tasks", "task", "activity", "planning"])
       queryClient.invalidateQueries({ queryKey: [key] });
     return { changed, conflicts, error };
-  }
+  };
+}
+
+export function BulkBar({
+  selected,
+  statuses,
+  labels,
+  today,
+  onClear,
+}: {
+  selected: TaskWithLabels[];
+  statuses: TaskStatus[];
+  labels: Label[];
+  today: string;
+  onClear: () => void;
+}) {
+  const { orgId, members } = useProject();
+  const apply = useBulkUpdate();
+  const { sprints, available: hasSprints } = useSprints(orgId);
+  const [busy, setBusy] = useState(false);
 
   async function run(change: BulkChange) {
     if (busy) return;

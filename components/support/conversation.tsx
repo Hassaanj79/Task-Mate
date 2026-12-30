@@ -276,7 +276,7 @@ function Loaded({ open, onBack, onDone, onTag, onOpen }: { open: OpenConversatio
           <button type="button" aria-label="About this person" title="About this person" onClick={() => setInfo(true)} className={cn(ICON_BUTTON, "xl:hidden")}><Info className="size-4" /></button>
           <DropdownMenu>
             <DropdownMenuTrigger aria-label="More" className={ICON_BUTTON}><MoreHorizontal className="size-4" /></DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
+            <DropdownMenuContent align="end" className="min-w-56">
               {canAnswer && canWrite(tasksRole) && <DropdownMenuItem onSelect={() => setDialog("task")}><SquareCheckBig /> Create a task</DropdownMenuItem>}
               {mergeable && <DropdownMenuItem onSelect={() => setDialog("merge")}><Merge /> Merge with other chats</DropdownMenuItem>}
               <DropdownMenuItem onSelect={() => void unread()}><MailCheck /> Mark as unread</DropdownMenuItem>

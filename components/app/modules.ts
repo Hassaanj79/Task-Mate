@@ -52,7 +52,7 @@ import { useChatCount } from "@/components/chat/chat-context";
 import { useSupport } from "@/components/support/support-context";
 import { placeOf, type Module } from "@/lib/navigating";
 import { projectTree } from "@/lib/project-tree";
-import { canManageMembers, canSee } from "@/lib/rbac";
+import { canManageMembers, canSee, canWrite, roleIn } from "@/lib/rbac";
 
 // The parts of the app, along the top, and the screens of each, in the left panel.
 
@@ -223,7 +223,8 @@ export function useModuleMenu(module: Module): MenuSection[] {
         item("Archive", "/archive", Archive),
       ],
     },
-    ...(projects.length > 0 ? [{ title: "Projects", projects: below(null, 0) }] : []),
+    // Empty, it still has the button that adds the first one.
+    ...(projects.length > 0 || canWrite(roleIn(activeOrg, "tasks")) ? [{ title: "Projects", projects: below(null, 0) }] : []),
   ];
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   DndContext,
@@ -20,6 +20,7 @@ import {
 import { KanbanColumn } from "@/components/board/kanban-column";
 import { TaskCard } from "@/components/board/task-card";
 import { AddColumn } from "@/components/board/add-column";
+import { BulkBar, useBulkUpdate } from "@/components/list/bulk-bar";
 import { ManageColumns } from "@/components/board/manage-columns";
 import { useProject } from "@/components/project/project-context";
 import { warnIfWaiting } from "@/components/views/use-extras";
@@ -28,6 +29,7 @@ import { moveTask } from "@/lib/actions/tasks";
 import { reorderStatuses } from "@/lib/actions/statuses";
 import { POSITION_STEP } from "@/lib/constants";
 import { canWrite } from "@/lib/rbac";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { NewTaskShortcut } from "@/components/views/new-task-dialog";
 import { ViewToolbar } from "@/components/views/view-toolbar";
@@ -47,12 +49,28 @@ export function BoardView(props: ProjectViewProps) {
     labels,
     members,
     doneIds,
+    today,
   } = useProjectView(props);
   const queryClient = useQueryClient();
   const writable = canWrite(role);
   const [activeTask, setActiveTask] = useState<TaskWithLabels | null>(null);
   const [activeColumn, setActiveColumn] = useState<TaskStatus | null>(null);
   const [addingStatusId, setAddingStatusId] = useState<string | null>(null);
+
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const bulkUpdate = useBulkUpdate();
+  // Only what the filters let through: a change must never reach a task that isn't on screen.
+  const selected = useMemo(() => filteredTasks.filter((t) => picked.has(t.id)), [filteredTasks, picked]);
+  const clear = () => setPicked(new Set());
+  const onSelect = useCallback((ids: string[], on: boolean) => {
+    setPicked((old) => {
+      const next = new Set(old);
+      for (const id of ids) if (on) next.add(id); else next.delete(id);
+      return next;
+    });
+  }, []);
+  // Dragging a selected card takes the others along.
+  const group = activeTask && selected.some((t) => t.id === activeTask.id) ? selected : [];
 
   const [manageOpen, setManageOpen] = useState(false);
 
@@ -186,17 +204,30 @@ export function BoardView(props: ProjectViewProps) {
     else if (next == null) newPos = prev + POSITION_STEP;
     else newPos = (prev + next) / 2;
 
-    if (destStatus === moved.status_id && newPos === moved.position) return;
+    // The rest of the selection follows the card that was dragged.
+    const rest = selected.some((t) => t.id === activeId)
+      ? selected.filter((t) => t.id !== activeId && t.status_id !== destStatus).map((t) => t.id)
+      : [];
+    const still = destStatus === moved.status_id && newPos === moved.position;
+    if (still && rest.length === 0) return;
 
     // Optimistic update.
     queryClient.setQueryData<TaskWithLabels[]>(qk.tasks(projectId), (old) =>
       (old ?? []).map((t) =>
-        t.id === activeId ? { ...t, status_id: destStatus, position: newPos } : t,
+        t.id === activeId
+          ? { ...t, status_id: destStatus, position: newPos }
+          : rest.includes(t.id)
+            ? { ...t, status_id: destStatus }
+            : t,
       ),
     );
 
     if (destStatus !== moved.status_id)
       warnIfWaiting(queryClient, projectId, activeId, destStatus);
+    if (rest.length > 0 && destStatus) {
+      void moveGroup(still ? null : { id: activeId, position: newPos }, rest, destStatus);
+      return;
+    }
     moveTask(activeId, orgId, destStatus, newPos).then((res) => {
       if (res.error) toast.error(res.error);
       // A finished task may free others, or bring its next repeat.
@@ -205,8 +236,27 @@ export function BoardView(props: ProjectViewProps) {
     });
   }
 
+  // One after the other, so the tasks are only read again once all have moved.
+  async function moveGroup(first: { id: string; position: number } | null, rest: string[], statusId: string) {
+    clear();
+    let error: string | null = null;
+    try {
+      if (first) error = (await moveTask(first.id, orgId, statusId, first.position)).error;
+    } catch {
+      error = "Couldn't reach the server.";
+    }
+    const res = error ? { changed: [], error } : await bulkUpdate(rest, { kind: "status", statusId });
+    if (res.error) {
+      toast.error(res.error);
+      queryClient.invalidateQueries({ queryKey: qk.tasks(projectId) });
+      return;
+    }
+    const n = res.changed.length + (first ? 1 : 0);
+    toast.success(`${n} tasks moved to ${statuses.find((s) => s.id === statusId)?.name ?? "the column"}`);
+  }
+
   return (
-    <div className="flex h-full flex-col">
+    <div className="relative flex h-full flex-col">
       <ViewToolbar
         view={view}
         setView={setView}
@@ -230,7 +280,12 @@ export function BoardView(props: ProjectViewProps) {
         onDragStart={onDragStart}
         onDragEnd={onDragEnd}
       >
-        <div className="flex min-h-0 flex-1 gap-4 overflow-x-auto overflow-y-hidden p-6">
+        <div
+          className={cn(
+            "flex min-h-0 flex-1 gap-4 overflow-x-auto overflow-y-hidden p-6",
+            selected.length > 0 && "pb-20",
+          )}
+        >
           <SortableContext
             items={statuses.map((s) => s.id)}
             strategy={horizontalListSortingStrategy}
@@ -249,6 +304,10 @@ export function BoardView(props: ProjectViewProps) {
                 canMoveLeft={i > 0}
                 canMoveRight={i < statuses.length - 1}
                 onMove={(dir) => moveColumn(status.id, dir)}
+                picked={picked}
+                selecting={selected.length > 0}
+                lifting={group.length > 1}
+                onSelect={writable ? onSelect : undefined}
               />
             ))}
           </SortableContext>
@@ -260,7 +319,14 @@ export function BoardView(props: ProjectViewProps) {
 
         <DragOverlay>
           {activeTask ? (
-            <TaskCard task={activeTask} labels={labels} members={members} doneIds={doneIds} overlay />
+            <div className="relative">
+              <TaskCard task={activeTask} labels={labels} members={members} doneIds={doneIds} overlay />
+              {group.length > 1 && (
+                <span className="absolute -top-2 -right-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground tabular-nums shadow-md">
+                  {group.length}
+                </span>
+              )}
+            </div>
           ) : activeColumn ? (
             <div className="w-64 rounded-[var(--radius)] border bg-card p-2 shadow-lg">
               <div className="flex items-center gap-2 px-1.5 py-1">
@@ -275,6 +341,9 @@ export function BoardView(props: ProjectViewProps) {
         </DragOverlay>
       </DndContext>
 
+      {writable && selected.length > 0 && (
+        <BulkBar selected={selected} statuses={statuses} labels={labels} today={today} onClear={clear} />
+      )}
       <ManageColumns
         open={manageOpen}
         onOpenChange={setManageOpen}
