@@ -73,6 +73,7 @@ import {
   type PlanTask,
 } from "@/lib/workload";
 import { cn } from "@/lib/utils";
+import { canWrite } from "@/lib/rbac";
 import type { OrgDirectory } from "@/lib/org-directory";
 import type { Sprint, WorkCapacity } from "@/lib/database.types";
 
@@ -215,6 +216,7 @@ function SprintBody({
             <p className="mt-2 text-sm break-words whitespace-pre-wrap">{sprint.goal}</p>
           )}
         </div>
+        {canWrite(directory.role) && (
         <div className="flex items-center gap-2">
           {!finished && (
             <>
@@ -244,6 +246,7 @@ function SprintBody({
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+        )}
       </div>
 
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -458,7 +461,7 @@ function Tasks({
       <Notice>
         {sprint.completed_at
           ? "No task was finished in this sprint."
-          : "No tasks yet. Add some here, or choose this sprint in a task."}
+          : canWrite(directory.role) ? "No tasks yet. Add some here, or choose this sprint in a task." : "No tasks yet."}
       </Notice>
     );
 
@@ -503,7 +506,7 @@ function Tasks({
                   profiles={t.assignees.flatMap((id) => people.get(id) ?? [])}
                   max={3}
                 />
-                {!sprint.completed_at && (
+                {!sprint.completed_at && canWrite(directory.role) && (
                   <Button
                     variant="ghost"
                     size="icon"

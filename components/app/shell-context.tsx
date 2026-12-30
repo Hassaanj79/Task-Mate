@@ -2,7 +2,8 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
 import type { MembershipOrg } from "@/lib/auth";
-import type { OrgRole, Profile, Project } from "@/lib/database.types";
+import type { AccessModule, OrgRole, Profile, Project } from "@/lib/database.types";
+import { levelOf, roleIn } from "@/lib/rbac";
 
 export type ShellData = {
   profile: Profile | null;
@@ -11,6 +12,7 @@ export type ShellData = {
   activeSlug: string;
   activeOrg: MembershipOrg;
   projects: Pick<Project, "id" | "name" | "color" | "icon" | "parent_id">[];
+  /** In the workspace as a whole. Within a module: useRole. */
   role: OrgRole;
   counts: { myTasks: number; inbox: number };
 };
@@ -34,6 +36,12 @@ export function useShell() {
   if (!v) throw new Error("useShell must be used within ShellProvider");
   return v;
 }
+
+/** The person's role within one module: who may only view it is a viewer there. */
+export const useRole = (module: AccessModule): OrgRole => roleIn(useShell().activeOrg, module);
+
+/** 0 nothing, 1 view, 2 edit. */
+export const useLevel = (module: AccessModule) => levelOf(useShell().activeOrg, module);
 
 export function ShellProvider({
   data,

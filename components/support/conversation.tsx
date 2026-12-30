@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlarmClock, Ban, ChevronLeft, CircleCheck, Hand, Info, MailCheck, Merge, MoreHorizontal, RotateCcw, SquareCheckBig, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { useShell } from "@/components/app/shell-context";
+import { useRole } from "@/components/app/shell-context";
 import { useChat } from "@/components/chat/chat-context";
 import { Centered, ICON_BUTTON } from "@/components/chat/parts";
 import { NewTask } from "@/components/chat/task-from-message";
@@ -31,7 +31,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { listen, type Live } from "@/lib/chat/live";
 import { dayOf, whenOf } from "@/lib/chat/show";
 import { decode } from "@/lib/chat/text";
-import { canConfigureOrg } from "@/lib/rbac";
+import { canConfigureOrg, canWrite } from "@/lib/rbac";
 import { deliverNews } from "@/lib/push/ping";
 import { callSupport, fetchConversation, removeSupportFiles, supportKeys, type OpenConversation } from "@/lib/support/api";
 import { ends, forAnyone } from "@/lib/support/macros";
@@ -90,15 +90,16 @@ export function ConversationPane({ id, onBack, onDone, onTag, onOpen }: {
 
 function Loaded({ open, onBack, onDone, onTag, onOpen }: { open: OpenConversation } & Omit<Parameters<typeof ConversationPane>[0], "id">) {
   const { conversation: c, visitor, messages } = open;
-  const { role } = useShell();
-  const { orgId, base, refresh } = useSupport();
+  const role = useRole("support");
+  const tasksRole = useRole("tasks");
+  const { orgId, base, canAnswer, refresh } = useSupport();
   const { me, nameOf } = useChat();
   const qc = useQueryClient();
   const sites = useSites();
   const site = sites.data?.find((s) => s.id === c.site_id);
   const name = called(visitor);
   const tasks = useCustomerTasks(c.id);
-  const mergeable = useCanMerge() && open.chats.length > 1;
+  const mergeable = useCanMerge() && canAnswer && open.chats.length > 1;
   const now = useNow(60_000);
   const [sending, setSending] = useState<Sending[]>([]);
   const [here, setHere] = useState<string[]>([]);
@@ -116,7 +117,7 @@ function Loaded({ open, onBack, onDone, onTag, onOpen }: { open: OpenConversatio
     const line = listen(`support:${c.id}`, { presence: { me, onChange: setHere } });
     return () => line.stop();
   }, [c.id, me]);
-  useEffect(() => workOn(orgId, c.id), [orgId, c.id]);
+  useEffect(() => (canAnswer ? workOn(orgId, c.id) : undefined), [canAnswer, orgId, c.id]);
   // The visitor's own line: whether they are typing, and that we are.
   useEffect(() => {
     let quiet: ReturnType<typeof setTimeout> | undefined;
@@ -257,6 +258,8 @@ function Loaded({ open, onBack, onDone, onTag, onOpen }: { open: OpenConversatio
               {others.length > 0 ? `${others.map(nameOf).join(", ")} ${others.length === 1 ? "has" : "have"} this open too` : [site?.name, c.status === "closed" ? "Closed" : c.status === "snoozed" && c.snoozed_until ? `Snoozed until ${whenOf(c.snoozed_until)}` : null].filter(Boolean).join(" · ")}
             </p>
           </div>
+          {canAnswer && (
+            <>
           {!c.assignee_id && <Button size="sm" onClick={() => void act(callSupport("take_support", { p_conversation: c.id }), "It's yours")}><Hand /> Take it</Button>}
           {c.priority && <PriorityPicker value={c.priority} onChange={(to) => void act(callSupport("prioritize_support", { p_conversation: c.id, p_priority: to }))} />}
           <Assignee value={c.assignee_id} onChange={(id) => void act(callSupport("assign_support", { p_conversation: c.id, p_user: id }))} />
@@ -268,17 +271,23 @@ function Loaded({ open, onBack, onDone, onTag, onOpen }: { open: OpenConversatio
           ) : (
             <Button variant="outline" size="sm" onClick={() => void status("open")}><RotateCcw /> Reopen</Button>
           )}
+            </>
+          )}
           <button type="button" aria-label="About this person" title="About this person" onClick={() => setInfo(true)} className={cn(ICON_BUTTON, "xl:hidden")}><Info className="size-4" /></button>
           <DropdownMenu>
             <DropdownMenuTrigger aria-label="More" className={ICON_BUTTON}><MoreHorizontal className="size-4" /></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuItem onSelect={() => setDialog("task")}><SquareCheckBig /> Create a task</DropdownMenuItem>
+              {canAnswer && canWrite(tasksRole) && <DropdownMenuItem onSelect={() => setDialog("task")}><SquareCheckBig /> Create a task</DropdownMenuItem>}
               {mergeable && <DropdownMenuItem onSelect={() => setDialog("merge")}><Merge /> Merge with other chats</DropdownMenuItem>}
               <DropdownMenuItem onSelect={() => void unread()}><MailCheck /> Mark as unread</DropdownMenuItem>
+              {canAnswer && (
+                <>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => (visitor.blocked_at ? void act(callSupport("block_support_visitor", { p_visitor: visitor.id, p_block: false }), "They can write again") : setDialog("block"))}>
                 <Ban /> {visitor.blocked_at ? "Let them write again" : "Block this person"}
               </DropdownMenuItem>
+                </>
+              )}
               {canConfigureOrg(role) && (
                 <>
                   <DropdownMenuItem variant="destructive" onSelect={() => setDialog("delete")}><Trash2 /> Delete the conversation</DropdownMenuItem>
@@ -297,7 +306,7 @@ function Loaded({ open, onBack, onDone, onTag, onOpen }: { open: OpenConversatio
             return (
               <Fragment key={m.id}>
                 {newDay && <p className="py-2 text-center text-xs font-medium text-muted-foreground">{dayOf(m.created_at)}</p>}
-                {m.kind === "event" ? <Event m={m} /> : <Message m={m} visitor={{ id: visitor.id, name }} first={newDay || before.kind !== m.kind || before.author_id !== m.author_id} seen={m.id === lastSeen} found={m.id === wanted} onReact={m.reactions ? (emoji) => void react(m, emoji) : undefined} onSave={m.kind === "team" && m.body ? () => setMacro(forAnyone(m.body, visitor.name)) : undefined} />}
+                {m.kind === "event" ? <Event m={m} /> : <Message m={m} visitor={{ id: visitor.id, name }} first={newDay || before.kind !== m.kind || before.author_id !== m.author_id} seen={m.id === lastSeen} found={m.id === wanted} onReact={m.reactions && canAnswer ? (emoji) => void react(m, emoji) : undefined} onSave={canAnswer && m.kind === "team" && m.body ? () => setMacro(forAnyone(m.body, visitor.name)) : undefined} />}
               </Fragment>
             );
           })}
@@ -327,6 +336,8 @@ function Loaded({ open, onBack, onDone, onTag, onOpen }: { open: OpenConversatio
 
         {visitor.blocked_at ? (
           <p className="shrink-0 border-t bg-card px-4 py-3 text-sm text-muted-foreground">This person is blocked and can&apos;t write to you.</p>
+        ) : !canAnswer ? (
+          <p className="shrink-0 border-t bg-card px-4 py-3 text-sm text-muted-foreground">You can read this conversation, but not answer it.</p>
         ) : (
           <Composer
             conversation={c} visitor={visitor} contact={open.contact} site={site} dropRef={area} onSend={(d) => void send(d)}

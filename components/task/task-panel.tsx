@@ -462,8 +462,8 @@ export function TaskPanel() {
                         canWrite={writable}
                       />
                     )}
-                    {writable && <TaskRecords taskId={task.id} />}
-                    {writable && <TaskChats taskId={task.id} />}
+                    <TaskRecords taskId={task.id} />
+                    <TaskChats taskId={task.id} />
                   </div>
                 </div>
 

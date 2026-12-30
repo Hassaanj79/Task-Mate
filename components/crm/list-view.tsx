@@ -228,7 +228,7 @@ export function ListView({
   views: CrmView[];
   actions?: React.ReactNode;
 }) {
-  const { orgSlug, fields } = useCrm();
+  const { orgSlug, fields, canEdit } = useCrm();
   const base = `/${orgSlug}/crm`;
   const openPeek = usePeek();
   const { search, set, pending } = useFilters();
@@ -295,14 +295,16 @@ export function ListView({
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
-        <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
-          <Plus /> New {config.one}
-        </Button>
+        {canEdit && (
+          <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
+            <Plus /> New {config.one}
+          </Button>
+        )}
       </Toolbar>
       <div className={cn("min-h-0 flex-1 overflow-auto bg-card transition-opacity", pending && "opacity-60")}>
         {rows.length === 0 ? (
           <EmptyState className="border-0" title={filtering ? "Nothing matches these filters" : `No ${section} yet`}>
-            {!filtering && (
+            {!filtering && canEdit && (
               <Button size="sm" onClick={() => setAdding(true)}>
                 <Plus /> Add the first {config.one}
               </Button>
@@ -312,12 +314,12 @@ export function ListView({
           <table className="w-full text-[13px]">
             <thead className="tone-soft sticky top-0 z-10 shadow-[inset_0_-1px_0_var(--border)]">
               <tr className="text-left text-xs">
-                <th className="w-10 py-2.5 pl-3 md:pl-5">
-                  <Checkbox
+                <th className={canEdit ? "w-10 py-2.5 pl-3 md:pl-5" : "w-3 py-2.5"}>
+                  {canEdit && <Checkbox
                     aria-label="Choose all on this page"
                     checked={selected.length === rows.length ? true : selected.length > 0 ? "indeterminate" : false}
                     onCheckedChange={(on) => setChosen(new Set(on === true ? rows.map((r) => r.id) : []))}
-                  />
+                  />}
                 </th>
                 <th scope="col" className="px-2.5 font-medium" aria-sort={sortState("name")}>
                   {heading({ label: "Name", sort: "name" })}
@@ -346,8 +348,8 @@ export function ListView({
                   }}
                   className={cn("h-11.5 cursor-pointer border-b hover:bg-muted/60", chosen.has(r.id) && "bg-accent/60")}
                 >
-                  <td className="pl-3 md:pl-5">
-                    <Checkbox
+                  <td className={cn(canEdit && "pl-3 md:pl-5")}>
+                    {canEdit && <Checkbox
                       aria-label={`Choose ${r.name}`}
                       checked={chosen.has(r.id)}
                       onCheckedChange={() => {
@@ -355,7 +357,7 @@ export function ListView({
                         if (!next.delete(r.id)) next.add(r.id);
                         setChosen(next);
                       }}
-                    />
+                    />}
                   </td>
                   <td className="max-w-72 min-w-44 px-2.5">
                     <button

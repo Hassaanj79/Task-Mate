@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Hash, Lock, MessagesSquare, Plus, X } from "lucide-react";
 import { toast } from "sonner";
-import { useShell } from "@/components/app/shell-context";
+import { useRole } from "@/components/app/shell-context";
 import { ChatLink, useChat } from "@/components/chat/chat-context";
 import { ChatNav } from "@/components/chat/chat-nav";
 import { Waiting } from "@/components/chat/conversation";
@@ -22,7 +22,7 @@ import { canWrite } from "@/lib/rbac";
 /** On a computer, the conversation that was open last. On a phone, the list. */
 export function ChatHome() {
   const { channels, orgId, base, go } = useChat();
-  const { role } = useShell();
+  const role = useRole("chat");
   const [making, setMaking] = useState<"channel" | "dm" | null>(null);
   const open = channels.filter((c) => !c.hidden && !c.archived_at);
   const last = typeof window === "undefined" ? null : localStorage.getItem(lastChannelKey(orgId));
@@ -51,7 +51,7 @@ export function ChatHome() {
             </p>
             <div className="flex gap-2">
               {canWrite(role) && <Button onClick={() => setMaking("channel")}>Create a channel</Button>}
-              <Button variant="outline" onClick={() => setMaking("dm")}>Write to someone</Button>
+              {canWrite(role) && <Button variant="outline" onClick={() => setMaking("dm")}>Write to someone</Button>}
             </div>
           </Centered>
         </div>
@@ -86,7 +86,7 @@ function useFindable() {
 
 export function Browse() {
   const { channels, orgId, base, go } = useChat();
-  const { role } = useShell();
+  const role = useRole("chat");
   const qc = useQueryClient();
   const { data: all, isPending, isError, refetch } = useFindable();
   const [q, setQ] = useState("");

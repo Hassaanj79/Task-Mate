@@ -8,7 +8,7 @@ import { EmptyState } from "@/components/app/empty-state";
 import { PageBody, PageHeader } from "@/components/app/page-header";
 import { Lines } from "@/components/app/screen-skeleton";
 import { listClass, Section } from "@/components/app/section";
-import { useShell } from "@/components/app/shell-context";
+import { useLevel, useShell } from "@/components/app/shell-context";
 import { PickFile } from "@/components/design/design-dialog";
 import { NotSwitchedOn } from "@/components/design/designs-view";
 import { Blank, useBrand, useFile } from "@/components/design/preview";
@@ -42,6 +42,7 @@ function problemIn(b: Brand): string | null {
 /** The brand, which Claude reads before it designs anything. */
 export function BrandView() {
   const { activeOrg } = useShell();
+  const writable = useLevel("design") === 2;
   const queryClient = useQueryClient();
   const { data, isPending, isError } = useBrand(activeOrg.id);
   // Only what was changed here, so what someone else saves meanwhile stays.
@@ -98,7 +99,7 @@ export function BrandView() {
       <PageHeader
         text="Claude reads this before it designs anything for you."
         action={
-          brand && (
+          brand && writable && (
             <>
               {dirty && (
                 <Button size="sm" variant="ghost" disabled={saving} onClick={() => setChanges({})}>
@@ -120,11 +121,11 @@ export function BrandView() {
         ) : !brand ? (
           <NotSwitchedOn />
         ) : (
-          <fieldset disabled={saving} className="space-y-6">
+          <fieldset disabled={saving || !writable} className="space-y-6">
             <Section
               title="Logos"
               count={brand.logos.length}
-              action={
+              action={writable &&
                 <PickFile accept="image/svg+xml,image/png,image/jpeg,image/webp,image/avif,image/gif" disabled={uploading || saving} onPick={addLogo}>
                   {uploading ? <Loader2 className="animate-spin" /> : <ImageUp />} Add a logo
                 </PickFile>
@@ -140,7 +141,7 @@ export function BrandView() {
                       <div className="space-y-2 p-3">
                         <div className="flex gap-2">
                           <Input aria-label="Name of the logo" maxLength={100} value={l.name} onChange={(e) => change({ logos: put(brand.logos, i, { name: e.target.value }) })} />
-                          <Remove what={l.name || "logo"} onClick={() => change({ logos: without(brand.logos, i) })} />
+                          {writable && <Remove what={l.name || "logo"} onClick={() => change({ logos: without(brand.logos, i) })} />}
                         </div>
                         <Input aria-label="When to use the logo" placeholder="When to use it" maxLength={500} value={l.use} onChange={(e) => change({ logos: put(brand.logos, i, { use: e.target.value }) })} />
                       </div>
@@ -150,7 +151,7 @@ export function BrandView() {
               )}
             </Section>
 
-            <Section title="Colors" count={brand.colors.length} action={<Add onClick={() => change({ colors: [...brand.colors, { name: "", value: "", use: "" }] })}>Add a color</Add>}>
+            <Section title="Colors" count={brand.colors.length} action={writable && <Add onClick={() => change({ colors: [...brand.colors, { name: "", value: "", use: "" }] })}>Add a color</Add>}>
               {brand.colors.length === 0 ? (
                 <None>Add the main color first, then backgrounds, text and accents.</None>
               ) : (
@@ -159,7 +160,7 @@ export function BrandView() {
                     <li key={i} className="flex flex-wrap items-center gap-2 p-3">
                       <label
                         title="Pick a color"
-                        className="relative size-8 shrink-0 cursor-pointer overflow-hidden rounded-lg border focus-within:ring-3 focus-within:ring-ring/50"
+                        className="relative size-8 shrink-0 cursor-pointer has-disabled:cursor-default overflow-hidden rounded-lg border focus-within:ring-3 focus-within:ring-ring/50"
                         style={{ background: COLOR.test(c.value.trim()) ? c.value : "repeating-conic-gradient(var(--muted) 0 25%, var(--border) 0 50%) 0 0/12px 12px" }}
                       >
                         <input
@@ -173,14 +174,14 @@ export function BrandView() {
                       <Input aria-label="Name of the color" placeholder="Name" maxLength={100} className="w-36" value={c.name} onChange={(e) => change({ colors: put(brand.colors, i, { name: e.target.value }) })} />
                       <Input aria-label="Value of the color" placeholder="#de4e34" maxLength={100} spellCheck={false} className="w-32 font-mono" value={c.value} onChange={(e) => change({ colors: put(brand.colors, i, { value: e.target.value }) })} />
                       <Input aria-label="What the color is for" placeholder="What it's for, such as buttons" maxLength={500} className="min-w-40 flex-1" value={c.use} onChange={(e) => change({ colors: put(brand.colors, i, { use: e.target.value }) })} />
-                      <Remove what={c.name || "color"} onClick={() => change({ colors: without(brand.colors, i) })} />
+                      {writable && <Remove what={c.name || "color"} onClick={() => change({ colors: without(brand.colors, i) })} />}
                     </li>
                   ))}
                 </ul>
               )}
             </Section>
 
-            <Section title="Fonts" count={brand.fonts.length} action={<Add onClick={() => change({ fonts: [...brand.fonts, { name: "", use: "" }] })}>Add a font</Add>}>
+            <Section title="Fonts" count={brand.fonts.length} action={writable && <Add onClick={() => change({ fonts: [...brand.fonts, { name: "", use: "" }] })}>Add a font</Add>}>
               {brand.fonts.length === 0 ? (
                 <None>Say which font is for headings and which is for text, with sizes and weights.</None>
               ) : (
@@ -189,7 +190,7 @@ export function BrandView() {
                     <li key={i} className="flex flex-wrap items-center gap-2 p-3">
                       <Input aria-label="Name of the font" placeholder="Inter" maxLength={100} className="w-48" value={f.name} onChange={(e) => change({ fonts: put(brand.fonts, i, { name: e.target.value }) })} />
                       <Input aria-label="What the font is for" placeholder="Headings, 600, 32 to 56 px" maxLength={500} className="min-w-40 flex-1" value={f.use} onChange={(e) => change({ fonts: put(brand.fonts, i, { use: e.target.value }) })} />
-                      <Remove what={f.name || "font"} onClick={() => change({ fonts: without(brand.fonts, i) })} />
+                      {writable && <Remove what={f.name || "font"} onClick={() => change({ fonts: without(brand.fonts, i) })} />}
                     </li>
                   ))}
                 </ul>

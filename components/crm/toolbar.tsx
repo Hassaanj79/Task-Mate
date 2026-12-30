@@ -83,6 +83,7 @@ export function Toolbar({
     for (const key of LAYOUT) if (key !== "page" && search.get(key)) next.set(key, search.get(key)!);
     go(next);
   }
+  const { canEdit } = useCrm();
   const isShown = (params: Record<string, string>) =>
     filtering.length === Object.keys(params).length &&
     Object.entries(params).every(([k, v]) => search.get(k) === v);
@@ -107,7 +108,7 @@ export function Toolbar({
                 onOpen={() => go(new URLSearchParams(v.params))}
               />
             ))}
-            {section && filtering.length > 0 && !someView && !presets.some((p) => isShown(p.params)) && (
+            {canEdit && section && filtering.length > 0 && !someView && !presets.some((p) => isShown(p.params)) && (
               <SaveView section={section} params={current.toString()} />
             )}
           </>
@@ -139,14 +140,14 @@ export function Toolbar({
 }
 
 function SavedView({ view, active, onOpen }: { view: CrmView; active: boolean; onOpen: () => void }) {
-  const { orgSlug, me, isAdmin } = useCrm();
+  const { orgSlug, me, isAdmin, canEdit } = useCrm();
   return (
     <span className="flex items-center">
       <Chip active={active} onClick={onOpen}>
         <Bookmark className="-ml-0.5 mr-1 inline size-3" />
         {view.name}
       </Chip>
-      {active && (view.created_by === me || (view.shared && isAdmin)) && (
+      {canEdit && active && (view.created_by === me || (view.shared && isAdmin)) && (
         <Button
           variant="ghost"
           size="icon-xs"

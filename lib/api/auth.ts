@@ -1,7 +1,8 @@
 import "server-only";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@/lib/database.types";
+import type { AccessModule, Database } from "@/lib/database.types";
+import { ACCESS_LABEL, type Level } from "@/lib/rbac";
 import { ApiError, fromDb } from "@/lib/api/errors";
 
 const PREFIX = "grtm_";
@@ -18,6 +19,8 @@ export type ApiContext = {
   orgId: string;
   userId: string;
   canWrite: boolean;
+  /** What the person has in each module. Absent in the app itself, and before migration 0075. */
+  levels?: Record<AccessModule, Level>;
   /** Public address of the app, for links to tasks. */
   origin: string;
 };
@@ -125,6 +128,7 @@ export async function authenticateAll(
       orgId: found.org_id,
       userId: found.user_id,
       canWrite: found.can_write,
+      levels: found.levels,
       origin,
     },
     slug: found.org_slug,
@@ -132,7 +136,19 @@ export async function authenticateAll(
   }));
 }
 
+/** The same access within one module: null when the person doesn't have it, read-only when they may only view it. */
+export function within(ctx: ApiContext, module: AccessModule): ApiContext | null {
+  const level = ctx.levels?.[module] ?? 2;
+  return level === 0 ? null : { ...ctx, canWrite: ctx.canWrite && level === 2 };
+}
+
+export function requireWithin(ctx: ApiContext, module: AccessModule): ApiContext {
+  const there = within(ctx, module);
+  if (!there) throw new ApiError(403, "no_access", `No access to ${ACCESS_LABEL[module]} in this workspace. An admin can give it.`);
+  return there;
+}
+
 export function requireWrite(ctx: ApiContext) {
   if (!ctx.canWrite)
-    throw new ApiError(403, "read_only_key", "This API key can only read.");
+    throw new ApiError(403, "read_only_key", "This access can only read here, not make changes.");
 }

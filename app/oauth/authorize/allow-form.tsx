@@ -13,16 +13,18 @@ export function AllowForm({ request, app, goesTo, email, orgs, before, readOnly 
   app: string;
   goesTo: string;
   email: string;
-  orgs: { id: string; name: string }[];
+  /** `canWrite`: whether this person's apps may change things there. */
+  orgs: { id: string; name: string; canWrite: boolean }[];
   /** What this app is connected to already, by workspace. */
   before: Record<string, Access>;
   readOnly: boolean;
 }) {
   const [state, action, busy] = useActionState<AllowState, FormData>(answerApp, null);
-  const widest: Access = readOnly ? "read" : "write";
+  const widest = (o: { canWrite: boolean }): Access => (readOnly || !o.canWrite ? "read" : "write");
+  const writes = orgs.some((o) => widest(o) === "write");
   // Never guess between workspaces: they can be separate businesses.
   const [chosen, setChosen] = useState<Record<string, Access | undefined>>(() =>
-    orgs.length === 1 ? { [orgs[0].id]: before[orgs[0].id] ?? widest } : before,
+    orgs.length === 1 ? { [orgs[0].id]: before[orgs[0].id] ?? widest(orgs[0]) } : before,
   );
   const count = orgs.filter((o) => chosen[o.id]).length;
   return (
@@ -46,7 +48,7 @@ export function AllowForm({ request, app, goesTo, email, orgs, before, readOnly 
                       value={o.id}
                       checked={!!access}
                       onChange={(e) => {
-                        const next = e.target.checked ? widest : undefined;
+                        const next = e.target.checked ? widest(o) : undefined;
                         setChosen((c) => ({ ...c, [o.id]: next }));
                       }}
                       className="size-4 shrink-0 accent-primary"
@@ -57,14 +59,14 @@ export function AllowForm({ request, app, goesTo, email, orgs, before, readOnly 
                     <select
                       name={`access-${o.id}`}
                       aria-label={`What it may do in ${o.name}`}
-                      value={readOnly ? "read" : access}
+                      value={widest(o) === "read" ? "read" : access}
                       onChange={(e) => {
                         const next = e.target.value as Access;
                         setChosen((c) => ({ ...c, [o.id]: next }));
                       }}
                       className="h-8 shrink-0 rounded-md border bg-card px-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                     >
-                      {!readOnly && <option value="write">Read and change</option>}
+                      {widest(o) === "write" && <option value="write">Read and change</option>}
                       <option value="read">Only read</option>
                     </select>
                   )}
@@ -72,7 +74,7 @@ export function AllowForm({ request, app, goesTo, email, orgs, before, readOnly 
               );
             })}
           </ul>
-          {!readOnly && (
+          {writes && (
             <p className="mt-1.5 text-xs text-muted-foreground">
               Changing covers tasks, comments, documents, CRM records and designs, and sending team chat messages.
             </p>

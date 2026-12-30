@@ -1,4 +1,4 @@
-import { getActiveOrg, getUser } from "@/lib/auth";
+import { requireModule, getUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import type { Task } from "@/lib/database.types";
 import { MyTasksView, type MyTask } from "@/components/screens/my-tasks-view";
@@ -14,7 +14,7 @@ export default async function MyTasksPage({
   params: Promise<{ orgSlug: string }>;
 }) {
   const { orgSlug } = await params;
-  const [org, user] = await Promise.all([getActiveOrg(orgSlug), getUser()]);
+  const [org, user] = await Promise.all([requireModule(orgSlug, "tasks"), getUser()]);
   const supabase = await createClient();
 
   const [{ data: tasks }, { data: projects }, { data: statuses }] =

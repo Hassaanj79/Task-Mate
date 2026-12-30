@@ -10,6 +10,7 @@ import { ProjectIcon } from "@/components/project/project-icon";
 import { ProjectMenu } from "@/components/project/project-menu";
 import { placeOf, useScreenPath } from "@/lib/navigating";
 import { screenTone, type Tone } from "@/lib/crm/tones";
+import { canSee } from "@/lib/rbac";
 import { cn } from "@/lib/utils";
 
 /** The left panel: the screens of the module that's open. */
@@ -22,7 +23,9 @@ export function SidebarContent({
 }) {
   const path = useScreenPath();
   const { module } = placeOf(path);
-  const { activeSlug, toggleCollapsed } = useShell();
+  const { activeOrg, activeSlug, toggleCollapsed } = useShell();
+  // Without tasks, all that is here is the inbox.
+  const title = module === "tasks" && !canSee(activeOrg, "tasks") ? "Inbox" : MODULE_TITLE[module];
   const sections = useModuleMenu(module);
   const base = `/${activeSlug}`;
   const c = collapsed;
@@ -31,7 +34,7 @@ export function SidebarContent({
   return (
     <div className="flex h-full flex-col border-r bg-card">
       <div className={cn("flex h-12 shrink-0 items-center", c ? "justify-center" : "justify-between pr-2 pl-5")}>
-        {!c && <h2 className="text-[15px] font-semibold tracking-[-0.02em]">{MODULE_TITLE[module]}</h2>}
+        {!c && <h2 className="text-[15px] font-semibold tracking-[-0.02em]">{title}</h2>}
         <button
           onClick={toggleCollapsed}
           title={c ? "Expand the panel" : "Collapse the panel"}
@@ -42,7 +45,7 @@ export function SidebarContent({
       </div>
 
       <nav
-        aria-label={MODULE_TITLE[module]}
+        aria-label={title}
         className={cn("min-h-0 flex-1 space-y-4 overflow-y-auto pb-3", c ? "px-1.5" : "px-2.5")}
       >
         {module === "chat" && (

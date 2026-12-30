@@ -125,7 +125,7 @@ export function ShareDoc({
               <Lock className="size-3 shrink-0" />
               {doc.audience === "private"
                 ? "Workspace admins can always open it."
-                : "Guests can only read, unless you add them below."}
+                : "Viewers can only read it."}
             </p>
           </section>
 

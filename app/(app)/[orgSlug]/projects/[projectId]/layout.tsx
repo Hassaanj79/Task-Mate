@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
-import { getActiveOrg, requireUser } from "@/lib/auth";
+import { requireModule, requireUser } from "@/lib/auth";
+import { roleIn } from "@/lib/rbac";
 import { createClient } from "@/lib/supabase/server";
 import { Screen } from "@/components/app/screen";
 import { ProjectProvider } from "@/components/project/project-context";
@@ -15,7 +16,7 @@ export default async function ProjectLayout({
   params: Promise<{ orgSlug: string; projectId: string }>;
 }) {
   const { orgSlug, projectId } = await params;
-  const [org, user] = await Promise.all([getActiveOrg(orgSlug), requireUser()]);
+  const [org, user] = await Promise.all([requireModule(orgSlug, "tasks"), requireUser()]);
 
   const supabase = await createClient();
   const { data: project } = await supabase
@@ -41,7 +42,7 @@ export default async function ProjectLayout({
       orgSlug={orgSlug}
       projectId={project.id}
       projectName={project.name}
-      role={org.role}
+      role={roleIn(org, "tasks")}
       members={members}
       currentUserId={user.id}
     >

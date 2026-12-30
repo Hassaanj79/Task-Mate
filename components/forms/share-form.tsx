@@ -142,8 +142,8 @@ export function ShareForm({
           <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
             <Lock className="mt-0.5 size-3 shrink-0" />
             {form.access === "private"
-              ? `Workspace admins can always open it, and guests can only view. The tasks it makes are still seen by everyone in ${projectName}.`
-              : "Guests can only view."}
+              ? `Workspace admins can always open it, and viewers can only view. The tasks it makes are still seen by everyone in ${projectName}.`
+              : "Viewers can only view."}
           </p>
 
           <div className="flex items-center justify-between pt-2">

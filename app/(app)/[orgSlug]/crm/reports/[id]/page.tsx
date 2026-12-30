@@ -49,7 +49,7 @@ export default async function CrmReportPage({
     <ReportPage
       key={report ? `${report.id}${JSON.stringify(report.definition)}` : `new${search.from ?? ""}`}
       report={report}
-      rights={report ? rightsOn(report, ctx.userId, isAdmin) : { mine: true, manage: true, edit: true }}
+      rights={report ? rightsOn(report, ctx.userId, isAdmin, ctx.canWrite) : { mine: true, manage: ctx.canWrite, edit: ctx.canWrite }}
       start={{ name: start.name, definition: start.definition }}
       result={result}
       problem={error}

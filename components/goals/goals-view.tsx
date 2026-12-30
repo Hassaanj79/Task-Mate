@@ -26,6 +26,7 @@ import { useToday } from "@/components/views/use-project-view";
 import { displayName } from "@/lib/format";
 import { expectedProgress, goalProgress, goalState, percent } from "@/lib/goals";
 import { qk } from "@/lib/queries";
+import { canWrite } from "@/lib/rbac";
 import type { OrgDirectory } from "@/lib/org-directory";
 
 const EVERYONE = "all";
@@ -38,6 +39,7 @@ export function GoalsView({
   currentUserId: string;
 }) {
   const { orgId, orgSlug } = directory;
+  const writable = canWrite(directory.role);
   const router = useRouter();
   const today = useToday();
   const queryClient = useQueryClient();
@@ -83,10 +85,12 @@ export function GoalsView({
                   </SelectContent>
                 </Select>
               )}
-              <Button size="sm" onClick={() => setCreating(true)}>
+              {writable && (
+                <Button size="sm" onClick={() => setCreating(true)}>
                 <Plus className="size-4" />
                 New goal
               </Button>
+              )}
             </>
           )
         }
@@ -103,10 +107,12 @@ export function GoalsView({
             <Lines />
           ) : rows.length === 0 ? (
             <EmptyState title="No goals yet" text="Set something the team wants to reach, then add targets to follow how far along it is.">
-              <Button size="sm" onClick={() => setCreating(true)}>
+              {writable && (
+                <Button size="sm" onClick={() => setCreating(true)}>
                 <Plus className="size-4" />
                 New goal
               </Button>
+              )}
             </EmptyState>
           ) : (
             <>

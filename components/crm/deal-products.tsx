@@ -116,6 +116,21 @@ export function ProductLines({ lines, onChange }: { lines: Line[]; onChange: (li
   );
 }
 
+/** The same, for who may only look. */
+function ProductList({ products }: { products: DealProduct[] }) {
+  if (products.length === 0) return <p className="text-[13px] text-muted-foreground">None</p>;
+  return (
+    <ul className="divide-y text-[13px]">
+      {products.map((p, i) => (
+        <li key={i} className="flex items-center gap-2 py-2 first:pt-0">
+          <span className="min-w-0 flex-1 truncate font-medium" title={p.name}>{p.name}</span>
+          <span className="text-muted-foreground tabular-nums">{p.quantity} × {money(p.price)}{PER[p.billing]}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** What a deal sells, on its page and in the side panel. Changes are saved right away. */
 export function DealProductsCard({
   id,
@@ -129,7 +144,7 @@ export function DealProductsCard({
   plain?: boolean;
   onChanged?: () => void;
 }) {
-  const { orgSlug } = useCrm();
+  const { orgSlug, canEdit } = useCrm();
   const saved = toLines(products);
   const now = JSON.stringify(saved);
   // What's on screen until the saved data arrives.
@@ -163,7 +178,7 @@ export function DealProductsCard({
 
   const body = (
     <>
-      <ProductLines lines={lines} onChange={(next, done) => void change(next, done)} />
+      {canEdit ? <ProductLines lines={lines} onChange={(next, done) => void change(next, done)} /> : <ProductList products={products} />}
       {lines.length > 0 && lines.every(right) && (
         <p className="mt-2.5 flex justify-between border-t pt-2.5 text-[13px] font-semibold">
           Total <span className="tabular-nums">{money(totalOf(lines))}</span>

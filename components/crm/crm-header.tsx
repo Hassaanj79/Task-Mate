@@ -30,7 +30,7 @@ const KINDS = [
 export function CrmHeaderActions() {
   const [searching, setSearching] = useState(false);
   const [adding, setAdding] = useState<FormKind | null>(null);
-  const { orgSlug, pipelines } = useCrm();
+  const { orgSlug, pipelines , canEdit } = useCrm();
   const { actionsSlot } = useShell();
   const router = useRouter();
 
@@ -52,20 +52,22 @@ export function CrmHeaderActions() {
         <Search /> <span className="max-2xl:hidden">Search</span>
       </Button>
       {/* Not modal: a modal menu that opens a dialog can leave the page unclickable. */}
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild>
-          <Button size="sm">
-            <Plus /> New
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-40">
-          {KINDS.filter((k) => k.kind !== "deal" || pipelines.length > 0).map(({ kind, icon: Icon }) => (
-            <DropdownMenuItem key={kind} onSelect={() => setAdding(kind)} className="capitalize">
-              <Icon /> {kind}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      {canEdit && (
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <Button size="sm">
+              <Plus /> New
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-40">
+            {KINDS.filter((k) => k.kind !== "deal" || pipelines.length > 0).map(({ kind, icon: Icon }) => (
+              <DropdownMenuItem key={kind} onSelect={() => setAdding(kind)} className="capitalize">
+                <Icon /> {kind}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
       {searching && <SearchDialog onClose={() => setSearching(false)} />}
       {adding && (
         <RecordDialog

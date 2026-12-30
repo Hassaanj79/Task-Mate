@@ -18,7 +18,7 @@ import { createClient } from "@/lib/supabase/client";
 import { supportKeys } from "@/lib/support/api";
 
 export function Articles() {
-  const { orgId, base } = useSupport();
+  const { orgId, base, canAnswer } = useSupport();
   const articles = useArticles();
   const sites = useSites();
   const qc = useQueryClient();
@@ -35,7 +35,7 @@ export function Articles() {
     void qc.invalidateQueries({ queryKey: supportKeys.articles(orgId) });
     router.push(`${base}/articles/${data.id}`);
   }
-  const make = <Button size="sm" disabled={making} onClick={() => void add()}><Plus /> New article</Button>;
+  const make = canAnswer && <Button size="sm" disabled={making} onClick={() => void add()}><Plus /> New article</Button>;
 
   return (
     <div className="flex h-full flex-col">

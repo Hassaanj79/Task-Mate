@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getActiveOrg } from "@/lib/auth";
 import { apiConfigured } from "@/lib/api/auth";
-import { canManageMembers, canWrite } from "@/lib/rbac";
+import { canEdit, canManageMembers, canSee } from "@/lib/rbac";
 import { siteUrl } from "@/lib/site-url";
 import { createClient } from "@/lib/supabase/server";
 import { SettingsLayout } from "@/components/settings/settings-layout";
@@ -17,7 +17,7 @@ export default async function IntegrationsPage({
 }) {
   const { orgSlug } = await params;
   const org = await getActiveOrg(orgSlug);
-  if (!canWrite(org.role)) redirect(`/${orgSlug}`);
+  if (!canSee(org, "api")) redirect(`/${orgSlug}`);
   const isAdmin = canManageMembers(org.role);
 
   const supabase = await createClient();
@@ -44,7 +44,8 @@ export default async function IntegrationsPage({
         orgId={org.id}
         orgSlug={orgSlug}
         appUrl={await siteUrl()}
-        keys={error || !isAdmin ? null : rows.filter((r) => !r.client_id)}
+        canWriteKeys={canEdit(org, "api")}
+        keys={error ? null : rows.filter((r) => !r.client_id)}
         apps={canSignIn ? rows.filter((r) => r.client_id) : null}
         isAdmin={isAdmin}
         missing={missing}

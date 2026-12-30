@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { Clock, Hash, MessageSquareReply, MessagesSquare, Plus, Search, X } from "lucide-react";
 import { toast } from "sonner";
-import { useShell } from "@/components/app/shell-context";
+import { useRole } from "@/components/app/shell-context";
 import { ChatLink, useChat } from "@/components/chat/chat-context";
 import { NewChannel, NewDirectMessage } from "@/components/chat/new-dialogs";
 import { ChannelIcon, UnreadBadge } from "@/components/chat/parts";
@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 export function ChatNav({ collapsed = false, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
   const { channels, threads, scheduled, titleOf, base, setUp, orgId, go } = useChat();
   const qc = useQueryClient();
-  const { role } = useShell();
+  const role = useRole("chat");
   const path = useScreenPath();
   const search = useSearchParams();
   const [making, setMaking] = useState<"channel" | "dm" | null>(null);
@@ -129,7 +129,7 @@ export function ChatNav({ collapsed = false, onNavigate }: { collapsed?: boolean
           ),
           canWrite(role) ? { label: "New channel", onClick: () => setMaking("channel") } : undefined,
         )}
-      {group("Direct messages", direct.map(channelRow), { label: "New direct message", onClick: () => setMaking("dm") })}
+      {group("Direct messages", direct.map(channelRow), canWrite(role) ? { label: "New direct message", onClick: () => setMaking("dm") } : undefined)}
       {making === "channel" && <NewChannel onClose={() => { setMaking(null); onNavigate?.(); }} />}
       {making === "dm" && <NewDirectMessage onClose={() => { setMaking(null); onNavigate?.(); }} />}
     </>

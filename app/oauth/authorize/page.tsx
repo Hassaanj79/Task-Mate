@@ -3,7 +3,7 @@ import { AuthCard, Notice } from "@/components/auth/auth-ui";
 import { readAuthorize } from "@/lib/api/oauth";
 import { getUserOrgs, requireUser } from "@/lib/auth";
 import { APP_NAME } from "@/lib/brand";
-import { canWrite } from "@/lib/rbac";
+import { canEdit, canSee } from "@/lib/rbac";
 import { siteUrl } from "@/lib/site-url";
 import { createClient } from "@/lib/supabase/server";
 import { AllowForm } from "./allow-form";
@@ -38,8 +38,8 @@ export default async function AuthorizePage({
   ]);
   if (error?.code === "PGRST202") return stop("Signing in from other apps isn't set up yet.");
   if (!name) return stop("This app isn't known here, or it asked to send you to an address that isn't its own.");
-  const mine = orgs.filter((o) => canWrite(o.role));
-  if (mine.length === 0) return stop("Guests can't connect apps. Ask a workspace admin to make you a member.");
+  const mine = orgs.filter((o) => canSee(o, "api"));
+  if (mine.length === 0) return stop("You don't have API access in any workspace yet. Ask a workspace admin to give it to you, under Settings, Members.");
 
   const { hostname } = new URL(request.redirect_uri);
   return (
@@ -49,7 +49,7 @@ export default async function AuthorizePage({
         app={name}
         goesTo={LOCAL.test(hostname) ? "an app on this computer" : hostname}
         email={user.email ?? ""}
-        orgs={mine.map((o) => ({ id: o.id, name: o.name }))}
+        orgs={mine.map((o) => ({ id: o.id, name: o.name, canWrite: canEdit(o, "api") }))}
         before={Object.fromEntries((before ?? []).map((k) => [k.org_id, k.can_write ? "write" : "read"]))}
         readOnly={request.readOnly}
       />

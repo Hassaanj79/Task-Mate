@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ChevronDown, ChevronRight, Plus } from "lucide-react";
 import { EmptyState } from "@/components/app/empty-state";
 import { PageBody, PageHeader } from "@/components/app/page-header";
-import { useShell } from "@/components/app/shell-context";
+import { useRole, useShell } from "@/components/app/shell-context";
 import { ProjectDialog } from "@/components/project/project-dialog";
 import { ProjectTile } from "@/components/project/project-icon";
 import { ProjectMenu } from "@/components/project/project-menu";
@@ -18,7 +18,8 @@ type TreeProject = Pick<Project, "id" | "name" | "color" | "icon" | "parent_id">
 
 /** Every project with its sub-projects, and what can be done with them. */
 export function ProjectTree() {
-  const { activeSlug, activeOrg, projects, role } = useShell();
+  const { activeSlug, activeOrg, projects } = useShell();
+  const role = useRole("tasks");
   const base = `/${activeSlug}`;
   const [createOpen, setCreateOpen] = useState(false);
   const writable = canWrite(role);

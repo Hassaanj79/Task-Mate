@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import { EmptyState } from "@/components/app/empty-state";
 import { PageHeader } from "@/components/app/page-header";
 import { Lines } from "@/components/app/screen-skeleton";
-import { useShell } from "@/components/app/shell-context";
+import { useRole, useShell } from "@/components/app/shell-context";
 import { DesignDialog, VersionDialog } from "@/components/design/design-dialog";
 import { StatusBadge } from "@/components/design/designs-view";
 import { FigmaIcon } from "@/components/design/figma-icon";
@@ -27,7 +27,7 @@ import { changeDesign, designKeys, fetchDesign, fetchVersions, removeDesignFile 
 import { KINDS, type DesignStatus } from "@/lib/design/types";
 import { fetchPeople } from "@/lib/docs/api";
 import { displayName, relativeTime } from "@/lib/format";
-import { canManageMembers } from "@/lib/rbac";
+import { canManageMembers, canWrite } from "@/lib/rbac";
 import { cn } from "@/lib/utils";
 
 const SIZES = [
@@ -38,7 +38,9 @@ const SIZES = [
 
 /** One design: how it looks, its versions and what is known about it. */
 export function DesignView({ id }: { id: string }) {
-  const { activeOrg, activeSlug, role, currentUserId } = useShell();
+  const { activeOrg, activeSlug, currentUserId } = useShell();
+  const role = useRole("design");
+  const writable = canWrite(role);
   const router = useRouter();
   const queryClient = useQueryClient();
   const [chosen, setChosen] = useState<number | null>(null);
@@ -149,24 +151,28 @@ export function DesignView({ id }: { id: string }) {
                 <Maximize2 /> Full screen
               </Button>
             )}
-            {!approvedThis && (
+            {writable && !approvedThis && (
               <Button size="sm" disabled={busy} onClick={() => setStatus("approved")}>
                 <Check /> {design.version > 1 ? `Approve version ${number}` : "Approve"}
               </Button>
             )}
-            <DropdownMenu modal={false}>
+            {(writable || html !== undefined) && <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
                 <Button size="icon-sm" variant="outline" aria-label="More">
                   <MoreHorizontal />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuItem onSelect={() => setOpen("edit")}>
-                  <Pencil /> Edit details
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setOpen("version")}>
-                  <FilePlus2 /> {design.version ? "New version" : "Add a page"}
-                </DropdownMenuItem>
+                {writable && (
+                  <>
+                    <DropdownMenuItem onSelect={() => setOpen("edit")}>
+                      <Pencil /> Edit details
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setOpen("version")}>
+                      <FilePlus2 /> {design.version ? "New version" : "Add a page"}
+                    </DropdownMenuItem>
+                  </>
+                )}
                 {html !== undefined && (
                   <>
                     <DropdownMenuItem
@@ -184,23 +190,23 @@ export function DesignView({ id }: { id: string }) {
                     </DropdownMenuItem>
                   </>
                 )}
-                {design.status !== "draft" && (
+                {writable && design.status !== "draft" && (
                   <DropdownMenuItem disabled={busy} onSelect={() => setStatus("draft")}>
                     <RotateCcw /> Back to draft
                   </DropdownMenuItem>
                 )}
-                {design.status !== "old" && (
+                {writable && design.status !== "old" && (
                   <DropdownMenuItem disabled={busy} onSelect={() => setStatus("old")}>
                     <Archive /> Mark as old
                   </DropdownMenuItem>
                 )}
-                {(canManageMembers(role) || design.created_by === currentUserId) && (
+                {writable && (canManageMembers(role) || design.created_by === currentUserId) && (
                   <DropdownMenuItem variant="destructive" onSelect={() => setOpen("delete")}>
                     <Trash2 /> Delete
                   </DropdownMenuItem>
                 )}
               </DropdownMenuContent>
-            </DropdownMenu>
+            </DropdownMenu>}
           </>
         }
       />

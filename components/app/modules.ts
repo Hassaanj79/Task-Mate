@@ -52,7 +52,7 @@ import { useChatCount } from "@/components/chat/chat-context";
 import { useSupport } from "@/components/support/support-context";
 import { placeOf, type Module } from "@/lib/navigating";
 import { projectTree } from "@/lib/project-tree";
-import { canManageMembers, canWrite } from "@/lib/rbac";
+import { canManageMembers, canSee } from "@/lib/rbac";
 
 // The parts of the app, along the top, and the screens of each, in the left panel.
 
@@ -80,22 +80,25 @@ export const MODULE_TITLE: Record<Module, string> = {
 
 /** The modules this person has. */
 export function useModules(): (MenuItem & { module: Module })[] {
-  const { activeSlug, role, counts } = useShell();
+  const { activeOrg, activeSlug, counts } = useShell();
   const chat = useChatCount();
   const support = useSupport();
   const base = `/${activeSlug}`;
   return [
-    ...(canWrite(role) ? [{ module: "crm" as const, label: "CRM", href: `${base}/crm`, icon: Contact }] : []),
-    { module: "tasks", label: "Tasks", href: base, icon: CheckSquare, count: counts.inbox },
-    { module: "chat", label: "Chat", href: `${base}/chat`, icon: MessagesSquare, count: chat },
-    ...(canWrite(role) ? [{ module: "support" as const, label: "Support", href: `${base}/support`, icon: Headset, count: Math.min(support.counts?.waiting ?? 0, 99) }] : []),
-    ...(canWrite(role) ? [{ module: "design" as const, label: "Design", href: `${base}/design`, icon: Palette }] : []),
+    ...(canSee(activeOrg, "crm") ? [{ module: "crm" as const, label: "CRM", href: `${base}/crm`, icon: Contact }] : []),
+    canSee(activeOrg, "tasks")
+      ? { module: "tasks", label: "Tasks", href: base, icon: CheckSquare, count: counts.inbox }
+      : // Notifications come from every module.
+        { module: "tasks", label: "Inbox", href: `${base}/inbox`, icon: Inbox, count: counts.inbox },
+    ...(canSee(activeOrg, "chat") ? [{ module: "chat" as const, label: "Chat", href: `${base}/chat`, icon: MessagesSquare, count: chat }] : []),
+    ...(canSee(activeOrg, "support") ? [{ module: "support" as const, label: "Support", href: `${base}/support`, icon: Headset, count: Math.min(support.counts?.waiting ?? 0, 99) }] : []),
+    ...(canSee(activeOrg, "design") ? [{ module: "design" as const, label: "Design", href: `${base}/design`, icon: Palette }] : []),
   ];
 }
 
 /** What the left panel lists for a module. */
 export function useModuleMenu(module: Module): MenuSection[] {
-  const { activeSlug, role, counts, projects } = useShell();
+  const { activeOrg, activeSlug, role, counts, projects } = useShell();
   const { counts: support, mentions } = useSupport();
   const base = `/${activeSlug}`;
   const admin = canManageMembers(role);
@@ -178,11 +181,11 @@ export function useModuleMenu(module: Module): MenuSection[] {
                 item("Members", "/settings/members", Users),
               ]
             : []),
-          ...(canWrite(role) ? [item("Integrations", "/settings/integrations", Plug)] : []),
+          ...(canSee(activeOrg, "api") ? [item("Integrations", "/settings/integrations", Plug)] : []),
         ],
       },
       ...(admin ? [{ title: "CRM", items: [item("Fields", "/settings/crm/fields", TextCursorInput), item("Pipelines", "/settings/crm", CircleDollarSign, { exact: true }), item("Products", "/settings/crm/products", Package), item("Home page", "/settings/crm/home", Home), item("Lead routing", "/settings/crm/routing", Split), item("Workflows", "/settings/crm/workflows", Workflow)] }] : []),
-      {
+      ...(canSee(activeOrg, "tasks") ? [{
         title: "Tasks",
         items: [
           item("Types", "/settings/labels", Tag),
@@ -194,10 +197,12 @@ export function useModuleMenu(module: Module): MenuSection[] {
               ]
             : []),
         ],
-      },
-      { title: "Chat", items: [item("Chat settings", "/settings/chat", MessagesSquare)] },
+      }] : []),
+      ...(canSee(activeOrg, "chat") ? [{ title: "Chat", items: [item("Chat settings", "/settings/chat", MessagesSquare)] }] : []),
       ...(admin ? [{ title: "Support", items: [item("Websites", "/settings/support", Globe)] }] : []),
     ];
+
+  if (!canSee(activeOrg, "tasks")) return [{ items: [item("Inbox", "/inbox", Inbox, { count: counts.inbox })] }];
 
   const tree = projectTree(projects);
   const below = (parent: string | null, depth: number): MenuProject[] =>
@@ -208,14 +213,10 @@ export function useModuleMenu(module: Module): MenuSection[] {
         item("Home", "", Home, { exact: true }),
         item("My tasks", "/my-tasks", CheckSquare, { count: counts.myTasks }),
         item("Inbox", "/inbox", Inbox, { count: counts.inbox }),
-        ...(canWrite(role)
-          ? [
-              item("Goals", "/goals", Target),
-              item("Sprints", "/sprints", IterationCw),
-              item("Workload", "/workload", Gauge),
-              item("Reports", "/reports", BarChart3),
-            ]
-          : []),
+        item("Goals", "/goals", Target),
+        item("Sprints", "/sprints", IterationCw),
+        item("Workload", "/workload", Gauge),
+        item("Reports", "/reports", BarChart3),
         item("All projects", "/projects", FolderKanban, { exact: true }),
         item("Docs", "/docs", FileText),
         item("Forms", "/forms", ClipboardList),

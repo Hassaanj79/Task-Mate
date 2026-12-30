@@ -60,7 +60,7 @@ export default async function PerformancePage({
       >
         {found && (
           <>
-            <AwaySwitch away={!!found[1].find((a) => a.user_id === ctx.userId)?.away} />
+            {ctx.canWrite && <AwaySwitch away={!!found[1].find((a) => a.user_id === ctx.userId)?.away} />}
             {isAdmin && <TargetsButton targets={found[0].targets} />}
           </>
         )}

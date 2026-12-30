@@ -104,7 +104,7 @@ function useSaving(id: string, orgId: string) {
 }
 
 function Loaded({ article, back }: { article: Article; back: string }) {
-  const { orgId } = useSupport();
+  const { orgId, canAnswer } = useSupport();
   const qc = useQueryClient();
   const router = useRouter();
   const sites = useSites();
@@ -142,22 +142,22 @@ function Loaded({ article, back }: { article: Article; back: string }) {
       <PageHeader
         title={a.title || "Untitled"} back={{ href: back, label: "Help articles" }}
         after={
-          <span role="status" className="text-xs text-muted-foreground">
+          canAnswer && <span role="status" className="text-xs text-muted-foreground">
             {a.published && !a.title.trim() ? "A published article needs a title" : state === "saving" ? "Saving…" : state === "failed" ? <>Not saved. <button type="button" className="font-medium underline" onClick={() => void flush()}>Try again</button></> : "Saved"}
           </span>
         }
         action={
           <>
-            <Button variant="ghost" size="icon-sm" aria-label="Delete the article" title="Delete the article" onClick={() => setDeleting(true)}><Trash2 /></Button>
+            {canAnswer && <Button variant="ghost" size="icon-sm" aria-label="Delete the article" title="Delete the article" onClick={() => setDeleting(true)}><Trash2 /></Button>}
             {a.source_url && <Button variant="outline" size="sm" onClick={() => void navigator.clipboard.writeText(a.source_url!).then(() => toast.success("Link copied"), () => toast.error("The link couldn't be copied."))}><LinkIcon /> Copy link</Button>}
             {a.published && site && <Button variant="outline" size="sm" asChild><a href={a.source_url ?? `/h/${site.key}/${a.id}`} target="_blank" rel="noopener noreferrer"><ExternalLink /> View</a></Button>}
-            <Button size="sm" variant={a.published ? "outline" : "default"} onClick={() => void publish()}>{a.published ? "Unpublish" : "Publish"}</Button>
+            {canAnswer && <Button size="sm" variant={a.published ? "outline" : "default"} onClick={() => void publish()}>{a.published ? "Unpublish" : "Publish"}</Button>}
           </>
         }
       />
       <PageBody width="narrow">
-        {a.published && <p className="text-[13px] text-muted-foreground">This article is published: visitors see your changes as soon as they&apos;re saved.</p>}
-        <div className="grid gap-4 sm:grid-cols-2">
+        {canAnswer && a.published && <p className="text-[13px] text-muted-foreground">This article is published: visitors see your changes as soon as they&apos;re saved.</p>}
+        <fieldset disabled={!canAnswer} className="grid min-w-0 gap-4 sm:grid-cols-2">
           <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="article-title">Title</Label>
             <Input id="article-title" maxLength={200} placeholder="How do I change my order?" value={a.title} onChange={(e) => change({ title: e.target.value })} />
@@ -197,15 +197,15 @@ function Loaded({ article, back }: { article: Article; back: string }) {
             />
             <p id="article-link-help" className="text-xs text-muted-foreground">If the article is on your website too, customers get this link.</p>
           </div>
-        </div>
-        <Text body={article.body} orgId={orgId} onChange={(body) => change({ body })} />
+        </fieldset>
+        <Text body={article.body} orgId={orgId} editable={canAnswer} onChange={(body) => change({ body })} />
       </PageBody>
       {deleting && <ConfirmDelete title="Delete this article?" text="Links to it stop working. This can't be undone." onClose={() => setDeleting(false)} onConfirm={() => void remove()} />}
     </div>
   );
 }
 
-function Text({ body, orgId, onChange }: { body: ArticleBody | null; orgId: string; onChange: (body: ArticleBody) => void }) {
+function Text({ body, orgId, editable, onChange }: { body: ArticleBody | null; orgId: string; editable: boolean; onChange: (body: ArticleBody) => void }) {
   const picker = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(0);
   const made = useRef<Editor | null>(null);
@@ -229,6 +229,7 @@ function Text({ body, orgId, onChange }: { body: ArticleBody | null; orgId: stri
     extensions: [StarterKit.configure({ link: { openOnClick: false } }), Image.configure({ allowBase64: false }), TableKit.configure({ table: { resizable: false } })],
     content: (body as object | null) ?? undefined,
     immediatelyRender: false,
+    editable,
     editorProps: {
       attributes: { class: "tm-rich max-w-none min-h-72 pb-10 focus:outline-none", "aria-label": "Text of the article", role: "textbox", "aria-multiline": "true" },
       handlePaste: (_view, event) => {
@@ -255,33 +256,35 @@ function Text({ body, orgId, onChange }: { body: ArticleBody | null; orgId: stri
   if (!editor) return <Skeleton className="h-72" />;
   return (
     <div className="rounded-xl border bg-card">
-      <div className="sticky top-0 z-10 rounded-t-xl border-b bg-card px-2 py-1.5">
-        <Toolbar editor={editor}>
-          <span className="mx-0.5 h-4 w-px bg-border" />
-          <LinkPicker editor={editor} active={on?.link ?? false} />
-          <ToolbarButton label="Add a picture" disabled={uploading > 0} onClick={() => picker.current?.click()}>{uploading > 0 ? <Loader2 className="animate-spin" /> : <ImagePlus />}</ToolbarButton>
-          <ToolbarButton label="Add a table" disabled={on?.table} onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 2, withHeaderRow: true }).run()}><Table2 /></ToolbarButton>
-          {on?.table && (
-            <>
-              <Button type="button" variant="ghost" size="sm" onClick={() => editor.chain().focus().addRowAfter().run()}>Add row</Button>
-              <Button type="button" variant="ghost" size="sm" onClick={() => editor.chain().focus().addColumnAfter().run()}>Add column</Button>
-              <Button type="button" variant="ghost" size="sm" onClick={() => editor.chain().focus().deleteRow().run()}>Delete row</Button>
-              <Button type="button" variant="ghost" size="sm" onClick={() => editor.chain().focus().deleteColumn().run()}>Delete column</Button>
-              <Button type="button" variant="ghost" size="sm" onClick={() => editor.chain().focus().deleteTable().run()}>Delete table</Button>
-            </>
-          )}
-        </Toolbar>
-        <input
-          ref={picker} type="file" hidden multiple accept="image/png,image/jpeg,image/gif,image/webp"
-          onChange={(e) => {
-            const files = [...(e.target.files ?? [])];
-            e.target.value = "";
-            void add(files);
-          }}
-        />
-      </div>
+      {editable && (
+        <div className="sticky top-0 z-10 rounded-t-xl border-b bg-card px-2 py-1.5">
+          <Toolbar editor={editor}>
+            <span className="mx-0.5 h-4 w-px bg-border" />
+            <LinkPicker editor={editor} active={on?.link ?? false} />
+            <ToolbarButton label="Add a picture" disabled={uploading > 0} onClick={() => picker.current?.click()}>{uploading > 0 ? <Loader2 className="animate-spin" /> : <ImagePlus />}</ToolbarButton>
+            <ToolbarButton label="Add a table" disabled={on?.table} onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 2, withHeaderRow: true }).run()}><Table2 /></ToolbarButton>
+            {on?.table && (
+              <>
+                <Button type="button" variant="ghost" size="sm" onClick={() => editor.chain().focus().addRowAfter().run()}>Add row</Button>
+                <Button type="button" variant="ghost" size="sm" onClick={() => editor.chain().focus().addColumnAfter().run()}>Add column</Button>
+                <Button type="button" variant="ghost" size="sm" onClick={() => editor.chain().focus().deleteRow().run()}>Delete row</Button>
+                <Button type="button" variant="ghost" size="sm" onClick={() => editor.chain().focus().deleteColumn().run()}>Delete column</Button>
+                <Button type="button" variant="ghost" size="sm" onClick={() => editor.chain().focus().deleteTable().run()}>Delete table</Button>
+              </>
+            )}
+          </Toolbar>
+          <input
+            ref={picker} type="file" hidden multiple accept="image/png,image/jpeg,image/gif,image/webp"
+            onChange={(e) => {
+              const files = [...(e.target.files ?? [])];
+              e.target.value = "";
+              void add(files);
+            }}
+          />
+        </div>
+      )}
       <div className="relative px-4 pt-4 md:px-6">
-        {on?.empty && <p className="pointer-events-none absolute text-sm leading-[1.6] text-muted-foreground">Write the answer. Paste or drop pictures anywhere.</p>}
+        {editable && on?.empty && <p className="pointer-events-none absolute text-sm leading-[1.6] text-muted-foreground">Write the answer. Paste or drop pictures anywhere.</p>}
         <EditorContent editor={editor} />
       </div>
     </div>

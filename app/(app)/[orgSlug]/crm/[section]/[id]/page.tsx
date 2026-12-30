@@ -212,7 +212,7 @@ export default async function RecordPage({
     details: {
       title: "Details",
       body: (
-        <Card title="Details" subtitle={known.length > 0 || facts ? "Click a value to change it. GetRepair keeps the rest up to date." : "Click a value to change it"} icon={<ToneIcon icon={ListTree} tone="slate" />}>
+        <Card title="Details" subtitle={!ctx.canWrite ? undefined : known.length > 0 || facts ? "Click a value to change it. GetRepair keeps the rest up to date." : "Click a value to change it"} icon={<ToneIcon icon={ListTree} tone="slate" />}>
           <div className="mb-2 empty:hidden"><AccountTop facts={facts} /></div>
           <EditableDetails kind={kind} record={record} section={null} />
           <div className="border-t">

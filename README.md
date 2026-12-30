@@ -181,18 +181,28 @@ PATCH; the first two replace the whole list.
 
 ## Roles (RBAC)
 
-| Action | owner | admin | member | guest |
+Three roles can be given: **Admin**, **Member** and **Viewer** (stored as `guest`). The owner is an admin who can
+also delete the workspace. Members and viewers get access per module.
+
+| Action | owner | admin | member | viewer |
 |---|:--:|:--:|:--:|:--:|
-| View org data | ✓ | ✓ | ✓ | ✓ |
-| Create / edit tasks & projects, comment | ✓ | ✓ | ✓ | — |
-| View and edit the CRM and its change log | ✓ | ✓ | ✓ | — |
-| View and edit the brand and designs | ✓ | ✓ | ✓ | — |
+| See a module: tasks, CRM, chat, support, design | ✓ | ✓ | where given | where given |
+| Change things in a module | ✓ | ✓ | where given | — |
+| Add API keys and connect apps, read only | ✓ | ✓ | if given | if given |
+| Add API keys and connect apps that write | ✓ | ✓ | if given | — |
 | Delete CRM records, change pipelines | ✓ | ✓ | — | — |
 | Invite / remove members, change roles | ✓ | ✓ | — | — |
 | Rename / configure org | ✓ | ✓ | — | — |
 | Delete org | ✓ | — | — | — |
 
-RBAC is enforced in the database by RLS; the UI mirrors it (`lib/rbac.ts`) only to
+The levels are in `organization_members.access`, as `none`, `view` or `edit` per module and for `api`. What's left out
+is `edit` for a module (`view` for a viewer) and `none` for the API. Goals, sprints, docs and forms are part of tasks.
+A **team** (migration 0076) is a set of levels for a group. A member or viewer can be in one: the database keeps their
+`access` equal to the team's, with their own exceptions (`own_access`) on top.
+
+A key or connected app can never do more than the person who added it, and their API access is checked each time it's used.
+
+RBAC is enforced in the database by RLS (`module_level()`, migration 0075); the UI mirrors it (`lib/rbac.ts`) only to
 hide controls users can't use.
 
 ## Project layout

@@ -1,5 +1,6 @@
+import type { Who } from "@/lib/rbac";
 import { createClient } from "@/lib/supabase/client";
-import type { OrgRole, Profile } from "@/lib/database.types";
+import type { Profile } from "@/lib/database.types";
 import type { ChatChannel, ChatFile, ChatFunctions, Message, MyChannel, MyThread, Scheduled } from "@/lib/chat/types";
 
 // Chat is read and changed straight from the browser: the database's rules and
@@ -50,15 +51,15 @@ export async function fetchThreads(orgId: string): Promise<MyThread[]> {
   return data as MyThread[];
 }
 
-export type Person = Profile & { role: OrgRole };
+export type Person = Profile & Who;
 export async function fetchChatPeople(orgId: string): Promise<Person[]> {
   const { data, error } = await createClient()
     .from("organization_members")
-    .select("role, profiles(*)")
+    .select("*, profiles(*)")
     .eq("org_id", orgId);
   if (error) throw error;
-  return (data as unknown as { role: OrgRole; profiles: Profile | null }[]).flatMap((r) =>
-    r.profiles ? [{ ...r.profiles, role: r.role }] : [],
+  return (data as unknown as (Who & { profiles: Profile | null })[]).flatMap((r) =>
+    r.profiles ? [{ ...r.profiles, role: r.role, access: r.access }] : [],
   );
 }
 

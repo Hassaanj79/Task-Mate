@@ -73,7 +73,7 @@ const taskFields = {
     .describe("Finishing the task creates the next one. Not for subtasks. null stops it."),
 };
 
-/** A record of the CRM, which guests don't have. */
+/** A record of the CRM, which not everyone has. */
 const crmRecord = {
   company_id: id.optional().describe("Id of a CRM company."),
   contact_id: id.optional().describe("Id of a CRM contact."),

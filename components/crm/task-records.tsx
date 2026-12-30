@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Contact, Plus, X } from "lucide-react";
 import { toast } from "sonner";
+import { useLevel } from "@/components/app/shell-context";
 import { RecordSearch } from "@/components/crm/link-picker";
 import { Badge } from "@/components/crm/parts";
 import { useProject } from "@/components/project/project-context";
@@ -25,6 +26,8 @@ const KINDS: [RecordKind, string, string][] = [
 /** In a task's window: the companies, contacts and deals it's for. Only for people who have the CRM. */
 export function TaskRecords({ taskId }: { taskId: string }) {
   const { orgSlug } = useProject();
+  const level = useLevel("crm");
+  const changes = level === 2;
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<RecordKind>("company");
@@ -37,9 +40,10 @@ export function TaskRecords({ taskId }: { taskId: string }) {
       if (result.error !== null) throw new Error(result.error);
       return result.data;
     },
+    enabled: level > 0,
   });
   // Not loaded, or the database doesn't have it yet (migration 0035).
-  if (!records) return null;
+  if (!records || (!changes && records.length === 0)) return null;
 
   async function change(work: Promise<{ error: string | null }>) {
     setBusy(true);
@@ -64,57 +68,61 @@ export function TaskRecords({ taskId }: { taskId: string }) {
               {r.name}
             </Link>
             {r.type === "deal" && <span className="text-xs text-muted-foreground">Deal</span>}
-            <button
-              type="button"
-              disabled={busy}
-              aria-label={`Unlink ${r.name}`}
-              title="Unlink"
-              onClick={() => change(unlinkTask(orgSlug, r.link_id))}
-              className="rounded p-1 text-muted-foreground hover:text-foreground"
-            >
-              <X className="size-3" />
-            </button>
+            {changes && (
+              <button
+                type="button"
+                disabled={busy}
+                aria-label={`Unlink ${r.name}`}
+                title="Unlink"
+                onClick={() => change(unlinkTask(orgSlug, r.link_id))}
+                className="rounded p-1 text-muted-foreground hover:text-foreground"
+              >
+                <X className="size-3" />
+              </button>
+            )}
           </span>
         ))}
-        <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger asChild>
-            <Button
-              variant="ghost"
-              size="xs"
-              disabled={busy}
-              aria-label="Link a company, contact or deal"
-              className="-ml-1 text-muted-foreground"
-            >
-              <Plus /> {records.length === 0 && "Link a company"}
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="w-80 gap-0 p-0" align="start">
-            <div role="group" aria-label="What to link" className="flex gap-1 border-b p-1.5">
-              {KINDS.map(([k, label]) => (
-                <button
-                  key={k}
-                  type="button"
-                  aria-pressed={kind === k}
-                  onClick={() => setKind(k)}
-                  className={cn(
-                    "flex-1 rounded-md px-2 py-1 text-[13px] font-medium",
-                    kind === k ? "bg-secondary" : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <RecordSearch
-              key={kind}
-              kind={kind}
-              onPick={(r) => {
-                setOpen(false);
-                void change(linkTask(orgSlug, { task_id: taskId, [`${kind}_id`]: r.id }));
-              }}
-            />
-          </PopoverContent>
-        </Popover>
+        {changes && (
+          <Popover open={open} onOpenChange={setOpen}>
+            <PopoverTrigger asChild>
+              <Button
+                variant="ghost"
+                size="xs"
+                disabled={busy}
+                aria-label="Link a company, contact or deal"
+                className="-ml-1 text-muted-foreground"
+              >
+                <Plus /> {records.length === 0 && "Link a company"}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-80 gap-0 p-0" align="start">
+              <div role="group" aria-label="What to link" className="flex gap-1 border-b p-1.5">
+                {KINDS.map(([k, label]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    aria-pressed={kind === k}
+                    onClick={() => setKind(k)}
+                    className={cn(
+                      "flex-1 rounded-md px-2 py-1 text-[13px] font-medium",
+                      kind === k ? "bg-secondary" : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <RecordSearch
+                key={kind}
+                kind={kind}
+                onPick={(r) => {
+                  setOpen(false);
+                  void change(linkTask(orgSlug, { task_id: taskId, [`${kind}_id`]: r.id }));
+                }}
+              />
+            </PopoverContent>
+          </Popover>
+        )}
       </div>
     </PropertyRow>
   );

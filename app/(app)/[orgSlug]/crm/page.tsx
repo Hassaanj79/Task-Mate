@@ -52,9 +52,9 @@ export default async function CrmHome({
   // Everyone can choose what's on their own; admins also for everyone, or for one person.
   const [saved, { pipelines }, people] = await Promise.all([ifReady(listHomes(ctx)), getOverview(ctx), members(ctx)]);
   const homes = saved?.homes;
-  const canEdit = isAdmin || !!saved?.own;
+  const canEdit = ctx.canWrite && (isAdmin || !!saved?.own);
   const editing = !!search.edit && (isAdmin || (canEdit && search.edit === "me"));
-  const target = editing && search.edit !== "me" ? (people.find((p) => p.id === search.edit && p.role !== "guest")?.id ?? null) : ctx.userId;
+  const target = editing && search.edit !== "me" ? (people.find((p) => p.id === search.edit && p.access.crm !== "none")?.id ?? null) : ctx.userId;
   const theirs = homes?.find((h) => h.user_id === target);
   const layout = (theirs ?? homes?.find((h) => h.user_id === null))?.blocks ?? STANDARD_HOME;
   const reports = editing || layout.some((b) => b.type === "report") ? await ifReady(listReports(ctx)) : null;

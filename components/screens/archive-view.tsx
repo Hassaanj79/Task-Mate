@@ -44,8 +44,10 @@ export function ArchiveView({
   orgSlug,
   projects,
   tasks,
+  writable,
 }: {
   orgSlug: string;
+  writable: boolean;
   projects: ArchivedItem[];
   tasks: ArchivedItem[];
 }) {
@@ -83,7 +85,7 @@ export function ArchiveView({
   return (
     <div className="flex h-full flex-col">
       <PageHeader
-        text={`Archived items are kept for ${RETENTION_DAYS} days, then permanently deleted automatically. Restore anything you want to keep.`}
+        text={`Archived items are kept for ${RETENTION_DAYS} days, then permanently deleted automatically.${writable ? " Restore anything you want to keep." : ""}`}
       />
       <PageBody>
           {empty && <EmptyState title="The archive is empty" text="Tasks and projects you archive can be restored from here." />}
@@ -95,6 +97,7 @@ export function ArchiveView({
                 <Row
                   key={p.id}
                   item={p}
+                  writable={writable}
                   onRestore={() => restore(p)}
                   onPurge={() => setAsking(p)}
                 />
@@ -110,6 +113,7 @@ export function ArchiveView({
                 <Row
                   key={t.id}
                   item={t}
+                  writable={writable}
                   onRestore={() => restore(t)}
                   onPurge={() => setAsking(t)}
                 />
@@ -153,10 +157,12 @@ export function ArchiveView({
 
 function Row({
   item,
+  writable,
   onRestore,
   onPurge,
 }: {
   item: ArchivedItem;
+  writable: boolean;
   onRestore: () => void;
   onPurge: () => void;
 }) {
@@ -181,19 +187,23 @@ function Row({
       >
         {left} day{left === 1 ? "" : "s"} left
       </span>
-      <Button variant="ghost" size="sm" onClick={onRestore}>
-        <RotateCcw className="size-3.5" /> Restore
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon"
-        className="size-8 text-muted-foreground hover:text-destructive"
-        onClick={onPurge}
-        title="Delete permanently"
-        aria-label={`Delete ${item.title} permanently`}
-      >
-        <Trash2 className="size-4" />
-      </Button>
+      {writable && (
+        <>
+          <Button variant="ghost" size="sm" onClick={onRestore}>
+            <RotateCcw className="size-3.5" /> Restore
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8 text-muted-foreground hover:text-destructive"
+            onClick={onPurge}
+            title="Delete permanently"
+            aria-label={`Delete ${item.title} permanently`}
+          >
+            <Trash2 className="size-4" />
+          </Button>
+        </>
+      )}
     </div>
   );
 }

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { BadgeCheck, Building2, ChevronRight, Contact, Merge, Pencil, Plus, Unlink, X } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { useShell } from "@/components/app/shell-context";
+import { useLevel, useShell } from "@/components/app/shell-context";
 import { useChat } from "@/components/chat/chat-context";
 import { useNow } from "@/components/messenger/parts";
 import { RecordSearch } from "@/components/crm/link-picker";
@@ -35,6 +35,8 @@ type Act = (work: Promise<{ error: string | null }>, said?: string) => Promise<b
 export function Details({ open, site, act, onTag, onOpen, onNewTask, onMerge }: { onNewTask: () => void; /** Not there when there's nothing to merge. */ onMerge?: () => void; open: OpenConversation; site: Site | undefined; act: Act; onTag: (tag: string) => void; onOpen: (id: string) => void }) {
   const { conversation: c, visitor: v, contact, chats } = open;
   const { activeSlug } = useShell();
+  const { canAnswer } = useSupport();
+  const crm = useLevel("crm");
   const now = useNow(60_000);
   const [editing, setEditing] = useState(false);
   const name = called(v);
@@ -70,7 +72,7 @@ export function Details({ open, site, act, onTag, onOpen, onNewTask, onMerge }: 
             <p className="truncate text-sm font-semibold">{name}</p>
             {v.email ? <a href={`mailto:${v.email}`} className="block truncate text-muted-foreground hover:underline">{v.email}</a> : <p className="text-muted-foreground">No email address</p>}
           </div>
-          {!v.external_id && <Button variant="ghost" size="icon-sm" aria-label="Change name and email" title="Change name and email" onClick={() => setEditing(!editing)}><Pencil /></Button>}
+          {canAnswer && !v.external_id && <Button variant="ghost" size="icon-sm" aria-label="Change name and email" title="Change name and email" onClick={() => setEditing(!editing)}><Pencil /></Button>}
         </div>
         {v.email && (
           <p className="mt-2 flex items-start gap-1.5 text-xs text-muted-foreground">
@@ -84,7 +86,7 @@ export function Details({ open, site, act, onTag, onOpen, onNewTask, onMerge }: 
 
       <section className="p-4">
         <h3 className="mb-2 text-xs font-semibold text-muted-foreground">Tags</h3>
-        <Tags tags={c.tags} onTag={onTag} onChange={(tags) => void act(callSupport("tag_support", { p_conversation: c.id, p_tags: tags }))} />
+        <Tags tags={c.tags} onTag={onTag} onChange={canAnswer ? (tags) => void act(callSupport("tag_support", { p_conversation: c.id, p_tags: tags })) : undefined} />
       </section>
 
       <CustomerTasks conversation={c.id} act={act} onNew={onNewTask} onOpen={onOpen} />
@@ -96,14 +98,16 @@ export function Details({ open, site, act, onTag, onOpen, onNewTask, onMerge }: 
         {contact ? (
           <div className="flex items-center gap-2">
             <Contact className="size-4 shrink-0 text-muted-foreground" />
-            <Link href={`/${activeSlug}/crm/contacts/${contact.id}`} className="min-w-0 flex-1 truncate font-medium hover:underline">{contact.name}</Link>
+            {crm ? <Link href={`/${activeSlug}/crm/contacts/${contact.id}`} className="min-w-0 flex-1 truncate font-medium hover:underline">{contact.name}</Link> : <span className="min-w-0 flex-1 truncate font-medium">{contact.name}</span>}
             <LifecyclePill value={contact.lifecycle} />
-            <Button variant="ghost" size="icon-sm" aria-label="This isn't them" title="This isn't them" onClick={() => void act(callSupport("link_support_visitor", { p_visitor: v.id, p_unlink: true }))}><Unlink /></Button>
+            {canAnswer && <Button variant="ghost" size="icon-sm" aria-label="This isn't them" title="This isn't them" onClick={() => void act(callSupport("link_support_visitor", { p_visitor: v.id, p_unlink: true }))}><Unlink /></Button>}
           </div>
+        ) : !canAnswer ? (
+          <p className="text-muted-foreground">None linked yet.</p>
         ) : (
           <div className="flex flex-wrap gap-2">
             {(v.name || v.email) && <Button variant="outline" size="sm" onClick={() => void act(callSupport("link_support_visitor", { p_visitor: v.id }), "Added to the CRM")}><Plus /> Add as a contact</Button>}
-            <Find kind="contact" onPick={(id) => void act(callSupport("link_support_visitor", { p_visitor: v.id, p_contact: id }))} />
+            {crm > 0 && <Find kind="contact" onPick={(id) => void act(callSupport("link_support_visitor", { p_visitor: v.id, p_contact: id }))} />}
           </div>
         )}
         {contact && <FromCrm contact={contact} />}
@@ -213,6 +217,7 @@ function FromCrm({ contact }: { contact: SupportContact }) {
 /** The company they belong to in the CRM, or a way to say which one it is. */
 function Company({ contact, act }: { contact: SupportContact; act: Act }) {
   const { activeSlug } = useShell();
+  const crm = useLevel("crm");
   const { nameOf } = useChat();
   const [adding, setAdding] = useState(false);
   const { company: c } = contact;
@@ -227,9 +232,9 @@ function Company({ contact, act }: { contact: SupportContact; act: Act }) {
         <>
           <div className="flex items-center gap-2">
             <Building2 className="size-4 shrink-0 text-muted-foreground" />
-            <Link href={`/${activeSlug}/crm/companies/${c.id}`} className="min-w-0 flex-1 truncate font-medium hover:underline">{c.name}</Link>
+            {crm ? <Link href={`/${activeSlug}/crm/companies/${c.id}`} className="min-w-0 flex-1 truncate font-medium hover:underline">{c.name}</Link> : <span className="min-w-0 flex-1 truncate font-medium">{c.name}</span>}
             <LifecyclePill value={c.lifecycle} />
-            <Find kind="company" change onPick={(id) => void link(id)} />
+            {crm === 2 && <Find kind="company" change onPick={(id) => void link(id)} />}
           </div>
           <div className="mt-3 space-y-3">
             <Rows
@@ -252,10 +257,12 @@ function Company({ contact, act }: { contact: SupportContact; act: Act }) {
       ) : (
         <>
           <p className="mb-2 text-muted-foreground">No company is linked to this contact yet.</p>
-          <div className="flex flex-wrap gap-2">
-            <Find kind="company" onPick={(id) => void link(id)} />
-            <Button variant="outline" size="sm" onClick={() => setAdding(true)}><Plus /> Add a company</Button>
-          </div>
+          {crm === 2 && (
+            <div className="flex flex-wrap gap-2">
+              <Find kind="company" onPick={(id) => void link(id)} />
+              <Button variant="outline" size="sm" onClick={() => setAdding(true)}><Plus /> Add a company</Button>
+            </div>
+          )}
         </>
       )}
     </section>
@@ -297,12 +304,13 @@ function NewCompany({ contact, act, link, onClose }: { contact: SupportContact; 
 
 function Deals({ deals }: { deals: SupportContact["deals"] }) {
   const { activeSlug } = useShell();
+  const crm = useLevel("crm");
   if (deals.length === 0) return null;
   return (
     <ul className="space-y-1.5" aria-label="Deals">
       {deals.map((d) => (
         <li key={d.id} className="flex items-center gap-2">
-          <Link href={`/${activeSlug}/crm/deals/${d.id}`} className="min-w-0 flex-1 truncate hover:underline">{d.name}</Link>
+          {crm ? <Link href={`/${activeSlug}/crm/deals/${d.id}`} className="min-w-0 flex-1 truncate hover:underline">{d.name}</Link> : <span className="min-w-0 flex-1 truncate">{d.name}</span>}
           {d.amount !== null && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{money(Number(d.amount))}</span>}
           {d.stage && <Pill tone={d.stage.kind === "won" ? "good" : d.stage.kind === "lost" ? "warn" : "info"}>{d.stage.name}</Pill>}
         </li>
@@ -347,9 +355,9 @@ function Find({ kind, change = false, onPick }: { kind: "contact" | "company"; c
   );
 }
 
-function Tags({ tags, onTag, onChange }: { tags: string[]; onTag: (tag: string) => void; onChange: (tags: string[]) => void }) {
+function Tags({ tags, onTag, onChange }: { tags: string[]; onTag: (tag: string) => void; /** Not there for who may only look. */ onChange?: (tags: string[]) => void }) {
   const [text, setText] = useState("");
-  const used = useTags();
+  const used = useTags(!!onChange);
   return (
     <div className="space-y-2">
       {tags.length > 0 && (
@@ -357,11 +365,12 @@ function Tags({ tags, onTag, onChange }: { tags: string[]; onTag: (tag: string) 
           {tags.map((t) => (
             <li key={t} className="tone-soft flex items-center rounded-full pr-1 pl-2.5 text-xs leading-6 font-medium">
               <button type="button" onClick={() => onTag(t)} title={`Show all with ${t}`} className="hover:underline">{t}</button>
-              <button type="button" aria-label={`Remove the tag ${t}`} onClick={() => onChange(tags.filter((x) => x !== t))} className="ml-1 rounded-full p-0.5 hover:bg-card"><X className="size-3" /></button>
+              {onChange ? <button type="button" aria-label={`Remove the tag ${t}`} onClick={() => onChange(tags.filter((x) => x !== t))} className="ml-1 rounded-full p-0.5 hover:bg-card"><X className="size-3" /></button> : <span className="w-1.5" />}
             </li>
           ))}
         </ul>
       )}
+      {onChange && (
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -373,6 +382,8 @@ function Tags({ tags, onTag, onChange }: { tags: string[]; onTag: (tag: string) 
         <Input aria-label="Add a tag" placeholder="Add a tag" maxLength={40} value={text} onChange={(e) => setText(e.target.value)} className="h-7 text-[13px]" list="support-tags" />
         <datalist id="support-tags">{used.data?.filter((t) => !tags.includes(t)).map((t) => <option key={t} value={t} />)}</datalist>
       </form>
+      )}
+      {!onChange && tags.length === 0 && <p className="text-muted-foreground">None.</p>}
     </div>
   );
 }

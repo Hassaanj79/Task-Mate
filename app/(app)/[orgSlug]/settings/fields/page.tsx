@@ -1,4 +1,5 @@
-import { getActiveOrg } from "@/lib/auth";
+import { requireModule } from "@/lib/auth";
+import { roleIn } from "@/lib/rbac";
 import { createClient } from "@/lib/supabase/server";
 import { SettingsLayout } from "@/components/settings/settings-layout";
 import { FieldsSettings, type FieldUse } from "@/components/settings/fields-settings";
@@ -6,7 +7,7 @@ import type { Question } from "@/lib/forms/types";
 
 export default async function FieldsPage({ params }: { params: Promise<{ orgSlug: string }> }) {
   const { orgSlug } = await params;
-  const org = await getActiveOrg(orgSlug);
+  const org = await requireModule(orgSlug, "tasks");
   const supabase = await createClient();
 
   // Without the forms' migration (0040) there are simply no forms to name.
@@ -32,7 +33,7 @@ export default async function FieldsPage({ params }: { params: Promise<{ orgSlug
       <FieldsSettings
         orgId={org.id}
         orgSlug={orgSlug}
-        role={org.role}
+        role={roleIn(org, "tasks")}
         fields={fields.error ? null : fields.data}
         projects={projects.data ?? []}
         uses={uses}

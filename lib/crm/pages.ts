@@ -76,7 +76,7 @@ export async function ownerFilter(ctx: ApiContext, label = "Owner"): Promise<Fil
       { value: "me", label: "Me" },
       { value: "none", label: "Nobody" },
       ...data
-        .filter((m) => m.role !== "guest" && m.id !== ctx.userId)
+        .filter((m) => m.access.crm === "edit" && m.id !== ctx.userId)
         .map((m) => ({ value: m.id, label: m.name })),
     ],
   };

@@ -8,6 +8,8 @@ export type CrmData = {
   orgSlug: string;
   me: string;
   isAdmin: boolean;
+  /** Whether this person may change records, or only look at them. */
+  canEdit: boolean;
   /** Everyone who can own a record. */
   people: { id: string; name: string }[];
   pipelines: Pipeline[];

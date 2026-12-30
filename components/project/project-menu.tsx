@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Archive, FolderPlus, Lock, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { useShell } from "@/components/app/shell-context";
+import { useRole, useShell } from "@/components/app/shell-context";
 import { ManageAccess } from "@/components/project/manage-access";
 import { ProjectDialog } from "@/components/project/project-dialog";
 import {
@@ -35,9 +35,10 @@ import { cn } from "@/lib/utils";
 type MenuProject = Pick<Project, "id" | "name" | "color" | "icon">;
 type Named = { id: string; name: string };
 
-/** What can be done with a project, behind three dots. Nothing for guests. */
+/** What can be done with a project, behind three dots. Nothing for viewers. */
 export function ProjectMenu({ project, className }: { project: MenuProject; className?: string }) {
-  const { activeSlug, activeOrg, role, currentUserId } = useShell();
+  const { activeSlug, activeOrg, currentUserId } = useShell();
+  const role = useRole("tasks");
   const [open, setOpen] = useState<"sub" | "edit" | "access" | "archive" | "delete" | null>(null);
   if (!canWrite(role)) return null;
   const close = () => setOpen(null);

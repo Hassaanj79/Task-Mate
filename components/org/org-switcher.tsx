@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronsUpDown, Plus, Loader2, Settings, Check } from "lucide-react";
+import { ROLE_LABEL } from "@/lib/rbac";
 import { cn } from "@/lib/utils";
 import {
   DropdownMenu,
@@ -59,8 +60,8 @@ export function OrgSwitcher({
                 <span className="truncate text-[13.5px] font-semibold">
                   {active?.name ?? "Workspace"}
                 </span>
-                <span className="text-[11px] capitalize text-muted-foreground">
-                  {active?.role} · Free plan
+                <span className="text-[11px] text-muted-foreground">
+                  {active && ROLE_LABEL[active.role]} · Free plan
                 </span>
               </span>
               <ChevronsUpDown className="size-[15px] shrink-0 text-muted-foreground/70" />

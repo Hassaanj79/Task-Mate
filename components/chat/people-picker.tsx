@@ -6,6 +6,7 @@ import { useChat } from "@/components/chat/chat-context";
 import { Face } from "@/components/chat/parts";
 import { Input } from "@/components/ui/input";
 import type { Person } from "@/lib/chat/api";
+import { canEdit, canSee } from "@/lib/rbac";
 import { cn } from "@/lib/utils";
 
 /** Picks any number of people. */
@@ -27,6 +28,8 @@ export function PeoplePicker({
   const [q, setQ] = useState("");
   const wanted = q.trim().toLowerCase();
   const found = among
+    // Without chat they could never read it.
+    .filter((p) => canSee(p, "chat"))
     .filter((p) => `${nameOf(p.id)} ${p.email}`.toLowerCase().includes(wanted))
     .sort((a, b) => nameOf(a.id).localeCompare(nameOf(b.id)));
   function toggle(id: string) {
@@ -73,7 +76,7 @@ export function PeoplePicker({
               >
                 <Face id={p.id} className="size-6" />
                 <span className="truncate font-medium">{nameOf(p.id)}</span>
-                {p.role === "guest" && <span className="text-xs text-muted-foreground">Guest</span>}
+                {!canEdit(p, "chat") && <span className="text-xs text-muted-foreground">Can only read</span>}
                 {on && <Check className="ml-auto size-4 shrink-0 text-primary" />}
               </button>
             </li>

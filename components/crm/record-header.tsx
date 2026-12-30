@@ -17,13 +17,15 @@ import { cn } from "@/lib/utils";
 
 /** What can be done with a record, at the top of its page. */
 export function RecordActions({ kind, record }: { kind: FormKind; record: FormRecord }) {
-  const { orgSlug, isAdmin } = useCrm();
+  const { orgSlug, isAdmin, canEdit } = useCrm();
   const [open, setOpen] = useState<"edit" | "delete" | null>(null);
   return (
     <div className="flex gap-2">
-      <Button size="sm" variant="outline" onClick={() => setOpen("edit")}>
-        <Pencil /> Edit
-      </Button>
+      {canEdit && (
+        <Button size="sm" variant="outline" onClick={() => setOpen("edit")}>
+          <Pencil /> Edit
+        </Button>
+      )}
       {isAdmin && (
         <Button size="sm" variant="outline" aria-label={`Delete this ${kind}`} onClick={() => setOpen("delete")}>
           <Trash2 />
@@ -47,7 +49,7 @@ export function RecordActions({ kind, record }: { kind: FormKind; record: FormRe
 
 /** The stages of the deal's pipeline; choosing one moves the deal. */
 export function StageBar({ deal }: { deal: Deal }) {
-  const { orgSlug, pipelines } = useCrm();
+  const { orgSlug, pipelines, canEdit } = useCrm();
   const [busy, setBusy] = useState(false);
   const [losing, setLosing] = useState<Stage | null>(null);
   const [winning, setWinning] = useState<Stage | null>(null);
@@ -76,14 +78,14 @@ export function StageBar({ deal }: { deal: Deal }) {
             <li key={s.id} data-tone={stageTone(s, stages)} className="min-w-max flex-1">
               <button
                 type="button"
-                disabled={busy || i === now}
+                disabled={busy || i === now || !canEdit}
                 aria-current={i === now ? "step" : undefined}
                 onClick={() => (s.kind === "lost" ? setLosing(s) : asksToWin(deal, s) ? setWinning(s) : move(s))}
                 className={cn(
                   "flex h-8 w-full items-center justify-center gap-1 rounded-lg px-3 text-xs font-medium whitespace-nowrap transition",
                   i === now
                     ? "tone-strong shadow-sm"
-                    : "tone-soft hover:brightness-95",
+                    : cn("tone-soft", canEdit && "hover:brightness-95"),
                 )}
               >
                 {done && <Check className="size-3" />}

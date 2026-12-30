@@ -53,6 +53,7 @@ import {
   type ShownQuestion,
 } from "@/lib/forms/types";
 import { fetchLabels, fetchStatuses, qk } from "@/lib/queries";
+import { canEdit } from "@/lib/rbac";
 import { cn } from "@/lib/utils";
 
 type Open = { id: string | null; draft: AutomationDraft };
@@ -357,7 +358,7 @@ function ChatFields({ action: a, tokens, onChange }: {
   const channel = channels.data?.find((c) => c.id === a.channel);
   const members = useQuery({ queryKey: chatKeys.members(a.channel), queryFn: () => fetchChannelMembers(a.channel), enabled: !!channel });
   const left = members.data
-    ? a.people.filter((id) => !members.data.includes(id) && (channel?.is_private || people.find((p) => p.id === id)?.role === "guest"))
+    ? a.people.filter((id) => !members.data.includes(id) && (channel?.is_private || !people.some((p) => p.id === id && canEdit(p, "chat"))))
     : [];
   return (
     <>

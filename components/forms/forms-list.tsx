@@ -54,7 +54,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useShell } from "@/components/app/shell-context";
+import { useRole, useShell } from "@/components/app/shell-context";
 import {
   createFolder,
   createForm,
@@ -85,7 +85,8 @@ export async function copyText(text: string, done: string) {
 
 /** All forms, or one project's. */
 export function FormsList({ projectId }: { projectId?: string }) {
-  const { activeOrg, activeSlug, role, currentUserId } = useShell();
+  const { activeOrg, activeSlug, currentUserId } = useShell();
+  const role = useRole("tasks");
   const inFolder = useSearchParams().get("folder");
   const queryClient = useQueryClient();
   const router = useRouter();

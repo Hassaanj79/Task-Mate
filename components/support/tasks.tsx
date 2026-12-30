@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { EmptyState } from "@/components/app/empty-state";
 import { PageBody, PageHeader } from "@/components/app/page-header";
 import { Chip, listClass } from "@/components/app/section";
-import { useShell } from "@/components/app/shell-context";
+import { useLevel, useShell } from "@/components/app/shell-context";
 import { useChat } from "@/components/chat/chat-context";
 import { RecordSearch } from "@/components/crm/link-picker";
 import { NotReady } from "@/components/crm/not-ready";
@@ -115,6 +115,8 @@ function Task({ task: t, children, note }: { task: SupportTask; /** What can be 
 /** In a conversation's side panel: what's being done for this customer. */
 export function CustomerTasks({ conversation, act, onNew, onOpen }: { conversation: string; act: Act; onNew: () => void; onOpen: (id: string) => void }) {
   const tasks = useCustomerTasks(conversation);
+  const { canAnswer } = useSupport();
+  const level = useLevel("tasks");
   const [linking, setLinking] = useState(false);
   const [all, setAll] = useState(false);
   // Before migration 0056 there's nothing to show.
@@ -128,7 +130,7 @@ export function CustomerTasks({ conversation, act, onNew, onOpen }: { conversati
         {t.conversation && t.conversation !== conversation && (
           <Button variant="ghost" size="icon-xs" aria-label={`Open the chat of ${t.title}`} title="Open the chat it came from" className="text-muted-foreground" onClick={() => onOpen(t.conversation!)}><MessageSquare /></Button>
         )}
-        {t.can_write && !t.of_company && (
+        {canAnswer && t.can_write && !t.of_company && (
           <Button variant="ghost" size="icon-xs" aria-label={`Unlink ${t.title}`} title="Not about this customer; the task itself is kept" className="text-muted-foreground" onClick={() => void act(callSupport("unlink_support_task", { p_conversation: conversation, p_task: t.id }), "Task unlinked")}><Unlink /></Button>
         )}
       </Task>
@@ -139,6 +141,7 @@ export function CustomerTasks({ conversation, act, onNew, onOpen }: { conversati
     <section aria-label="Tasks" className="p-4">
       <div className="mb-2 flex items-center gap-1">
         <h3 className="mr-auto text-xs font-semibold text-muted-foreground">Tasks{open.length > 0 && ` (${open.length} open)`}</h3>
+        {canAnswer && level > 0 && (
         <Popover open={linking} onOpenChange={setLinking}>
           <PopoverTrigger asChild><Button variant="ghost" size="xs" aria-label="Link an existing task" className="text-muted-foreground"><Link2 /> Link</Button></PopoverTrigger>
           <PopoverContent className="w-80 p-0" align="end">
@@ -152,7 +155,8 @@ export function CustomerTasks({ conversation, act, onNew, onOpen }: { conversati
             />
           </PopoverContent>
         </Popover>
-        <Button variant="ghost" size="xs" aria-label="New task" className="text-muted-foreground" onClick={onNew}><Plus /> New</Button>
+        )}
+        {canAnswer && level === 2 && <Button variant="ghost" size="xs" aria-label="New task" className="text-muted-foreground" onClick={onNew}><Plus /> New</Button>}
       </div>
       {tasks.isPending ? (
         <Skeleton className="h-10" />

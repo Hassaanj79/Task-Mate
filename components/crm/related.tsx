@@ -37,7 +37,7 @@ const LOOK = {
 const PATH = { company: "companies", contact: "contacts", deal: "deals" };
 
 export function Related({ list }: { list: RelatedList }) {
-  const { orgSlug } = useCrm();
+  const { orgSlug, canEdit } = useCrm();
   /** What was typed in the search, while the form for a new one is open. */
   const [adding, setAdding] = useState<string | null>(null);
   const [linking, setLinking] = useState(false);
@@ -72,7 +72,7 @@ export function Related({ list }: { list: RelatedList }) {
           </span>
         </h2>
         <span className="flex gap-0.5">
-          {(link || on) && (
+          {canEdit && (link || on) && (
             <Popover open={linking} onOpenChange={setLinking}>
               <PopoverTrigger asChild>
                 <Button
@@ -109,7 +109,7 @@ export function Related({ list }: { list: RelatedList }) {
               </PopoverContent>
             </Popover>
           )}
-          {list.preset && !taken && (
+          {canEdit && list.preset && !taken && (
             <Button
               variant="ghost"
               size="xs"
@@ -133,7 +133,7 @@ export function Related({ list }: { list: RelatedList }) {
               </p>
               {r.note && <p className="truncate text-xs text-muted-foreground">{r.note}</p>}
             </div>
-            {(link || on) && (
+            {canEdit && (link || on) && (
               <Button
                 variant="ghost"
                 size="icon-xs"

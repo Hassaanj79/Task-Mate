@@ -48,12 +48,12 @@ export function ActionChips({ actions, onRemove, className }: { actions: MacroAc
 }
 
 export function Macros() {
-  const { orgId } = useSupport();
+  const { orgId, canAnswer } = useSupport();
   const macros = useMacros();
   const qc = useQueryClient();
   const [form, setForm] = useState<Macro | "new" | null>(null);
   const [deleting, setDeleting] = useState<Macro | null>(null);
-  const add = <Button size="sm" onClick={() => setForm("new")}><Plus /> New macro</Button>;
+  const add = canAnswer && <Button size="sm" onClick={() => setForm("new")}><Plus /> New macro</Button>;
 
   async function remove(m: Macro) {
     setDeleting(null);
@@ -76,12 +76,12 @@ export function Macros() {
           <ul className={listClass}>
             {macros.data.map((m) => (
               <li key={m.id} className="flex items-center gap-2 pr-2 hover:bg-muted">
-                <button type="button" onClick={() => setForm(m)} className="min-w-0 flex-1 px-4 py-3 text-left">
+                <button type="button" disabled={!canAnswer} onClick={() => setForm(m)} className="min-w-0 flex-1 px-4 py-3 text-left">
                   <span className="block truncate text-sm font-medium">{m.title}</span>
                   {m.body && <span className="block truncate text-[13px] text-muted-foreground">{m.body}</span>}
                   <ActionChips actions={m.actions ?? []} className="mt-1.5" />
                 </button>
-                <Button variant="ghost" size="icon-sm" aria-label={`Delete ${m.title}`} title="Delete" onClick={() => setDeleting(m)}><Trash2 /></Button>
+                {canAnswer && <Button variant="ghost" size="icon-sm" aria-label={`Delete ${m.title}`} title="Delete" onClick={() => setDeleting(m)}><Trash2 /></Button>}
               </li>
             ))}
           </ul>

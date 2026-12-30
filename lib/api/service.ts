@@ -1,5 +1,6 @@
 import "server-only";
-import { requireWrite, type ApiContext } from "@/lib/api/auth";
+import { requireWrite, within, type ApiContext } from "@/lib/api/auth";
+import { accessOf, MODULES } from "@/lib/rbac";
 import { ApiError, fromDb, invalid, notFound } from "@/lib/api/errors";
 import type {
   CommentBody,
@@ -28,7 +29,7 @@ import { taskHref } from "@/lib/links";
 import { plainToRichText, richTextToPlain } from "@/lib/richtext";
 import { completeStatusId, openStatusId } from "@/lib/status";
 import type { ReportCounts } from "@/lib/reports";
-import type { RichText, StatusCategory, Task, TaskStatus } from "@/lib/database.types";
+import type { OrganizationMember, RichText, StatusCategory, Task, TaskStatus } from "@/lib/database.types";
 
 // What the REST API and the MCP server can do. Every query runs under RLS as
 // the key's creator and is limited to the key's workspace.
@@ -52,6 +53,15 @@ const shapePerson = (p: Person) => ({ id: p.id, name: displayName(p), email: p.e
 const workspace = async (ctx: ApiContext) =>
   must(await ctx.db.from("organizations").select("id, name, slug").eq("id", ctx.orgId).single());
 
+/** What a connection can do in each module: what its owner can, and no more than reading if that's all it may. */
+export const modulesOf = (ctx: ApiContext) =>
+  Object.fromEntries(
+    MODULES.map((m) => {
+      const there = within(ctx, m);
+      return [m, there ? (there.canWrite ? "read_write" : "read") : "none"];
+    }),
+  );
+
 export async function getMe(ctx: ApiContext) {
   const [profile, org] = await Promise.all([
     ctx.db.from("profiles").select(PERSON).eq("id", ctx.userId).single(),
@@ -61,6 +71,7 @@ export async function getMe(ctx: ApiContext) {
     user: shapePerson(must(profile)),
     workspace: org,
     access: ctx.canWrite ? "read_write" : "read",
+    ...(ctx.levels && { modules: modulesOf(ctx) }),
   };
 }
 
@@ -68,11 +79,11 @@ export async function listMembers(ctx: ApiContext) {
   const rows = must(
     await ctx.db
       .from("organization_members")
-      .select(`role, profiles!inner(${PERSON})`)
+      .select(`*, profiles!inner(${PERSON})`)
       .eq("org_id", ctx.orgId)
       .order("created_at"),
-  ) as unknown as { role: string; profiles: Person }[];
-  return { data: rows.map((m) => ({ ...shapePerson(m.profiles), role: m.role })) };
+  ) as unknown as (Pick<OrganizationMember, "role" | "access"> & { profiles: Person })[];
+  return { data: rows.map((m) => ({ ...shapePerson(m.profiles), role: m.role, access: accessOf(m) })) };
 }
 
 export async function listLabels(ctx: ApiContext) {

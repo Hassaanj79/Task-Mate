@@ -9,7 +9,7 @@ import { EmptyState } from "@/components/app/empty-state";
 import { PageBody, PageHeader } from "@/components/app/page-header";
 import { Lines } from "@/components/app/screen-skeleton";
 import { Chip } from "@/components/app/section";
-import { useShell } from "@/components/app/shell-context";
+import { useLevel, useShell } from "@/components/app/shell-context";
 import { DesignDialog } from "@/components/design/design-dialog";
 import { FigmaIcon } from "@/components/design/figma-icon";
 import { DesignThumb } from "@/components/design/preview";
@@ -30,6 +30,7 @@ const TABS = [
 /** The library of designs. */
 export function DesignsView() {
   const { activeOrg, activeSlug } = useShell();
+  const writable = useLevel("design") === 2;
   const router = useRouter();
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("all");
@@ -52,7 +53,7 @@ export function DesignsView() {
       (kind === "all" || d.kind === kind) &&
       (!q || `${d.title} ${d.notes}`.toLowerCase().includes(q)),
   );
-  const add = (
+  const add = writable && (
     <Button size="sm" onClick={() => setAdding(true)}>
       <Plus /> New design
     </Button>
@@ -111,12 +112,12 @@ export function DesignsView() {
         ) : data.length === 0 ? (
           <EmptyState
             title="No designs yet"
-            text="Add what you have, then approve the best ones. Claude reads the brand and the approved designs before it makes something new, and saves the result here as a draft."
+            text={writable ? "Add what you have, then approve the best ones. Claude reads the brand and the approved designs before it makes something new, and saves the result here as a draft." : "Designs show up here once someone adds them."}
           >
             {add}
             <Button size="sm" variant="outline" asChild>
               <Link href={`/${activeSlug}/design/brand`}>
-                <Palette /> Fill in the brand
+                <Palette /> {writable ? "Fill in the brand" : "See the brand"}
               </Link>
             </Button>
           </EmptyState>

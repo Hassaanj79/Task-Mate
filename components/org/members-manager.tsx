@@ -18,36 +18,40 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
   inviteMember,
   revokeInvite,
-  changeMemberRole,
+  changeMemberAccess,
   removeMember,
 } from "@/lib/actions/members";
-import { ASSIGNABLE_ROLES, ROLE_LABEL } from "@/lib/rbac";
+import { AccessFields, accessText, useAccess, type TeamChoice } from "@/components/org/access-fields";
+import { Teams } from "@/components/org/teams";
+import { ROLE_LABEL } from "@/lib/rbac";
 import { initials, displayName } from "@/lib/format";
 import { toast } from "sonner";
-import type { Invitation, OrgRole, Profile } from "@/lib/database.types";
+import type { Invitation, ModuleAccess, OrgRole, Profile } from "@/lib/database.types";
 
 type Member = {
   id: string;
   role: OrgRole;
+  access: ModuleAccess;
+  team_id?: string | null;
+  own_access?: ModuleAccess;
   user_id: string;
   profile: Profile;
 };
@@ -59,6 +63,7 @@ export function MembersManager({
   currentRole,
   members,
   invites,
+  teams,
   sendsEmail,
 }: {
   orgId: string;
@@ -67,13 +72,25 @@ export function MembersManager({
   currentRole: OrgRole;
   members: Member[];
   invites: Invitation[];
+  /** null where the database doesn't have them yet. */
+  teams: TeamChoice[] | null;
   /** Whether invitations go out by email, or the link has to be shared. */
   sendsEmail: boolean;
 }) {
   const router = useRouter();
   const [busy, start] = useTransition();
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [changing, setChanging] = useState<Member | null>(null);
+  const [removing, setRemoving] = useState<Member | null>(null);
   const isOwner = currentRole === "owner";
+  const sizes = new Map<string, number>();
+  for (const m of members) if (m.team_id) sizes.set(m.team_id, (sizes.get(m.team_id) ?? 0) + 1);
+  /** Their team, if any, and what they have. */
+  const summary = (who: Pick<Member, "role" | "access" | "team_id" | "own_access">) => {
+    const team = teams?.find((t) => t.id === who.team_id);
+    const own = Object.keys(who.own_access ?? {}).length > 0;
+    return `${team ? `${team.name} team${own ? ", with exceptions" : ""} · ` : ""}${accessText(who)}`;
+  };
 
   function run(fn: () => Promise<{ error: string | null }>, ok: string) {
     start(async () => {
@@ -88,10 +105,7 @@ export function MembersManager({
 
   function sendAgain(inv: Invitation) {
     start(async () => {
-      const fd = new FormData();
-      fd.set("email", inv.email);
-      fd.set("role", inv.role);
-      const res = await inviteMember(orgId, orgSlug, fd);
+      const res = await inviteMember(orgId, orgSlug, inv);
       reportInvite(res, inv.email);
       if (!res.error) router.refresh();
     });
@@ -106,7 +120,7 @@ export function MembersManager({
   return (
     <div className="space-y-8">
       <PageTitle
-        text="Manage who has access to this workspace."
+        text="Who is in this workspace, and what each of them can see and change."
         action={
           <Button size="sm" onClick={() => setInviteOpen(true)}>
             <Plus className="size-4" /> Invite
@@ -118,7 +132,8 @@ export function MembersManager({
       <div className="divide-y rounded-xl border bg-card">
         {members.map((m) => {
           const isSelf = m.user_id === currentUserId;
-          const canEditRole = !isSelf && m.role !== "owner";
+          // Only an owner changes or removes an owner.
+          const may = !isSelf && (isOwner || m.role !== "owner");
           return (
             <div key={m.id} className="flex items-center gap-3 px-4 py-3">
               <Avatar className="size-9">
@@ -137,50 +152,38 @@ export function MembersManager({
                 <p className="truncate text-sm text-muted-foreground">
                   {m.profile?.email}
                 </p>
+                <p className="truncate text-xs text-muted-foreground" title={summary(m)}>
+                  {summary(m)}
+                </p>
               </div>
-              <Badge variant="secondary" className="capitalize">
+              <Badge variant="secondary">
                 {ROLE_LABEL[m.role]}
               </Badge>
-              {(canEditRole || (!isSelf && isOwner)) && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="size-8">
-                      <MoreHorizontal className="size-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuLabel>Change role</DropdownMenuLabel>
-                    <DropdownMenuRadioGroup
-                      value={m.role}
-                      onValueChange={(v) =>
-                        run(
-                          () => changeMemberRole(m.id, orgSlug, v as OrgRole),
-                          "Role updated",
-                        )
-                      }
-                    >
-                      {ASSIGNABLE_ROLES.map((r) => (
-                        <DropdownMenuRadioItem key={r} value={r}>
-                          {ROLE_LABEL[r]}
-                        </DropdownMenuRadioItem>
-                      ))}
-                    </DropdownMenuRadioGroup>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      className="text-destructive focus:text-destructive"
-                      onClick={() =>
-                        run(() => removeMember(m.id, orgSlug), "Member removed")
-                      }
-                    >
-                      Remove from workspace
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+              {may && (
+                <>
+                  <Button variant="outline" size="sm" onClick={() => setChanging(m)} aria-label={`Change the access of ${displayName(m.profile)}`}>
+                    Access
+                  </Button>
+                  <DropdownMenu modal={false}>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon" className="size-8" aria-label={`More for ${displayName(m.profile)}`}>
+                        <MoreHorizontal className="size-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-52">
+                      <DropdownMenuItem variant="destructive" onSelect={() => setRemoving(m)}>
+                        Remove from workspace
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </>
               )}
             </div>
           );
         })}
       </div>
+
+      {teams && <Teams orgId={orgId} orgSlug={orgSlug} teams={teams} sizes={sizes} />}
 
       {/* Pending invites */}
       {invites.length > 0 && (
@@ -193,8 +196,8 @@ export function MembersManager({
               <div key={inv.id} className="flex items-center gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{inv.email}</p>
-                  <p className="text-sm text-muted-foreground">
-                    Invited as {ROLE_LABEL[inv.role]}
+                  <p className="truncate text-sm text-muted-foreground">
+                    Invited as {ROLE_LABEL[inv.role]} · {summary(inv)}
                     {new Date(inv.expires_at) < new Date() && " · Expired"}
                   </p>
                 </div>
@@ -230,13 +233,31 @@ export function MembersManager({
         </div>
       )}
 
-      <InviteDialog
-        open={inviteOpen}
-        onOpenChange={setInviteOpen}
-        orgId={orgId}
-        orgSlug={orgSlug}
-        sendsEmail={sendsEmail}
-      />
+      {inviteOpen && (
+        <InviteDialog onClose={() => setInviteOpen(false)} orgId={orgId} orgSlug={orgSlug} teams={teams} sendsEmail={sendsEmail} />
+      )}
+      {changing && (
+        <AccessDialog member={changing} teams={teams} orgSlug={orgSlug} isOwner={isOwner} onClose={() => setChanging(null)} />
+      )}
+      <AlertDialog open={!!removing} onOpenChange={(open) => !open && setRemoving(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove {displayName(removing?.profile)}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              They lose access to this workspace right away, and so do the API keys and apps they added. What they made stays.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-white hover:bg-destructive/90"
+              onClick={() => removing && run(() => removeMember(removing.id, orgSlug), "Member removed")}
+            >
+              Remove
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -252,73 +273,83 @@ function reportInvite(
   else toast.success("Invitation ready. Copy the link and share it.");
 }
 
-function InviteDialog({
-  open,
-  onOpenChange,
-  orgId,
-  orgSlug,
-  sendsEmail,
-}: {
-  open: boolean;
-  onOpenChange: (v: boolean) => void;
-  orgId: string;
-  orgSlug: string;
-  sendsEmail: boolean;
-}) {
+function AccessDialog({ member, teams, orgSlug, isOwner, onClose }: { member: Member; teams: TeamChoice[] | null; orgSlug: string; isOwner: boolean; onClose: () => void }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [role, setRole] = useState<OrgRole>("member");
-
+  const access = useAccess(member, teams);
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Access of {displayName(member.profile)}</DialogTitle>
+          <DialogDescription>Changes apply right away.</DialogDescription>
+        </DialogHeader>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            start(async () => {
+              const { error } = await changeMemberAccess(member.id, orgSlug, access.chosen);
+              if (error) return void toast.error(error);
+              toast.success("Access saved");
+              onClose();
+              router.refresh();
+            });
+          }}
+          className="space-y-4"
+        >
+          <AccessFields value={access} isOwner={isOwner} />
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={pending}>
+              {pending && <Loader2 className="size-4 animate-spin" />}
+              Save
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function InviteDialog({ onClose, orgId, orgSlug, teams, sendsEmail }: { teams: TeamChoice[] | null; onClose: () => void; orgId: string; orgSlug: string; sendsEmail: boolean }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [email, setEmail] = useState("");
+  const access = useAccess({ role: "member" }, teams);
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Invite a teammate</DialogTitle>
           <DialogDescription>
             {sendsEmail
-              ? "We'll email them a link to join this workspace with the role you choose."
-              : "They'll join this workspace with the role you choose. Copy the invite link and share it with them."}
+              ? "We'll email them a link to join this workspace with the access you choose."
+              : "They'll join this workspace with the access you choose. Copy the invite link and share it with them."}
           </DialogDescription>
         </DialogHeader>
         <form
-          action={(fd) =>
+          onSubmit={(e) => {
+            e.preventDefault();
             start(async () => {
-              fd.set("role", role);
-              const res = await inviteMember(orgId, orgSlug, fd);
-              reportInvite(res, String(fd.get("email")));
+              const res = await inviteMember(orgId, orgSlug, { email, ...access.chosen });
+              reportInvite(res, email);
               if (res.error) return;
-              onOpenChange(false);
+              onClose();
               router.refresh();
-            })
-          }
+            });
+          }}
           className="space-y-4"
         >
           <div className="space-y-2">
             <Label htmlFor="email">Email</Label>
             <Input
-              id="email"
-              name="email"
-              type="email"
-              placeholder="teammate@company.com"
-              required
-              autoFocus
+              id="email" type="email" placeholder="teammate@company.com" required autoFocus
+              value={email} onChange={(e) => setEmail(e.target.value)}
             />
           </div>
-          <div className="space-y-2">
-            <Label>Role</Label>
-            <Select value={role} onValueChange={(v) => setRole(v as OrgRole)}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {ASSIGNABLE_ROLES.map((r) => (
-                  <SelectItem key={r} value={r}>
-                    {ROLE_LABEL[r]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <AccessFields value={access} />
           <DialogFooter>
             <Button type="submit" disabled={pending}>
               {pending && <Loader2 className="size-4 animate-spin" />}

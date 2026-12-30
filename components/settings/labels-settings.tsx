@@ -33,10 +33,12 @@ export function LabelsSettings({
   orgId,
   orgSlug,
   labels,
+  writable,
 }: {
   orgId: string;
   orgSlug: string;
   labels: LabelWithUsage[];
+  writable: boolean;
 }) {
   const router = useRouter();
   const [, start] = useTransition();
@@ -71,9 +73,11 @@ export function LabelsSettings({
       <PageTitle
         text={`Types categorize tasks across every project in this workspace (Bug, Feature request, Technical Debt…). ${labels.length} types.`}
         action={
-          <Button size="sm" onClick={() => setAdding(true)}>
-            <Plus className="size-4" /> New type
-          </Button>
+          writable && (
+            <Button size="sm" onClick={() => setAdding(true)}>
+              <Plus className="size-4" /> New type
+            </Button>
+          )
         }
       />
 
@@ -123,7 +127,7 @@ export function LabelsSettings({
             <span className="flex size-11 items-center justify-center rounded-xl bg-secondary">
               <Tag className="size-5" />
             </span>
-            <span className="text-[13px]">No types yet. Create your first one.</span>
+            <span className="text-[13px]">No types yet.{writable && " Create your first one."}</span>
           </div>
         ) : (
           labels.map((l, i) => (
@@ -131,6 +135,7 @@ export function LabelsSettings({
               key={l.id}
               label={l}
               last={i === labels.length - 1}
+              writable={writable}
               onSaved={refresh}
             />
           ))
@@ -144,10 +149,12 @@ export function LabelsSettings({
 function LabelRow({
   label,
   last,
+  writable,
   onSaved,
 }: {
   label: LabelWithUsage;
   last: boolean;
+  writable: boolean;
   onSaved: () => void;
 }) {
   const [name, setName] = useState(label.name);
@@ -179,10 +186,12 @@ function LabelRow({
         !last && "border-b",
       )}
     >
-      <ColorSwatch color={label.color ?? "#64748b"} onChange={(c) => save({ color: c })} />
+      <ColorSwatch color={label.color ?? "#64748b"} disabled={!writable} onChange={(c) => save({ color: c })} />
       <div className="max-w-[280px] flex-1">
         <input
           value={name}
+          aria-label="Name of the type"
+          readOnly={!writable}
           onChange={(e) => setName(e.target.value)}
           onBlur={() => {
             if (name.trim() && name !== label.name) save({ name: name.trim() });
@@ -200,21 +209,23 @@ function LabelRow({
       <span className="w-24 text-[12.5px] text-muted-foreground">
         {label.usage} {label.usage === 1 ? "task" : "tasks"}
       </span>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="size-8">
-            <MoreHorizontal className="size-4" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem
-            onClick={remove}
-            className="text-destructive focus:text-destructive"
-          >
-            <Trash2 className="size-4" /> Delete type
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      {writable && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" className="size-8">
+              <MoreHorizontal className="size-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem
+              onClick={remove}
+              className="text-destructive focus:text-destructive"
+            >
+              <Trash2 className="size-4" /> Delete type
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
     </div>
   );
 }
@@ -223,8 +234,10 @@ function ColorSwatch({
   color,
   onChange,
   size = 22,
+  disabled = false,
 }: {
   color: string;
+  disabled?: boolean;
   onChange: (c: string) => void;
   size?: number;
 }) {
@@ -234,7 +247,8 @@ function ColorSwatch({
         <button
           className="shrink-0 rounded-[7px] ring-1 ring-black/10"
           style={{ width: size, height: size, backgroundColor: color }}
-          title="Change color"
+          title={disabled ? undefined : "Change color"}
+          disabled={disabled}
         />
       </PopoverTrigger>
       <PopoverContent className="w-44 p-2" align="start">

@@ -24,6 +24,6 @@ export async function CrmGate({ orgSlug, children }: { orgSlug: string; children
     );
   }
   const [{ data: members }, fields, products] = await Promise.all([listMembers(ctx), fieldRows(ctx), productsIfReady(ctx)]);
-  const people = members.filter((m) => m.role !== "guest").map(({ id, name }) => ({ id, name }));
-  return <CrmProvider value={{ orgSlug, me: ctx.userId, isAdmin, people, pipelines, fields, products }}>{children}</CrmProvider>;
+  const people = members.filter((m) => m.access.crm === "edit").map(({ id, name }) => ({ id, name }));
+  return <CrmProvider value={{ orgSlug, me: ctx.userId, isAdmin, canEdit: ctx.canWrite, people, pipelines, fields, products }}>{children}</CrmProvider>;
 }

@@ -19,7 +19,7 @@ import { discard, retry, useOutbox } from "@/lib/chat/outbox";
 import { dayOf } from "@/lib/chat/show";
 import type { Message } from "@/lib/chat/types";
 import { canWrite as canMakeTasks } from "@/lib/rbac";
-import { useShell } from "@/components/app/shell-context";
+import { useRole } from "@/components/app/shell-context";
 import { cn } from "@/lib/utils";
 
 /** Close enough to the end to be reading along. */
@@ -65,7 +65,7 @@ export function Conversation({
 }) {
   const { me, refresh, scheduled } = useChat();
   const more = scheduled !== null;
-  const { role } = useShell();
+  const role = useRole("tasks");
   const qc = useQueryClient();
   const place = useMemo(() => ({ channelId, threadId }), [channelId, threadId]);
   const query = useQuery({

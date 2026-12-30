@@ -19,7 +19,7 @@ import { decode } from "@/lib/chat/text";
 import type { Message } from "@/lib/chat/types";
 import { taskHref } from "@/lib/links";
 import { fetchStatuses, qk } from "@/lib/queries";
-import { canWrite } from "@/lib/rbac";
+import { canEdit } from "@/lib/rbac";
 import { openStatusId } from "@/lib/status";
 
 const LAST_PROJECT = "chat-task-project";
@@ -155,7 +155,7 @@ export function NewTask({ text, source, about, projectId: wanted, tell: teller, 
                   <SelectTrigger id="chat-task-person" className="w-full"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value={NOBODY}>Unassigned</SelectItem>
-                    {people.filter((p) => canWrite(p.role)).map((p) => <SelectItem key={p.id} value={p.id}>{nameOf(p.id)}</SelectItem>)}
+                    {people.filter((p) => canEdit(p, "tasks")).map((p) => <SelectItem key={p.id} value={p.id}>{nameOf(p.id)}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>

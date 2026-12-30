@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowUpRight, Bug, CheckCircle2, Circle, CircleDot, Link2, Plus, SquareCheck, X } from "lucide-react";
 import { ToneIcon } from "@/components/app/tone-icon";
 import { toast } from "sonner";
+import { useLevel } from "@/components/app/shell-context";
 import { useCrm } from "@/components/crm/crm-context";
 import { LinkPicker, RecordSearch, type Linked } from "@/components/crm/link-picker";
 import { selectClass } from "@/components/crm/parts";
@@ -67,7 +68,9 @@ export function RecordTasksCard({
   plain?: boolean;
   onChanged?: () => void;
 }) {
-  const { orgSlug } = useCrm();
+  const { orgSlug, canEdit } = useCrm();
+  // Making a task is for who can change tasks too.
+  const makes = useLevel("tasks") === 2 && canEdit;
   const [adding, setAdding] = useState<"task" | "bug" | null>(null);
   const [linking, setLinking] = useState(false);
   const [showDone, setShowDone] = useState(false);
@@ -115,7 +118,7 @@ export function RecordTasksCard({
         >
           <ArrowUpRight className="size-3.5" />
         </Link>
-        {link && (
+        {link && canEdit && (
           <Button
             variant="ghost"
             size="icon-xs"
@@ -148,41 +151,47 @@ export function RecordTasksCard({
           </span>
         </h2>
         <span className="flex gap-0.5">
-          <Popover open={linking} onOpenChange={setLinking}>
-            <PopoverTrigger asChild>
+          {canEdit && (
+            <Popover open={linking} onOpenChange={setLinking}>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  className="text-muted-foreground"
+                  aria-label="Link an existing task"
+                  disabled={busy}
+                >
+                  <Link2 /> Link
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-80 gap-0 p-0" align="end">
+                <RecordSearch
+                  kind="task"
+                  onPick={(t) => {
+                    setLinking(false);
+                    if (all.some((x) => x.id === t.id)) toast(`${t.name} is already here`);
+                    else apply(() => linkTask(orgSlug, { task_id: t.id, ...about }), "Task linked");
+                  }}
+                />
+              </PopoverContent>
+            </Popover>
+          )}
+          {makes && (
+            <>
+              <Button variant="ghost" size="xs" className="text-muted-foreground" aria-label="Report a bug" onClick={() => setAdding("bug")}>
+                <Bug /> Bug
+              </Button>
               <Button
                 variant="ghost"
                 size="xs"
                 className="text-muted-foreground"
-                aria-label="Link an existing task"
-                disabled={busy}
+                aria-label="New task"
+                onClick={() => setAdding("task")}
               >
-                <Link2 /> Link
+                <Plus /> New
               </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-80 gap-0 p-0" align="end">
-              <RecordSearch
-                kind="task"
-                onPick={(t) => {
-                  setLinking(false);
-                  if (all.some((x) => x.id === t.id)) toast(`${t.name} is already here`);
-                  else apply(() => linkTask(orgSlug, { task_id: t.id, ...about }), "Task linked");
-                }}
-              />
-            </PopoverContent>
-          </Popover>
-          <Button variant="ghost" size="xs" className="text-muted-foreground" aria-label="Report a bug" onClick={() => setAdding("bug")}>
-            <Bug /> Bug
-          </Button>
-          <Button
-            variant="ghost"
-            size="xs"
-            className="text-muted-foreground"
-            aria-label="New task"
-            onClick={() => setAdding("task")}
-          >
-            <Plus /> New
-          </Button>
+            </>
+          )}
         </span>
       </div>
       {tasks.open.length === 0 && (

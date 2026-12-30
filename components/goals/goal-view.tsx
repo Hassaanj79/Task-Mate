@@ -58,6 +58,7 @@ import {
 } from "@/lib/goals";
 import { taskHref } from "@/lib/links";
 import { fetchGoalUpdates, qk, type GoalsData } from "@/lib/queries";
+import { canWrite } from "@/lib/rbac";
 import type { OrgDirectory } from "@/lib/org-directory";
 import type { Goal, GoalTarget } from "@/lib/database.types";
 
@@ -118,6 +119,7 @@ function GoalBody({
   const router = useRouter();
   const today = useToday();
   const queryClient = useQueryClient();
+  const writable = canWrite(directory.role);
   const [open, setOpen] = useState<Open>(null);
   const close = () => setOpen(null);
   // Also matches the goals' updates.
@@ -157,6 +159,7 @@ function GoalBody({
               )}
             </div>
           </div>
+          {writable && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button size="icon" variant="ghost" className="-mt-1 size-8" aria-label="Goal options">
@@ -173,6 +176,7 @@ function GoalBody({
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          )}
         </div>
         <div className="mt-4 flex items-center gap-4">
           <ProgressBar
@@ -199,10 +203,12 @@ function GoalBody({
         title="Targets"
         subtitle="Each counts equally towards the goal"
         action={
-          <Button size="sm" variant="outline" onClick={() => setOpen("new-target")}>
-            <Plus className="size-4" />
-            Add target
-          </Button>
+          writable && (
+            <Button size="sm" variant="outline" onClick={() => setOpen("new-target")}>
+              <Plus className="size-4" />
+              Add target
+            </Button>
+          )
         }
       >
         {targets.length === 0 ? (
@@ -294,6 +300,7 @@ function TargetRow({
   onEdit: () => void;
   onRemove: () => void;
 }) {
+  const writable = canWrite(directory.role);
   const [busy, setBusy] = useState(false);
   const progress = targetProgress(t, counts);
 
@@ -310,7 +317,7 @@ function TargetRow({
       {t.kind === "check" && (
         <Checkbox
           checked={t.current_value === 1}
-          disabled={busy}
+          disabled={busy || !writable}
           aria-label={`${t.name} done`}
           onCheckedChange={(on) => toggle(on === true)}
         />
@@ -338,6 +345,8 @@ function TargetRow({
       {t.kind !== "check" && (
         <span className="w-10 text-right text-sm tabular-nums">{percent(progress)}%</span>
       )}
+      {writable && (
+        <>
       {t.kind === "number" && <RecordProgress target={t} onSaved={onChanged} />}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -357,6 +366,8 @@ function TargetRow({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+        </>
+      )}
     </li>
   );
 }
@@ -509,6 +520,7 @@ function Updates({
 
   return (
     <Card title="Updates" subtitle="Changes to its targets, and notes on how it's going">
+      {canWrite(directory.role) && (
       <form onSubmit={add} className="flex items-end gap-2">
         <Textarea
           value={note}
@@ -522,6 +534,7 @@ function Updates({
           Post
         </Button>
       </form>
+      )}
       <ul className="mt-4 space-y-4">
         {updates.map((u) => {
           const person = people.get(u.user_id ?? "");
@@ -543,7 +556,7 @@ function Updates({
                 </p>
                 {u.note && <p className="break-words whitespace-pre-wrap">{u.note}</p>}
               </div>
-              {u.new_value === null && u.user_id === currentUserId && (
+              {u.new_value === null && u.user_id === currentUserId && canWrite(directory.role) && (
                 <Button
                   size="icon"
                   variant="ghost"

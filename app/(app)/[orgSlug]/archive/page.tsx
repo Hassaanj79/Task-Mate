@@ -1,4 +1,5 @@
-import { getActiveOrg } from "@/lib/auth";
+import { requireModule } from "@/lib/auth";
+import { canEdit } from "@/lib/rbac";
 import { createClient } from "@/lib/supabase/server";
 import { ArchiveView, type ArchivedItem } from "@/components/screens/archive-view";
 
@@ -8,7 +9,7 @@ export default async function ArchivePage({
   params: Promise<{ orgSlug: string }>;
 }) {
   const { orgSlug } = await params;
-  const org = await getActiveOrg(orgSlug);
+  const org = await requireModule(orgSlug, "tasks");
   const supabase = await createClient();
 
   const [{ data: tasks }, { data: projects }] = await Promise.all([
@@ -55,6 +56,7 @@ export default async function ArchivePage({
 
   return (
     <ArchiveView
+      writable={canEdit(org, "tasks")}
       orgSlug={orgSlug}
       projects={projectItems}
       tasks={taskItems}

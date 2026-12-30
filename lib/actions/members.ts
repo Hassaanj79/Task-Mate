@@ -4,26 +4,35 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
-import { ROLE_LABEL } from "@/lib/rbac";
+import { canManageMembers, readLevels, ROLE_LABEL, toAccess } from "@/lib/rbac";
 import { displayName } from "@/lib/format";
 import { siteUrl } from "@/lib/site-url";
 import { sendEmail, type SendResult } from "@/lib/email/send";
 import { workspaceInviteEmail } from "@/lib/email/templates";
-import type { OrgRole } from "@/lib/database.types";
+import type { ModuleAccess, OrgRole } from "@/lib/database.types";
 
 const ASSIGNABLE: OrgRole[] = ["admin", "member", "guest"];
 
 const INVITE_DAYS = 14;
 
+/** `team_id` is left out where the database has no teams yet. */
+type Given = { role: OrgRole; access: ModuleAccess; team_id?: string | null; own_access?: ModuleAccess };
+
+/** In a team, the database works out the access: the team's, with their own exceptions. */
+function columns({ role, access, team_id, own_access }: Given) {
+  if (team_id && !canManageMembers(role)) return { role, team_id, own_access: readLevels(own_access) };
+  return { role, access: toAccess(role, access), ...(team_id !== undefined && { team_id: null, own_access: {} }) };
+}
+
 // Also used to send an invitation again: same link, new expiry.
 export async function inviteMember(
   orgId: string,
   orgSlug: string,
-  formData: FormData,
+  input: Given & { email: string },
 ): Promise<{ error: string | null; email?: SendResult; token?: string }> {
   const user = await requireUser();
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  const role = String(formData.get("role") ?? "member") as OrgRole;
+  const email = String(input.email ?? "").trim().toLowerCase();
+  const { role } = input;
   if (!email) return { error: "Email is required." };
   if (!ASSIGNABLE.includes(role)) return { error: "Invalid role." };
 
@@ -43,7 +52,7 @@ export async function inviteMember(
       {
         org_id: orgId,
         email,
-        role,
+        ...columns(input),
         status: "pending",
         invited_by: user.id,
         expires_at: new Date(Date.now() + INVITE_DAYS * 864e5).toISOString(),
@@ -84,40 +93,48 @@ export async function revokeInvite(inviteId: string, orgSlug: string) {
 
 const ALL_ROLES: OrgRole[] = ["owner", "admin", "member", "guest"];
 
-export async function changeMemberRole(
+/** Someone's role and what they have in each module. The database checks who may change whom. */
+export async function changeMemberAccess(
   memberId: string,
   orgSlug: string,
-  role: OrgRole,
+  given: Given,
 ) {
-  const user = await requireUser();
-  if (!ALL_ROLES.includes(role)) return { error: "Invalid role." };
+  await requireUser();
+  if (!ALL_ROLES.includes(given.role)) return { error: "Invalid role." };
   const supabase = await createClient();
-
-  // Look up the target row so we can reason about org + current role.
-  const { data: target } = await supabase
+  const { data, error } = await supabase
     .from("organization_members")
-    .select("org_id, role, user_id")
+    .update(columns(given))
     .eq("id", memberId)
-    .maybeSingle();
-  if (!target) return { error: "Member not found." };
+    .select("id");
+  if (error) return { error: error.message };
+  if (data.length === 0) return { error: "You can't change this person's access." };
+  revalidatePath(`/${orgSlug}`, "layout");
+  return { error: null };
+}
 
-  // The caller's own role in that org decides what they may grant.
-  const { data: me } = await supabase
-    .from("organization_members")
-    .select("role")
-    .eq("org_id", target.org_id)
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (!me) return { error: "Not a member of this workspace." };
+/** Adds a team, or changes one: that changes what everyone in it has. */
+export async function saveTeam(orgId: string, orgSlug: string, id: string | null, input: { name: string; access: ModuleAccess }) {
+  await requireUser();
+  const name = String(input.name ?? "").trim();
+  if (!name || name.length > 60) return { error: "Give the team a name, up to 60 characters." };
+  const team = { name, access: toAccess("member", input.access) };
+  const teams = (await createClient()).from("teams");
+  const { data, error } = await (id
+    ? teams.update(team).eq("id", id).eq("org_id", orgId).select("id")
+    : teams.insert({ org_id: orgId, ...team }).select("id"));
+  if (error?.code === "23505") return { error: "There is already a team with this name." };
+  if (error) return { error: error.message };
+  if (data.length === 0) return { error: "This team isn't there anymore." };
+  revalidatePath(`/${orgSlug}`, "layout");
+  return { error: null };
+}
 
-  // Only an owner may grant or revoke the owner role.
-  if ((role === "owner" || target.role === "owner") && me.role !== "owner")
-    return { error: "Only an owner can change the owner role." };
-
-  const { error } = await supabase
-    .from("organization_members")
-    .update({ role })
-    .eq("id", memberId);
+/** Whoever is in it keeps what they have. */
+export async function deleteTeam(id: string, orgSlug: string) {
+  await requireUser();
+  const supabase = await createClient();
+  const { error } = await supabase.from("teams").delete().eq("id", id);
   if (error) return { error: error.message };
   revalidatePath(`/${orgSlug}/settings/members`);
   return { error: null };
@@ -126,11 +143,13 @@ export async function changeMemberRole(
 export async function removeMember(memberId: string, orgSlug: string) {
   await requireUser();
   const supabase = await createClient();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("organization_members")
     .delete()
-    .eq("id", memberId);
+    .eq("id", memberId)
+    .select("id");
   if (error) return { error: error.message };
+  if (data.length === 0) return { error: "You can't remove this person." };
   revalidatePath(`/${orgSlug}/settings/members`);
   return { error: null };
 }

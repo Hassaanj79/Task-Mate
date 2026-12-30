@@ -13,6 +13,9 @@ import type { SupportFunctions, SupportTables } from "@/lib/support/types";
 import type { PlanTask } from "@/lib/workload";
 
 export type OrgRole = "owner" | "admin" | "member" | "guest";
+/** What access is given to, per person (migration 0075). */
+export type AccessModule = "tasks" | "crm" | "chat" | "support" | "design" | "api";
+export type ModuleAccess = Partial<Record<AccessModule, "none" | "view" | "edit">>;
 export type TaskPriority = "none" | "low" | "medium" | "high" | "urgent";
 export type TaskType = "task" | "bug" | "feature" | "story" | "improvement";
 export type StatusCategory = "todo" | "active" | "done";
@@ -64,6 +67,20 @@ export type OrganizationMember = {
   org_id: string;
   user_id: string;
   role: OrgRole;
+  access: ModuleAccess;
+  /** Not there before migration 0076. */
+  team_id?: string | null;
+  /** What differs from the team for this person. */
+  own_access?: ModuleAccess;
+  created_at: string;
+}
+
+/** A group of people with the same modules. */
+export type Team = {
+  id: string;
+  org_id: string;
+  name: string;
+  access: ModuleAccess;
   created_at: string;
 }
 
@@ -72,6 +89,11 @@ export type Invitation = {
   org_id: string;
   email: string;
   role: OrgRole;
+  access: ModuleAccess;
+  /** Not there before migration 0076. */
+  team_id?: string | null;
+  /** What differs from the team for this person. */
+  own_access?: ModuleAccess;
   token: string;
   status: InviteStatus;
   invited_by: string;
@@ -480,12 +502,17 @@ export type Database = {
       };
       organization_members: {
         Row: Row<OrganizationMember>;
-        Insert: Insert<OrganizationMember, "id" | "role" | "created_at">;
+        Insert: Insert<OrganizationMember, "id" | "role" | "access" | "team_id" | "own_access" | "created_at">;
         Update: Update<OrganizationMember>;
+      };
+      teams: {
+        Row: Row<Team>;
+        Insert: Insert<Team, "id" | "access" | "created_at">;
+        Update: Update<Team>;
       };
       invitations: {
         Row: Row<Invitation>;
-        Insert: Insert<Invitation, "id" | "role" | "token" | "status" | "created_at" | "expires_at">;
+        Insert: Insert<Invitation, "id" | "role" | "access" | "team_id" | "own_access" | "token" | "status" | "created_at" | "expires_at">;
         Update: Update<Invitation>;
       };
       api_keys: {
@@ -688,12 +715,13 @@ export type Database = {
       oauth_resolve: {
         Args: { p_hash: string };
         // The workspace's slug and name came with migration 0074.
-        Returns: { key_id: string; org_id: string; user_id: string; can_write: boolean; org_slug?: string; org_name?: string }[];
+        Returns: { key_id: string; org_id: string; user_id: string; can_write: boolean; org_slug?: string; org_name?: string; levels?: Record<AccessModule, 0 | 1 | 2> }[];
       };
       oauth_revoke: { Args: { p_hash: string }; Returns: undefined };
       resolve_api_key: {
         Args: { p_hash: string };
-        Returns: { key_id: string; org_id: string; user_id: string; can_write: boolean }[];
+        // The levels came with migration 0075.
+        Returns: { key_id: string; org_id: string; user_id: string; can_write: boolean; levels?: Record<AccessModule, 0 | 1 | 2> }[];
       };
       task_email_recipients: {
         Args: { p_tasks: string[]; p_also?: string[] };

@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useShell } from "@/components/app/shell-context";
+import { useRole, useShell } from "@/components/app/shell-context";
 import { DocIcon } from "@/components/docs/doc-icon";
 import { EmptyState } from "@/components/app/empty-state";
 import { PageBody, PageHeader } from "@/components/app/page-header";
@@ -37,7 +37,8 @@ const TABS = [
 
 /** All documents, or one project's. */
 export function DocsList({ projectId }: { projectId?: string }) {
-  const { activeOrg, activeSlug, role, projects, currentUserId } = useShell();
+  const { activeOrg, activeSlug, projects, currentUserId } = useShell();
+  const role = useRole("tasks");
   const queryClient = useQueryClient();
   const router = useRouter();
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("all");

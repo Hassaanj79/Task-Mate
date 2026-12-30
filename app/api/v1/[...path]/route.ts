@@ -1,4 +1,4 @@
-import { authenticate } from "@/lib/api/auth";
+import { authenticate, requireWithin } from "@/lib/api/auth";
 import { ApiError, notFound } from "@/lib/api/errors";
 import { body, query, type Routes } from "@/lib/api/http";
 import { openApiDocument } from "@/lib/api/openapi";
@@ -73,7 +73,7 @@ async function handle(request: Request, { params }: { params: Promise<{ path: st
     const origin = await siteUrl();
     if (path.join("/") === "openapi.json") return Response.json(openApiDocument(origin));
 
-    const ctx = await authenticate(request, origin);
+    const access = await authenticate(request, origin);
     // CRM paths have one more segment in front: crm/deals/:id.
     const idAt = path[0] === "crm" ? 2 : 1;
     const route = ROUTES[path.map((part, i) => (i === idAt ? ":id" : part)).join("/")];
@@ -81,6 +81,9 @@ async function handle(request: Request, { params }: { params: Promise<{ path: st
     const handler = route[request.method];
     if (!handler)
       throw new ApiError(405, "method_not_allowed", `Use ${Object.keys(route).join(" or ")} here.`);
+    // Who the key belongs to and the people are for everyone; the rest is of a module.
+    const everyone = path[0] === "me" || path[0] === "members";
+    const ctx = everyone ? access : requireWithin(access, path[0] === "crm" ? "crm" : "tasks");
     const result = await handler(ctx, request, path[idAt]);
     return Response.json(result, {
       status: request.method === "POST" ? 201 : 200,

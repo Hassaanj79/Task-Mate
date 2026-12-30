@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, BellOff, BellRing, FolderKanban, Search, Settings2, Star, Users, X } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { useShell } from "@/components/app/shell-context";
+import { useRole, useShell } from "@/components/app/shell-context";
 import { ChannelDialog } from "@/components/chat/channel-dialog";
 import { useChat } from "@/components/chat/chat-context";
 import { Conversation, Waiting } from "@/components/chat/conversation";
@@ -25,7 +25,7 @@ import { callChat, chatKeys, fetchChannel, fetchChannelMembers } from "@/lib/cha
 import { reader } from "@/lib/chat/cache";
 import { listen, type Live } from "@/lib/chat/live";
 import type { ChatChannel, Message, Notify } from "@/lib/chat/types";
-import { canManageMembers, canWrite as writes } from "@/lib/rbac";
+import { canEdit, canManageMembers, canWrite as writes } from "@/lib/rbac";
 import { cn } from "@/lib/utils";
 
 const TYPING_LASTS = 4_000;
@@ -43,7 +43,8 @@ export function ChannelView({ id }: { id: string }) {
 
 function Open({ channel }: { channel: ChatChannel }) {
   const { channels, me, base, go, people, nameOf, titleOf, orgId, refresh } = useChat();
-  const { role, projects } = useShell();
+  const { projects } = useShell();
+  const role = useRole("chat");
   const qc = useQueryClient();
   const search = useSearchParams();
   const { id } = channel;
@@ -128,13 +129,13 @@ function Open({ channel }: { channel: ChatChannel }) {
   const openThread = useCallback((m: Message) => go(`${here}?thread=${m.id}`), [go, here]);
   const title = titleOf({ ...channel, people: inDm });
   const project = projects.find((p) => p.id === channel.project_id);
-  const canWrite = !!mine && !channel.archived_at;
-  const manages = !!mine && !dm && (channel.created_by === me || canManageMembers(role));
+  const canWrite = !!mine && !channel.archived_at && writes(role);
+  const manages = canWrite && !dm && (channel.created_by === me || canManageMembers(role));
   const taggable = dm
     ? (inDm ?? [])
     : channel.is_private
       ? members
-      : people.filter((p) => writes(p.role) || members.includes(p.id)).map((p) => p.id);
+      : people.filter((p) => canEdit(p, "chat") || members.includes(p.id)).map((p) => p.id);
 
   async function prefs(p: { p_notify?: Notify; p_starred?: boolean }) {
     const { error } = await callChat("set_chat_prefs", { p_channel: id, ...p });
@@ -157,6 +158,8 @@ function Open({ channel }: { channel: ChatChannel }) {
       You&apos;re looking at #{channel.name}.
       <Button size="sm" onClick={join} disabled={joining}>Join channel</Button>
     </Bar>
+  ) : !writes(role) ? (
+    <Bar>You can read this, but not write in it.</Bar>
   ) : undefined;
   const NotifyIcon = mine?.notify === "none" ? BellOff : mine?.notify === "all" ? BellRing : Bell;
   const others = inDm?.filter((x) => x !== me) ?? [];
@@ -257,7 +260,7 @@ function Open({ channel }: { channel: ChatChannel }) {
                   <p className="text-sm text-muted-foreground">
                     {channel.topic || "This is where the channel starts."}
                     <br />
-                    {channel.is_private ? "Only the people in it can find and read it." : "Everyone in the workspace but guests can read and join it."}
+                    {channel.is_private ? "Only the people in it can find and read it." : "Everyone who can write in chat can read and join it."}
                   </p>
                 </>
               )}

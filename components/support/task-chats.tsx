@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Headset } from "lucide-react";
+import { useLevel } from "@/components/app/shell-context";
 import { useSupport } from "@/components/support/support-context";
 import { PropertyRow } from "@/components/task/property-row";
 import { fetchTaskChats } from "@/lib/support/api";
@@ -10,7 +11,8 @@ import { fetchTaskChats } from "@/lib/support/api";
 /** In a task's window: the customers' conversations it came up in, if any. */
 export function TaskChats({ taskId }: { taskId: string }) {
   const { base } = useSupport();
-  const { data: chats } = useQuery({ queryKey: ["support-of-task", taskId], queryFn: () => fetchTaskChats(taskId) });
+  const may = useLevel("support") > 0;
+  const { data: chats } = useQuery({ queryKey: ["support-of-task", taskId], queryFn: () => fetchTaskChats(taskId), enabled: may });
   if (!chats?.length) return null;
   return (
     <PropertyRow icon={Headset} label="Support">

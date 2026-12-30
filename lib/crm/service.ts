@@ -86,7 +86,7 @@ const isId = (s: string) => UUID.test(s);
 
 // ---- People and the workspace, looked up once per request ----
 
-type Member = { id: string; name: string; email: string; role: string };
+type Member = Awaited<ReturnType<typeof listMembers>>["data"][number];
 const memberCache = new WeakMap<ApiContext, Promise<Member[]>>();
 export function members(ctx: ApiContext): Promise<Member[]> {
   let found = memberCache.get(ctx);
@@ -972,7 +972,7 @@ export async function updateDeal(ctx: ApiContext, id: string, input: DealPatch) 
 export const deleteDeal = (ctx: ApiContext, id: string) => removeRow(ctx, "crm_deals", id, "Deal");
 
 /** Everyone who has the CRM, and so can be tagged. */
-const team = async (ctx: ApiContext) => (await members(ctx)).filter((m) => m.role !== "guest");
+const team = async (ctx: ApiContext) => (await members(ctx)).filter((m) => m.access.crm !== "none");
 
 /** Who looks after the records an activity is about. */
 async function ownersOf(ctx: ApiContext, a: Activity): Promise<string[]> {

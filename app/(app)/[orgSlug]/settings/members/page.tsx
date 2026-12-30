@@ -17,10 +17,10 @@ export default async function MembersPage({
   if (!canManageMembers(org.role)) redirect(`/${orgSlug}`);
 
   const supabase = await createClient();
-  const [{ data: members }, { data: invites }] = await Promise.all([
+  const [{ data: members }, { data: invites }, { data: teams }] = await Promise.all([
     supabase
       .from("organization_members")
-      .select("id, role, user_id, created_at, profiles(*)")
+      .select("*, profiles(*)")
       .eq("org_id", org.id)
       .order("created_at", { ascending: true }),
     supabase
@@ -29,6 +29,8 @@ export default async function MembersPage({
       .eq("org_id", org.id)
       .eq("status", "pending")
       .order("created_at", { ascending: false }),
+    // Not there before migration 0076.
+    supabase.from("teams").select("id, name, access").eq("org_id", org.id).order("name"),
   ]);
 
   return (
@@ -41,10 +43,14 @@ export default async function MembersPage({
         members={(members ?? []).map((m) => ({
           id: m.id,
           role: m.role,
+          access: m.access,
+          team_id: m.team_id,
+          own_access: m.own_access,
           user_id: m.user_id,
           profile: m.profiles as unknown as Profile,
         }))}
         invites={invites ?? []}
+        teams={teams}
         sendsEmail={emailConfigured()}
       />
     </SettingsLayout>

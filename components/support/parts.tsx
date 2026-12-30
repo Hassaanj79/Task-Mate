@@ -8,7 +8,7 @@ import { useChat } from "@/components/chat/chat-context";
 import { fetchArticles, fetchAway, fetchMacros, fetchSites, fetchTags, supportKeys } from "@/lib/support/api";
 import type { Priority, Visitor } from "@/lib/support/types";
 import { initials } from "@/lib/format";
-import { canWrite } from "@/lib/rbac";
+import { canEdit } from "@/lib/rbac";
 import { cn } from "@/lib/utils";
 
 /** What a visitor is called; the database does the same (support_called). */
@@ -102,5 +102,5 @@ export function useTags(enabled = true) {
 /** Those who can answer. */
 export function useTeam() {
   const { people, nameOf } = useChat();
-  return people.filter((p) => canWrite(p.role)).sort((a, b) => nameOf(a.id).localeCompare(nameOf(b.id)));
+  return people.filter((p) => canEdit(p, "support")).sort((a, b) => nameOf(a.id).localeCompare(nameOf(b.id)));
 }

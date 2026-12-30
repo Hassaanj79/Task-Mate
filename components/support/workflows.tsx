@@ -9,7 +9,7 @@ import { ConditionList } from "@/components/app/condition-list";
 import { EmptyState } from "@/components/app/empty-state";
 import { PageBody, PageHeader } from "@/components/app/page-header";
 import { listClass } from "@/components/app/section";
-import { useShell } from "@/components/app/shell-context";
+import { useRole } from "@/components/app/shell-context";
 import { useChat } from "@/components/chat/chat-context";
 import { ConfirmDelete } from "@/components/crm/confirm";
 import { NotReady } from "@/components/crm/not-ready";
@@ -39,7 +39,7 @@ type Open = { id: string | null; draft: WorkflowDraft };
 /** What happens in support without anyone doing it. */
 export function Workflows() {
   const { orgId } = useSupport();
-  const { role } = useShell();
+  const role = useRole("support");
   const qc = useQueryClient();
   const may = canConfigureOrg(role);
   const list = useQuery({

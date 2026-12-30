@@ -44,7 +44,7 @@ export default async function CrmDashboardPage({
       dashboard={dashboard}
       items={shown}
       over={over}
-      rights={rightsOn(dashboard, ctx.userId, isAdmin)}
+      rights={rightsOn(dashboard, ctx.userId, isAdmin, ctx.canWrite)}
       others={reports.filter((r) => !items.some((i) => i.report_id === r.id))}
     />
   );

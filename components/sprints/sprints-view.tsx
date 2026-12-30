@@ -30,7 +30,7 @@ const SECTIONS: { state: SprintState; title: string; tone: Tone }[] = [
   { state: "finished", title: "Finished", tone: "green" },
 ];
 
-export function SprintsView({ orgId, orgSlug }: { orgId: string; orgSlug: string }) {
+export function SprintsView({ orgId, orgSlug, writable }: { orgId: string; orgSlug: string; writable: boolean }) {
   const router = useRouter();
   const today = useToday();
   const [creating, setCreating] = useState(false);
@@ -49,7 +49,7 @@ export function SprintsView({ orgId, orgSlug }: { orgId: string; orgSlug: string
       <PageHeader
         text="The work of the next week or two, from any project."
         action={
-          sprints.length > 0 && (
+          sprints.length > 0 && writable && (
             <Button size="sm" onClick={() => setCreating(true)}>
               <Plus className="size-4" />
               New sprint
@@ -69,10 +69,12 @@ export function SprintsView({ orgId, orgSlug }: { orgId: string; orgSlug: string
             <Lines />
           ) : sprints.length === 0 ? (
             <EmptyState title="No sprints yet" text="Plan the next week or two: create a sprint, then add tasks to it from any project.">
-              <Button size="sm" onClick={() => setCreating(true)}>
+              {writable && (
+                <Button size="sm" onClick={() => setCreating(true)}>
                 <Plus className="size-4" />
                 New sprint
               </Button>
+              )}
             </EmptyState>
           ) : (
             <>

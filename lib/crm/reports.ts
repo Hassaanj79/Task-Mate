@@ -229,8 +229,10 @@ export async function getDashboard(ctx: ApiContext, id: string) {
 }
 
 /** What this person may do with something shared. The database has the same rules. */
-export function rightsOn(item: Pick<CrmReport, "created_by" | "shared" | "people" | "can_edit">, me: string, isAdmin: boolean) {
+export function rightsOn(item: Pick<CrmReport, "created_by" | "shared" | "people" | "can_edit">, me: string, isAdmin: boolean, canEdit: boolean) {
   const mine = item.created_by === me;
+  // Who may only view the CRM changes nothing in it, not even what was theirs.
+  if (!canEdit) return { mine, manage: false, edit: false };
   const manage = mine || (isAdmin && item.shared !== "me");
   const given = item.shared === "team" || (item.shared === "people" && item.people.includes(me));
   return { mine, manage, edit: manage || (given && item.can_edit) };
@@ -363,7 +365,7 @@ export async function getPerformance(ctx: ApiContext, { range = "this_month" }: 
     new_leads: 0, answered: 0, response_hours: null, calls: 0, emails: 0, meetings: 0, notes: 0, followups_done: 0, followups_late: 0,
     deals_added: 0, won: 0, lost: 0, won_amount: 0, cycle_days: null, open_deals: 0, open_amount: 0,
   };
-  const idle = people.filter((p) => p.role !== "guest" && !now.some((r) => r.user_id === p.id)).map((p) => ({ user_id: p.id, ...none }));
+  const idle = people.filter((p) => p.access.crm === "edit" && !now.some((r) => r.user_id === p.id)).map((p) => ({ user_id: p.id, ...none }));
   return {
     range, from: days.from, to: days.to, months: days.months,
     people: [...now, ...idle]

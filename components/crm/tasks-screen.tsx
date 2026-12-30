@@ -4,6 +4,7 @@ import { EmptyState } from "@/components/app/empty-state";
 import { useState } from "react";
 import Link from "next/link";
 import { CheckSquare, Plus } from "lucide-react";
+import { useLevel } from "@/components/app/shell-context";
 import { useCrm } from "@/components/crm/crm-context";
 import { Pages } from "@/components/crm/pages-nav";
 import { TextLink } from "@/components/crm/parts";
@@ -30,7 +31,8 @@ export function TasksScreen({
   filters: Filter[];
   presets: Preset[];
 }) {
-  const { orgSlug } = useCrm();
+  const { orgSlug, canEdit } = useCrm();
+  const makes = useLevel("tasks") === 2 && canEdit;
   const [adding, setAdding] = useState(false);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -42,9 +44,11 @@ export function TasksScreen({
         searchLabel="Search tasks"
         summary={`${total.toLocaleString("en-US")} ${total === 1 ? "task" : "tasks"}`}
       >
-        <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
-          <Plus /> New task
-        </Button>
+        {makes && (
+          <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
+            <Plus /> New task
+          </Button>
+        )}
       </Toolbar>
       <div className="min-h-0 flex-1 overflow-auto bg-card">
         {tasks.length === 0 ? (

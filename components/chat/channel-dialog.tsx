@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { UserPlus } from "lucide-react";
 import { toast } from "sonner";
-import { useShell } from "@/components/app/shell-context";
+import { useRole } from "@/components/app/shell-context";
 import { useChat } from "@/components/chat/chat-context";
 import { Face } from "@/components/chat/parts";
 import { PeoplePicker } from "@/components/chat/people-picker";
@@ -33,7 +33,7 @@ export function ChannelDialog({
   onClose: () => void;
 }) {
   const { orgId, me, base, go, nameOf, titleOf } = useChat();
-  const { role } = useShell();
+  const role = useRole("chat");
   const qc = useQueryClient();
   const dm = channel.kind === "dm";
   const isIn = members.includes(me);
@@ -111,7 +111,7 @@ export function ChannelDialog({
               ? "Only the people below can read this."
               : channel.is_private
                 ? "A private channel. Only the people in it can find and read it."
-                : "A public channel. Everyone in the workspace but guests can read and join it."}
+                : "A public channel. Everyone who can write in chat can read and join it."}
           </DialogDescription>
         </DialogHeader>
         {dm ? (

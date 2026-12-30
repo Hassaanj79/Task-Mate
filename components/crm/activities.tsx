@@ -23,7 +23,7 @@ const ICONS = { note: StickyNote, call: Phone, email: Mail, meeting: Users, task
 const TYPES = Object.keys(ACTIVITY) as ActivityType[];
 
 export function ActivityComposer({ about, onDone }: { about: About; onDone?: () => void }) {
-  const { orgSlug, people, me } = useCrm();
+  const { orgSlug, people, me, canEdit } = useCrm();
   const [type, setType] = useState<ActivityType>("note");
   const [busy, setBusy] = useState(false);
   const [round, setRound] = useState(0);
@@ -47,6 +47,7 @@ export function ActivityComposer({ about, onDone }: { about: About; onDone?: () 
     onDone?.();
   }
 
+  if (!canEdit) return null;
   return (
     <form key={round} onSubmit={add} className="rounded-xl border bg-card shadow-xs transition focus-within:border-border-strong"
       onKeyDown={(e) => {
@@ -133,7 +134,7 @@ export function ActivityItem({
   showLinks?: boolean;
   onChanged?: () => void;
 }) {
-  const { orgSlug, isAdmin } = useCrm();
+  const { orgSlug, isAdmin, canEdit } = useCrm();
   const base = `/${orgSlug}/crm`;
   const Icon = ICONS[a.type];
   const [editing, setEditing] = useState(false);
@@ -161,7 +162,7 @@ export function ActivityItem({
       {followUp ? (
         <button
           type="button"
-          disabled={busy}
+          disabled={busy || !canEdit}
           aria-label={a.done ? "Mark as not done" : "Mark as done"}
           aria-pressed={a.done}
           data-tone={ACTIVITY_TONE.task}
@@ -245,7 +246,7 @@ export function ActivityItem({
           a.body && <p className="mt-1 break-words whitespace-pre-wrap text-foreground/90"><MentionText>{a.body}</MentionText></p>
         )}
       </div>
-      {!editing && (
+      {!editing && canEdit && (
         <div className="flex shrink-0 gap-0.5 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 max-md:opacity-60">
           <Button variant="ghost" size="icon-xs" aria-label="Edit" onClick={() => setEditing(true)}>
             <Pencil />

@@ -55,13 +55,13 @@ export function ShareDialog({ kind, item, onClose }: { kind: "report" | "dashboa
           <DialogHeader>
             <DialogTitle>Share {item.name}</DialogTitle>
             <DialogDescription>
-              {kind === "dashboard" ? "Whoever sees the dashboard also sees the reports on it." : "Guests never see it."}
+              {kind === "dashboard" ? "Whoever sees the dashboard also sees the reports on it." : "Only people who have the CRM can see it."}
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-2">
             {choice("me", "Only you", "Nobody else sees it.")}
             {choice("people", "Some people", "You choose who.")}
-            {choice("team", "Everyone", "The whole team, without guests.")}
+            {choice("team", "Everyone", "Everyone who has the CRM.")}
           </div>
           {shared === "people" && (
             <PickMany

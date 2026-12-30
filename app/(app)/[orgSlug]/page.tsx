@@ -1,4 +1,6 @@
-import { getActiveOrg, getProfile } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { getActiveOrg, getProfile, startOf } from "@/lib/auth";
+import { canSee, roleIn } from "@/lib/rbac";
 import { createClient } from "@/lib/supabase/server";
 import { HomeHeader } from "@/components/screens/home-header";
 import { PageBody } from "@/components/app/page-header";
@@ -20,6 +22,8 @@ export default async function OrgDashboard({
 }) {
   const { orgSlug } = await params;
   const [org, profile] = await Promise.all([getActiveOrg(orgSlug), getProfile()]);
+  // Everyone lands here; not everyone has tasks.
+  if (!canSee(org, "tasks")) redirect(startOf(orgSlug, org));
 
   const supabase = await createClient();
   const [
@@ -156,7 +160,7 @@ export default async function OrgDashboard({
         <ProjectGrid
           orgId={org.id}
           orgSlug={orgSlug}
-          role={org.role}
+          role={roleIn(org, "tasks")}
           stats={{
             assignedToMe,
             dueSoon,

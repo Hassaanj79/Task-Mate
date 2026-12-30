@@ -77,7 +77,7 @@ export function DealsBoard({
   filters: Filter[];
   presets: Preset[];
 }) {
-  const { orgSlug } = useCrm();
+  const { orgSlug, canEdit } = useCrm();
   const [addingTo, setAddingTo] = useState<string | null>(null);
   const [dragging, setDragging] = useState<Deal | null>(null);
   // Where a card was dropped, until the saved data arrives.
@@ -144,9 +144,11 @@ export function DealsBoard({
         summary={`${sum("count").toLocaleString("en-US")} open${columns[0]?.amount === null ? "" : ` · ${money(sum("amount"))}`}`}
       >
         <ViewSwitch view="board" />
-        <Button variant="outline" size="sm" onClick={() => setAddingTo(columns[0]?.stage.id ?? "")}>
-          <Plus /> New deal
-        </Button>
+        {canEdit && (
+          <Button variant="outline" size="sm" onClick={() => setAddingTo(columns[0]?.stage.id ?? "")}>
+            <Plus /> New deal
+          </Button>
+        )}
       </Toolbar>
       <DndContext
         id="crm-deals"
@@ -222,7 +224,7 @@ function StageColumn({
   onFold: () => void;
   onAdd: () => void;
 }) {
-  const { orgSlug } = useCrm();
+  const { orgSlug, canEdit } = useCrm();
   const { search } = useFilters();
   const { setNodeRef, isOver } = useDroppable({ id: stage.id });
   const more = new URLSearchParams({ view: "list", pipeline: pipelineId, stage: stage.id });
@@ -271,9 +273,11 @@ function StageColumn({
             >
               <ChevronsRightLeft />
             </Button>
-            <Button variant="ghost" size="icon-xs" aria-label={`New deal in ${stage.name}`} onClick={onAdd}>
-              <Plus />
-            </Button>
+            {canEdit && (
+              <Button variant="ghost" size="icon-xs" aria-label={`New deal in ${stage.name}`} onClick={onAdd}>
+                <Plus />
+              </Button>
+            )}
           </span>
         </div>
         <p className="text-xs text-muted-foreground tabular-nums">
@@ -285,7 +289,7 @@ function StageColumn({
         {deals.map((d) => (
           <DraggableDeal key={d.id} deal={d} />
         ))}
-        {count === 0 && <p className="py-6 text-center text-xs text-muted-foreground">Drop a deal here</p>}
+        {count === 0 && <p className="py-6 text-center text-xs text-muted-foreground">{canEdit ? "Drop a deal here" : "No deals"}</p>}
         {count > deals.length && (
           <Link
             href={`/${orgSlug}/crm/deals?${more}`}
@@ -301,12 +305,15 @@ function StageColumn({
 
 function DraggableDeal({ deal }: { deal: Deal }) {
   const openPeek = usePeek();
-  const { setNodeRef, listeners, attributes, isDragging } = useDraggable({ id: deal.id, data: { deal } });
+  const { canEdit } = useCrm();
+  const { setNodeRef, listeners, attributes, isDragging } = useDraggable({ id: deal.id, data: { deal }, disabled: !canEdit });
   return (
     <div
       ref={setNodeRef}
       {...listeners}
       {...attributes}
+      // Without dragging it still opens the panel.
+      aria-disabled={undefined}
       aria-label={`${deal.name}, ${deal.stage.name}`}
       onClick={(e) => {
         // The name is a real link, for opening in a new tab; a plain click opens the panel.

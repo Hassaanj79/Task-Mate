@@ -76,16 +76,19 @@ export function IntegrationsSettings({
   keys,
   apps,
   isAdmin,
+  canWriteKeys,
   missing,
 }: {
   orgId: string;
   orgSlug: string;
   appUrl: string;
-  /** null for members, or when the database isn't ready for keys. */
+  /** Everyone's for admins, else your own. null when the database isn't ready. */
   keys: ApiKeyRow[] | null;
   /** Apps people signed in to: everyone's for admins, else your own. null when the database isn't ready. */
   apps: ApiKeyRow[] | null;
   isAdmin: boolean;
+  /** Whether this person's keys and apps may change things, not only read. */
+  canWriteKeys: boolean;
   missing: string[];
 }) {
   const [newKey, setNewKey] = useState<string | null>(null);
@@ -96,9 +99,9 @@ export function IntegrationsSettings({
     <div className="space-y-10">
       <PageTitle
         text={
-          isAdmin
+          canWriteKeys
             ? "Connect AI assistants such as Claude by signing in, or your other apps with a key."
-            : "Connect AI assistants such as Claude to your tasks and the CRM."
+            : "Connect AI assistants such as Claude by signing in, or your other apps with a key. Yours can only read, not make changes."
         }
       />
 
@@ -118,12 +121,13 @@ export function IntegrationsSettings({
           orgId={orgId}
           orgSlug={orgSlug}
           keys={keys}
+          canWrite={canWriteKeys}
           newKey={newKey}
           onCreated={setNewKey}
         />
       )}
 
-      {isAdmin && <section className="space-y-3">
+      {keys && <section className="space-y-3">
         <h2 className="flex items-center gap-2 text-sm font-semibold">
           <Code2 className="size-4" /> REST API
         </h2>
@@ -141,23 +145,23 @@ export function IntegrationsSettings({
           text={`curl "${appUrl}/api/v1/tasks?status=open&sort=priority" \\
   -H "Authorization: Bearer ${shownKey}"`}
         />
-        <CopyBlock
+        {canWriteKeys && <CopyBlock
           label="Create a task"
           text={`curl -X POST "${appUrl}/api/v1/tasks" \\
   -H "Authorization: Bearer ${shownKey}" \\
   -H "Content-Type: application/json" \\
   -d '{"project_id": "PROJECT_ID", "title": "Call the supplier", "priority": "high", "assignees": ["me"]}'`}
-        />
-        <CopyBlock
+        />}
+        {canWriteKeys && <CopyBlock
           label="From your admin panel: a customer's plan and status, shown in the CRM and in Support. Send it whenever they change"
           text={`curl -X POST "${appUrl}/api/v1/crm/customers" \\
   -H "Authorization: Bearer ${shownKey}" \\
   -H "Content-Type: application/json" \\
   -d '{"account_id": "ACCOUNT_ID", "email": "ann@example.com", "name": "Ann Lee", "company": "Lee Repairs", "plan": "Pro", "status": "active", "details": {"mrr": 99}}'`}
-        />
+        />}
       </section>}
 
-      {isAdmin && <section className="space-y-3">
+      {keys && <section className="space-y-3">
         <h2 className="flex items-center gap-2 text-sm font-semibold">
           <Bot className="size-4" /> MCP with a key
         </h2>
@@ -270,12 +274,14 @@ function ApiKeys({
   orgId,
   orgSlug,
   keys,
+  canWrite,
   newKey,
   onCreated,
 }: {
   orgId: string;
   orgSlug: string;
   keys: ApiKeyRow[];
+  canWrite: boolean;
   newKey: string | null;
   onCreated: (key: string | null) => void;
 }) {
@@ -317,7 +323,7 @@ function ApiKeys({
         <KeyRound className="size-4" /> API keys
       </h2>
       <p className="text-sm text-muted-foreground">
-        A key acts as you, in this workspace only. Use one per app, so you can delete it
+        A key acts as you, in this workspace only, and reaches the modules you have. Use one per app, so you can delete it
         without breaking the others. Never put a key in a web page or a public repository.
       </p>
 
@@ -343,7 +349,7 @@ function ApiKeys({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="read">Read only</SelectItem>
-            <SelectItem value="write">Read and write</SelectItem>
+            {canWrite && <SelectItem value="write">Read and write</SelectItem>}
           </SelectContent>
         </Select>
         <Button type="submit" disabled={pending}>

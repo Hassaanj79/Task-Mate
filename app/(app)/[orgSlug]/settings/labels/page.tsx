@@ -1,4 +1,5 @@
-import { getActiveOrg } from "@/lib/auth";
+import { requireModule } from "@/lib/auth";
+import { canEdit } from "@/lib/rbac";
 import { createClient } from "@/lib/supabase/server";
 import { SettingsLayout } from "@/components/settings/settings-layout";
 import { LabelsSettings, type LabelWithUsage } from "@/components/settings/labels-settings";
@@ -9,7 +10,7 @@ export default async function LabelsPage({
   params: Promise<{ orgSlug: string }>;
 }) {
   const { orgSlug } = await params;
-  const org = await getActiveOrg(orgSlug);
+  const org = await requireModule(orgSlug, "tasks");
   const supabase = await createClient();
 
   const [{ data: labels }, { data: links }] = await Promise.all([
@@ -27,7 +28,7 @@ export default async function LabelsPage({
 
   return (
     <SettingsLayout>
-      <LabelsSettings orgId={org.id} orgSlug={orgSlug} labels={rows} />
+      <LabelsSettings orgId={org.id} orgSlug={orgSlug} labels={rows} writable={canEdit(org, "tasks")} />
     </SettingsLayout>
   );
 }

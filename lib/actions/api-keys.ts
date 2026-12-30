@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import { generateApiKey } from "@/lib/api/auth";
 
-// RLS only lets owners and admins create, see or delete keys.
+// RLS decides who may add a key (their API access), and who sees and deletes which.
 export async function createApiKey(
   orgId: string,
   orgSlug: string,
@@ -25,6 +25,7 @@ export async function createApiKey(
     can_write: input.canWrite === true,
     created_by: user.id,
   });
+  if (error?.code === "42501") return { error: "Your access doesn't allow this key. Ask an admin for API access." };
   if (error) return { error: error.message };
   revalidatePath(`/${orgSlug}/settings/integrations`);
   // The only time the key itself is available.

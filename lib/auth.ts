@@ -1,8 +1,9 @@
 import "server-only";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
+import { canSee, type Who } from "@/lib/rbac";
 import { createClient } from "@/lib/supabase/server";
-import type { Organization, OrgRole, Profile } from "@/lib/database.types";
+import type { AccessModule, ModuleAccess, Organization, OrgRole, Profile } from "@/lib/database.types";
 
 // Current authenticated user (or null). Cached per request.
 export const getUser = cache(async () => {
@@ -32,7 +33,7 @@ export const getProfile = cache(async (): Promise<Profile | null> => {
   return data;
 });
 
-export type MembershipOrg = Organization & { role: OrgRole };
+export type MembershipOrg = Organization & { role: OrgRole; access?: ModuleAccess };
 
 // All orgs the current user belongs to, with their role in each.
 export const getUserOrgs = cache(async (): Promise<MembershipOrg[]> => {
@@ -42,7 +43,7 @@ export const getUserOrgs = cache(async (): Promise<MembershipOrg[]> => {
   // RLS lets you read co-members' rows too, so filter to your own memberships.
   const { data, error } = await supabase
     .from("organization_members")
-    .select("role, organizations(*)")
+    .select("*, organizations(*)")
     .eq("user_id", user.id)
     .order("created_at", { ascending: true });
 
@@ -53,7 +54,7 @@ export const getUserOrgs = cache(async (): Promise<MembershipOrg[]> => {
   for (const row of data) {
     if (!row.organizations) continue;
     const org = row.organizations as unknown as Organization;
-    if (!byId.has(org.id)) byId.set(org.id, { ...org, role: row.role as OrgRole });
+    if (!byId.has(org.id)) byId.set(org.id, { ...org, role: row.role as OrgRole, access: row.access });
   }
   return [...byId.values()];
 });
@@ -65,4 +66,18 @@ export async function getActiveOrg(slug: string): Promise<MembershipOrg> {
   const org = orgs.find((o) => o.slug === slug);
   if (!org) redirect("/");
   return org;
+}
+
+/** The workspace, for a page of a module. Who doesn't have the module gets "not found". */
+export async function requireModule(slug: string, module: AccessModule): Promise<MembershipOrg> {
+  const org = await getActiveOrg(slug);
+  if (!canSee(org, module)) notFound();
+  return org;
+}
+
+/** Where someone starts in a workspace: Tasks, or else the first module they have. */
+export function startOf(slug: string, who: Who): string {
+  if (canSee(who, "tasks")) return `/${slug}`;
+  const first = (["crm", "chat", "support", "design"] as const).find((m) => canSee(who, m));
+  return `/${slug}/${first ?? "settings/profile"}`;
 }

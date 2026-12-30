@@ -48,8 +48,17 @@ export function OwnerSelect({
   owner,
   onSaved,
 }: One & { kind: FormKind; owner: { id: string; name: string } | null | undefined }) {
-  const { people } = useCrm();
+  const { people, canEdit } = useCrm();
   const [busy, save] = useSave(kind, id, onSaved);
+  if (!canEdit)
+    return owner ? (
+      <span className="flex min-w-0 items-center gap-1.5 py-0.5">
+        <Badge id={owner.id} name={owner.name} size="sm" />
+        <span className="truncate">{owner.name}</span>
+      </span>
+    ) : (
+      <span className="text-muted-foreground">Nobody</span>
+    );
   return (
     <InlineSelect
       label="Owner"
@@ -77,7 +86,9 @@ export function LifecycleSelect({
   value,
   onSaved,
 }: One & { kind: "company" | "contact"; value: Lifecycle }) {
+  const { canEdit } = useCrm();
   const [busy, save] = useSave(kind, id, onSaved);
+  if (!canEdit) return <LifecyclePill value={value} />;
   return (
     <InlineSelect
       label="Kind"
@@ -93,13 +104,15 @@ export function LifecycleSelect({
 }
 
 export function StageSelect({ id, deal, onSaved }: One & { deal: Pick<Deal, "stage" | "properties" | "products"> }) {
-  const { pipelines } = useCrm();
+  const { pipelines, canEdit } = useCrm();
   const { stage } = deal;
   const [winning, setWinning] = useState<Stage | null>(null);
   const [busy, save] = useSave("deal", id, () => {
     setWinning(null);
     onSaved?.();
   });
+  if (!canEdit)
+    return <StagePill stage={stage} stages={pipelines.find((p) => p.stages.some((s) => s.id === stage.id))?.stages ?? []} />;
   return (
     <>
     <InlineSelect
@@ -269,7 +282,11 @@ function Row({
     const link = linkFor(field, value, crm.orgSlug);
     content = (
       <span className="flex min-h-7 items-center gap-1">
-        <button
+        {!crm.canEdit ? (
+          <span className={cn("min-w-0 flex-1 py-1 break-words whitespace-pre-wrap", !value && "text-muted-foreground/70")}>
+            {shown(field, value) || "–"}
+          </span>
+        ) : <button
           type="button"
           aria-label={`Edit ${field.label.toLowerCase()}`}
           onClick={() => setEditing(value)}
@@ -279,7 +296,7 @@ function Row({
           )}
         >
           {shown(field, value) || "Add"}
-        </button>
+        </button>}
         {link &&
           (link.startsWith("/") ? (
             <Button asChild size="icon-xs" variant="ghost">

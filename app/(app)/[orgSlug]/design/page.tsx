@@ -1,7 +1,7 @@
 import { DesignsView } from "@/components/design/designs-view";
-import { requireWriter } from "@/lib/design/access";
+import { requireModule } from "@/lib/auth";
 
 export default async function DesignsPage({ params }: { params: Promise<{ orgSlug: string }> }) {
-  await requireWriter((await params).orgSlug);
+  await requireModule((await params).orgSlug, "design");
   return <DesignsView />;
 }

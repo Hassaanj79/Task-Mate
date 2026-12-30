@@ -7,7 +7,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-quer
 import { AlarmClock, Check, ChevronDown, Flag, Globe, Headset, Loader2, Search, Tag, X } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/app/empty-state";
-import { useShell } from "@/components/app/shell-context";
+import { useRole, useShell } from "@/components/app/shell-context";
 import { useChat } from "@/components/chat/chat-context";
 import { Face } from "@/components/chat/parts";
 import { useNow } from "@/components/messenger/parts";
@@ -38,8 +38,9 @@ const ALL_SITES = "all";
 
 /** The list on the left, the conversation next to it. Which one is open is in the address, as ?c= */
 export function Inbox({ view }: { view: Exclude<View, "all"> }) {
-  const { orgId } = useSupport();
-  const { role, activeSlug } = useShell();
+  const { orgId, canAnswer } = useSupport();
+  const { activeSlug } = useShell();
+  const role = useRole("support");
   const params = useSearchParams();
   const open = params.get("c");
   const tag = params.get("tag");
@@ -99,7 +100,7 @@ export function Inbox({ view }: { view: Exclude<View, "all"> }) {
         <div className="shrink-0 space-y-2 border-b p-3">
           <div className="flex min-h-7 items-center justify-between gap-2">
             <h1 className="text-base font-semibold tracking-[-0.01em]">{query ? "Search" : VIEWS[view].title}</h1>
-            <MyStatus />
+            {canAnswer && <MyStatus />}
           </div>
           <div className="relative">
             <Search aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />

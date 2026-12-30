@@ -96,7 +96,7 @@ export default async function DevelopersPage() {
             <Part id="steps" title="Set it up in 4 steps">
               <ol className="space-y-8">
                 <Step n={1} title="Make a key">
-                  <P>In the app, open <strong>Settings</strong>, then <strong>Integrations</strong>. Name the key after your admin panel, choose <strong>Read and write</strong>, and copy it. It&apos;s shown only once. Only owners and admins can make keys.</P>
+                  <P>In the app, open <strong>Settings</strong>, then <strong>Integrations</strong>. Name the key after your admin panel, choose <strong>Read and write</strong>, and copy it. It&apos;s shown only once. If you don&apos;t see Integrations, or can&apos;t choose Read and write, ask an admin for API access.</P>
                   <P>The key belongs to the workspace you make it in, and that&apos;s where the customers go.</P>
                 </Step>
                 <Step n={2} title="Check that the key works">

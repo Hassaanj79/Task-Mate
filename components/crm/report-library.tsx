@@ -60,7 +60,7 @@ function Item({ href, icon: Icon, name, note, children }: {
 }
 
 export function ReportLibrary({ reports }: { reports: CrmReport[] }) {
-  const { orgSlug, me, fields } = useCrm();
+  const { orgSlug, me, fields, canEdit } = useCrm();
   const base = `/${orgSlug}/crm/reports`;
   const row = (r: CrmReport) => (
     <Item key={r.id} href={`${base}/${r.id}`} icon={BarChart3} name={r.name} note={describe(r.definition, queryFields(r.definition.source, fields))}>
@@ -69,8 +69,8 @@ export function ReportLibrary({ reports }: { reports: CrmReport[] }) {
   );
   return (
     <Page
-      text="Any numbers from the CRM, the way you want them. A new report is only yours until you share it."
-      action={<Button asChild size="sm"><Link href={`${base}/new`}><Plus /> New report</Link></Button>}
+      text={canEdit ? "Any numbers from the CRM, the way you want them. A new report is only yours until you share it." : "The reports that are shared with you, and ready-made ones."}
+      action={canEdit && <Button asChild size="sm"><Link href={`${base}/new`}><Plus /> New report</Link></Button>}
     >
       <List title="Yours">{reports.filter((r) => r.created_by === me).map(row)}</List>
       <List title="Shared with you">{reports.filter((r) => r.created_by !== me).map(row)}</List>
@@ -84,7 +84,7 @@ export function ReportLibrary({ reports }: { reports: CrmReport[] }) {
 }
 
 export function DashboardList({ dashboards }: { dashboards: CrmDashboard[] }) {
-  const { orgSlug, me } = useCrm();
+  const { orgSlug, me, canEdit } = useCrm();
   const [adding, setAdding] = useState(false);
   const row = (d: CrmDashboard) => (
     <Item key={d.id} href={`/${orgSlug}/crm/dashboards/${d.id}`} icon={LayoutDashboard} name={d.name}>
@@ -94,11 +94,11 @@ export function DashboardList({ dashboards }: { dashboards: CrmDashboard[] }) {
   return (
     <Page
       text="Reports side by side: for yourself, for a few people or for the whole team."
-      action={<Button size="sm" onClick={() => setAdding(true)}><Plus /> New dashboard</Button>}
+      action={canEdit && <Button size="sm" onClick={() => setAdding(true)}><Plus /> New dashboard</Button>}
     >
       {dashboards.length === 0 && (
-        <EmptyState title="No dashboards yet" text="Start with the team's or your own numbers already on it.">
-          <Button size="sm" variant="outline" onClick={() => setAdding(true)}>Make the first one</Button>
+        <EmptyState title="No dashboards yet" text={canEdit ? "Start with the team's or your own numbers already on it." : "The ones shared with you will be here."}>
+          {canEdit && <Button size="sm" variant="outline" onClick={() => setAdding(true)}>Make the first one</Button>}
         </EmptyState>
       )}
       <List title="Yours">{dashboards.filter((d) => d.created_by === me).map(row)}</List>

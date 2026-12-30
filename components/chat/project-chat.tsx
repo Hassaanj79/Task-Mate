@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { MessagesSquare } from "lucide-react";
 import { toast } from "sonner";
-import { useShell } from "@/components/app/shell-context";
+import { useRole } from "@/components/app/shell-context";
 import { useChat } from "@/components/chat/chat-context";
 import { NewChannel } from "@/components/chat/new-dialogs";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,7 @@ import { canWrite } from "@/lib/rbac";
 /** Opens the project's channel, or starts one. */
 export function ProjectChat({ id, name }: { id: string; name: string }) {
   const { setUp, loading, orgId, base, channels, go } = useChat();
-  const { role } = useShell();
+  const role = useRole("chat");
   const qc = useQueryClient();
   const [making, setMaking] = useState(false);
   if (!setUp || loading) return null;

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Contact, Plus, X } from "lucide-react";
+import { useLevel } from "@/components/app/shell-context";
 import { RecordSearch } from "@/components/crm/link-picker";
 import { Badge } from "@/components/crm/parts";
 import { useProject } from "@/components/project/project-context";
@@ -31,6 +32,7 @@ export function NewTaskRecords({
   onChange: (records: PickedRecord[]) => void;
 }) {
   const { orgSlug } = useProject();
+  const may = useLevel("crm") === 2;
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<RecordKind>("company");
   // There is no such task: this only asks whether tasks can be linked at all.
@@ -42,8 +44,9 @@ export function NewTaskRecords({
       return result.data !== null;
     },
     staleTime: 5 * 60_000,
+    enabled: may,
   });
-  if (ready === undefined) return null;
+  if (!may || ready === undefined) return null;
 
   return (
     <PropertyRow icon={Contact} label="Customer">

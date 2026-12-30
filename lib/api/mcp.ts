@@ -3,7 +3,7 @@ import { after } from "next/server";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
-import { authenticateAll, type Access, type ApiContext } from "@/lib/api/auth";
+import { authenticateAll, within, type Access, type ApiContext } from "@/lib/api/auth";
 import { ApiError, invalid } from "@/lib/api/errors";
 import { createGoal, listGoals, updateTarget } from "@/lib/api/goals";
 import * as api from "@/lib/api/service";
@@ -22,7 +22,7 @@ import {
   updateTaskInput,
 } from "@/lib/api/schemas";
 import { addChatTools } from "@/lib/chat/mcp";
-import { addCrmTools } from "@/lib/crm/mcp";
+import { addCrmTools, type AddTool } from "@/lib/crm/mcp";
 import { addDesignTools } from "@/lib/design/mcp";
 import { addDocTools } from "@/lib/docs/mcp";
 import { resourceMetadataUrl } from "@/lib/api/oauth";
@@ -37,24 +37,34 @@ type Tool = {
   run: (args: Record<string, unknown>) => Promise<unknown>;
 };
 
-/** What can be done in one workspace. */
-function toolsOf(ctx: ApiContext) {
+/** What can be done in one workspace: only what's in the modules this person has. */
+function toolsOf(all: ApiContext) {
   const tools = new Map<string, Tool>();
-  function tool<S extends z.ZodRawShape>(
-    kind: "read" | "write",
-    name: string,
-    description: string,
-    shape: S,
-    run: (args: z.output<z.ZodObject<S>>) => Promise<unknown>,
-  ) {
-    // A read-only key isn't offered tools it can't use.
-    if (kind === "write" && !ctx.canWrite) return;
-    tools.set(name, { kind, description, shape, run: run as unknown as Tool["run"] });
-  }
+  const adder =
+    (ctx: ApiContext): AddTool =>
+    (kind, name, description, shape, run) => {
+      // Who can only read isn't offered tools they can't use.
+      if (kind === "write" && !ctx.canWrite) return;
+      tools.set(name, { kind, description, shape, run: run as unknown as Tool["run"] });
+    };
 
-  tool("read", "whoami", "The person, workspace and access this connection has.", {}, () =>
-    api.getMe(ctx),
-  );
+  const tool = adder(all);
+  tool("read", "whoami", "The person, workspace and access this connection has.", {}, () => api.getMe(all));
+  tool("read", "list_members", "People in the workspace.", {}, () => api.listMembers(all));
+  for (const [module, add] of [
+    ["tasks", addTaskTools],
+    ["crm", addCrmTools],
+    ["chat", addChatTools],
+    ["design", addDesignTools],
+    ["tasks", addDocTools],
+  ] as const) {
+    const ctx = within(all, module);
+    if (ctx) add(adder(ctx), ctx);
+  }
+  return tools;
+}
+
+function addTaskTools(tool: AddTool, ctx: ApiContext) {
   tool("read", "list_projects", "All projects in the workspace.", {}, () => api.listProjects(ctx));
   tool(
     "read",
@@ -63,7 +73,6 @@ function toolsOf(ctx: ApiContext) {
     { project_id: id },
     (a) => api.getProject(ctx, a.project_id),
   );
-  tool("read", "list_members", "People in the workspace.", {}, () => api.listMembers(ctx));
   tool("read", "list_labels", "Labels that can be put on tasks.", {}, () => api.listLabels(ctx));
   tool("read", "list_tasks", "Find tasks. All filters are optional.", listTasksInput.shape, (a) =>
     api.listTasks(ctx, a),
@@ -185,11 +194,6 @@ function toolsOf(ctx: ApiContext) {
     { ...task, ...commentInput.shape },
     ({ task_id, ...input }) => api.addComment(ctx, task_id, input),
   );
-  addCrmTools(tool, ctx);
-  addChatTools(tool, ctx);
-  addDesignTools(tool, ctx);
-  addDocTools(tool, ctx);
-  return tools;
 }
 
 const INSTRUCTIONS =
@@ -256,13 +260,12 @@ function buildServer(all: Access[], signedIn: boolean) {
     if (signedIn) after(async () => void (await ctx.db.rpc("oauth_used")));
   };
 
-  // Offers what can be done in any of them.
-  const widest = all.find((a) => a.ctx.canWrite) ?? all[0];
-  const tools = toolsOf(widest.ctx);
+  const offered = all.map((access) => ({ access, tools: toolsOf(access.ctx) }));
   if (!several) {
+    const [{ access, tools }] = offered;
     for (const [name, t] of tools)
       add(name, t, (args) => {
-        used(widest);
+        used(access);
         return t.run(args);
       });
     return server;
@@ -277,6 +280,7 @@ function buildServer(all: Access[], signedIn: boolean) {
         name: a.name,
         id: a.ctx.orgId,
         access: a.ctx.canWrite ? "read_write" : "read",
+        ...(a.ctx.levels && { modules: api.modulesOf(a.ctx) }),
       })),
     }),
   );
@@ -286,11 +290,12 @@ function buildServer(all: Access[], signedIn: boolean) {
     .min(1)
     .max(200)
     .describe(`The workspace to work in: ${all.map((a) => a.slug).join(", ")}.`);
-  for (const [name, t] of tools)
+  // Offers what can be done in any of them.
+  for (const [name, t] of new Map(offered.flatMap((o) => [...o.tools])))
     add(name, { ...t, shape: { workspace, ...t.shape } }, async ({ workspace: wanted, ...args }) => {
       const to = pick(all, wanted as string);
-      const chosen = to === widest ? t : toolsOf(to.ctx).get(name);
-      if (!chosen) throw new ApiError(403, "read_only_key", `This connection can only read in ${to.name}.`);
+      const chosen = offered.find((o) => o.access === to)?.tools.get(name);
+      if (!chosen) throw new ApiError(403, "no_access", `This connection can't do that in ${to.name}. list_workspaces shows what it can.`);
       used(to);
       return chosen.run(args);
     });
